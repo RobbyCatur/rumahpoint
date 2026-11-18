@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+{% block title %}Perbandingan model | Rumah Point{% endblock %}
+{% block description %}Hasil eksperimen perbandingan lima model regresi dan lima model klasifikasi Rumah Point, lengkap dengan protokol, lipatan pengujian, dan sidik jari data.{% endblock %}
+
+{% block content %}
+{% if perbandingan is none %}
+<section class="auth-section">
+  <div class="empty-state">
+    <p class="kicker">Perbandingan model</p>
+    <h1>Hasil perbandingan belum tersedia.</h1>
+    <p>Jalankan notebook <code>docs/02_perbandingan_regresi.ipynb</code>, <code>docs/03_perbandingan_klasifikasi.ipynb</code>, dan <code>docs/04_kesimpulan.ipynb</code> agar folder <code>docs/perbandingan_output/</code> terisi.</p>
+  </div>
+</section>
+{% else %}
+<header class="page-intro">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('landing') }}">Beranda</a>
+      <span aria-hidden="true">/</span>
+      <a href="{{ url_for('dokumentasi') }}">Dokumentasi model</a>
+      <span aria-hidden="true">/</span>
+      <span>Perbandingan model</span>
+    </nav>
+    <p class="kicker">Perbandingan model</p>
+    <h1>Lima model diuji dengan aturan yang sama.</h1>
+    <p class="lead">Eksperimen ini membandingkan lima model untuk memperkirakan harga dan lima model untuk menentukan kategori Murah atau Mahal. Semua memakai data, fitur, pembagian data, lima lipatan, dan ukuran penilaian yang sama. Random Forest menjadi pemenang di kedua tugas.</p>
+    <div class="meta-row">
+      <span class="chip">{{ protokol.n_rows|angka }} baris bersih</span>
+      <span class="chip">{{ protokol.cv_folds }} lipatan cross-validation</span>
+      <span class="chip">Tanpa hyperparameter tuning</span>
+      <span class="chip">random_state {{ protokol.split_seed }}</span>
+    </div>
+
+    <dl class="metric-grid">
+      <div class="metric">
+        <dt>Model harga diuji</dt>
+        <dd>{{ protokol.models|length if protokol.models else 5 }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Model kategori diuji</dt>
+        <dd>{{ klasifikasi_protokol.models|length if klasifikasi_protokol.models else 5 }}</dd>
+      </div>
+      <div class="metric">
+        <dt>R&sup2; log10 pemenang</dt>
+        <dd>{{ regresi_winner.r2_log10_holdout|desimal(4) }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Akurasi pemenang</dt>
+        <dd>{{ klasifikasi_winner.accuracy_holdout|persen(2) }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Rata-rata selisih harga</dt>
+        <dd>{{ regresi_winner.mae_rupiah_holdout|rupiah_pendek }}</dd>
+      </div>
+    </dl>
+    <p class="stat-note">Angka kartu berasal dari data pengujian hold-out 20%, bukan dari model produksi. Batas eksperimen dijelaskan di bagian pertama.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="doc-shell">
+    <aside class="doc-toc" aria-label="Daftar isi perbandingan">
+      <h2>Daftar isi</h2>
+      <ol>
+        <li><a href="#batas">1. Batas eksperimen</a></li>
+        <li><a href="#protokol">2. Protokol</a></li>
+        <li><a href="#pemenang">3. Pemenang</a></li>
+        <li><a href="#model-harga">4. Hasil model harga</a></li>
+        <li><a href="#model-kategori">5. Hasil model kategori</a></li>
+        <li><a href="#usia">6. Fitur usia</a></li>
+        <li><a href="#jurnal">7. Perbandingan jurnal</a></li>
+        <li><a href="#bukti">8. Bukti dan berkas</a></li>
+      </ol>
+    </aside>
+
+    <article class="doc-content">
+      <section class="doc-section" id="batas">
+        <p class="section-label">01 / Konteks</p>
+        <h2>Hasil eksperimen, bukan angka produksi.</h2>
+        <p>Halaman ini memuat hasil notebook perbandingan. Model yang melayani aplikasi tetap artefak produksi yang dijelaskan di <a href="{{ url_for('dokumentasi') }}">dokumentasi model</a>. Angka di kedua halaman tidak boleh dibandingkan langsung karena snapshot data, aturan pembersihan, fitur, dan konfigurasi modelnya berbeda.</p>
+
+        <div class="table-wrap">
+          <table class="doc-table doc-table--key">
+            <caption class="visually-hidden">Perbandingan konteks model produksi dan eksperimen</caption>
+            <thead>
+              <tr><th>Aspek</th><th>Model produksi</th><th>Eksperimen perbandingan</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Data yang dipakai</td>
+                <td>{{ produksi.baris|angka }} baris</td>
+                <td>{{ eksperimen.baris|angka }} baris bersih</td>
+              </tr>
+              <tr>
+                <td>Data pengujian</td>
+                <td>{{ produksi.uji|angka }} baris</td>
+                <td>{{ eksperimen.uji|angka }} baris</td>
+              </tr>
+              <tr>
+                <td>Random Forest</td>
+                <td>300 pohon, memakai fitur usia 0/10</td>
+                <td>Pengaturan bawaan, tanpa usia</td>
+              </tr>
+              <tr>
+                <td>R&sup2; log10</td>
+                <td>{{ produksi.r2|desimal(4) }}</td>
+                <td>{{ eksperimen.r2|desimal(4) }}</td>
+              </tr>
+              <tr>
+                <td>Rata-rata selisih harga</td>
+                <td>{{ produksi.mae|rupiah }}</td>
+                <td>{{ eksperimen.mae|rupiah }}</td>
+              </tr>
+              <tr>
+                <td>Akurasi kategori</td>
+                <td>{{ produksi.akurasi|persen(2) }}</td>
+                <td>{{ eksperimen.akurasi|persen(2) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">Eksperimen membuang 422 dari 64.650 baris. Penyaringan produksi membuang 167 baris. Perbedaan ini, ditambah fitur dan konfigurasi yang berbeda, ikut membuat angka kedua halaman tidak sebanding langsung. Angka eksperimen tidak mengubah model produksi dan tidak boleh dipakai sebagai klaim performa aplikasi.</p>
+      </section>
+
+      <section class="doc-section" id="protokol">
+        <p class="section-label">02 / Protokol</p>
+        <h2>Bagaimana eksperimen dijalankan?</h2>
+        <p>Notebook membaca data mentah, membersihkan baris yang tidak masuk akal, lalu menyimpan sidik jari data. Pembagian data dan lipatan dibuat sekali agar semua model menghadapi data yang sama.</p>
+
+        <ol class="workflow">
+          <li><span class="workflow-number">1</span><span>Data mentah {{ sidik_jari.raw_rows|angka }} baris dibersihkan menjadi {{ sidik_jari.clean_rows|angka }} baris. Sebanyak {{ fingerprint.cleaning.drop_total|angka }} baris dibuang karena harga placeholder, harga tidak wajar, atau luas tanah terlalu kecil.</span></li>
+          <li><span class="workflow-number">2</span><span>Data dibagi 80/20 dengan seed {{ protokol.split_seed }}: {{ sidik_jari.n_train|angka }} baris untuk latih dan {{ sidik_jari.n_test|angka }} baris untuk uji.</span></li>
+          <li><span class="workflow-number">3</span><span>Data latih dibagi lagi menjadi {{ protokol.cv_folds }} lipatan cross-validation{% if fingerprint.folds %}. Tiap lipatan memakai sekitar {{ fingerprint.folds[0].n_train|angka }} baris latih dan {{ fingerprint.folds[0].n_test|angka }} baris validasi{% endif %}.</span></li>
+          <li><span class="workflow-number">4</span><span>Lima model dilatih dan diuji pada pembagian yang sama, dengan fitur dan praproses yang sama. Tidak ada pencarian hyperparameter.</span></li>
+        </ol>
+
+        <div class="table-wrap">
+          <table class="doc-table doc-table--key">
+            <caption class="visually-hidden">Protokol eksperimen perbandingan</caption>
+            <thead><tr><th>Aspek</th><th>Nilai</th></tr></thead>
+            <tbody>
+              <tr><td>Data mentah</td><td>{{ sidik_jari.raw_rows|angka }} baris</td></tr>
+              <tr><td>Data bersih</td><td>{{ sidik_jari.clean_rows|angka }} baris</td></tr>
+              <tr><td>Data latih / uji</td><td>{{ sidik_jari.n_train|angka }} / {{ sidik_jari.n_test|angka }} baris</td></tr>
+              <tr><td>Pembagian data</td><td>{{ (protokol.test_size * 100)|int }}% uji, seed {{ protokol.split_seed }}</td></tr>
+              <tr><td>Cross-validation</td><td>{{ protokol.cv_folds }} lipatan pada data latih</td></tr>
+              <tr>
+                <td>Fitur</td>
+                <td>{% for f in protokol.features %}<code>{{ f }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+              </tr>
+              <tr><td>Target model harga</td><td><code>{{ protokol.target }}</code>, yaitu log10 dari harga</td></tr>
+              <tr><td>Target model kategori</td><td>Murah atau Mahal, dari median harga per kota</td></tr>
+              <tr><td>Praproses</td><td>{{ protokol.preprocessing }}</td></tr>
+              <tr><td>Aturan pemenang harga</td><td>Rata-rata R&sup2; log10 cross-validation tertinggi; jika seri, MAE CV terendah; lalu R&sup2; hold-out.</td></tr>
+              <tr><td>Aturan pemenang kategori</td><td>Rata-rata F1-macro cross-validation tertinggi; jika seri, ROC-AUC CV tertinggi; lalu F1-macro hold-out.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">Nilai kosong diisi median di dalam pipeline. Penskalaan dan OneHot juga di-fit di dalam setiap lipatan agar tidak memakai informasi dari data validasi. Fitur lokasi memakai nama kota kanonik, bukan ejaan mentah. R&sup2; log10 mengukur kedekatan prediksi pada skala log harga; nilai 1 berarti sempurna dan 0 setara menebak rata-rata.</p>
+      </section>
+
+      <section class="doc-section" id="pemenang">
+        <p class="section-label">03 / Pemenang</p>
+        <h2>Random Forest menang di kedua tugas.</h2>
+        <p>Pemenang ditentukan dari rata-rata cross-validation, lalu dicek pada data hold-out. Random Forest memimpin pada rata-rata R&sup2; log10 untuk harga dan F1-macro untuk kategori.</p>
+
+        <div class="winner-grid">
+          <article class="winner-card">
+            <p class="winner-label">Model harga</p>
+            <h3>{{ regresi_winner.model }}</h3>
+            <dl class="winner-stats">
+              <div>
+                <dt>R&sup2; log10 hold-out</dt>
+                <dd>{{ regresi_winner.r2_log10_holdout|desimal(4) }}</dd>
+              </div>
+              <div>
+                <dt>MAE hold-out</dt>
+                <dd>{{ regresi_winner.mae_rupiah_holdout|rupiah_pendek }}</dd>
+              </div>
+              <div>
+                <dt>R&sup2; log10 CV</dt>
+                <dd>{{ regresi_winner.r2_log10_cv|desimal(4) }}</dd>
+              </div>
+              <div>
+                <dt>MAE CV</dt>
+                <dd>{{ regresi_winner.mae_rupiah_cv|rupiah_pendek }}</dd>
+              </div>
+            </dl>
+            <p class="winner-reason">Rata-rata R&sup2; log10 cross-validation tertinggi ({{ regresi_winner.r2_log10_cv|desimal(4) }}) dengan MAE CV {{ regresi_winner.mae_rupiah_cv|rupiah_pendek }}. Pada data hold-out, R&sup2; log10 {{ regresi_winner.r2_log10_holdout|desimal(4) }} dan MAE {{ regresi_winner.mae_rupiah_holdout|rupiah_pendek }}.</p>
+          </article>
+
+          <article class="winner-card">
+            <p class="winner-label">Model kategori</p>
+            <h3>{{ klasifikasi_winner.model }}</h3>
+            <dl class="winner-stats">
+              <div>
+                <dt>Akurasi hold-out</dt>
+                <dd>{{ klasifikasi_winner.accuracy_holdout|persen(2) }}</dd>
+              </div>
+              <div>
+                <dt>F1-macro hold-out</dt>
+                <dd>{{ klasifikasi_winner.f1_macro_holdout|persen(2) }}</dd>
+              </div>
+              <div>
+                <dt>Akurasi CV</dt>
+                <dd>{{ klasifikasi_winner.accuracy_cv|persen(2) }}</dd>
+              </div>
+              <div>
+                <dt>ROC-AUC CV</dt>
+                <dd>{{ klasifikasi_winner.roc_auc_cv|desimal(4) }}</dd>
+              </div>
+            </dl>
+            <p class="winner-reason">Rata-rata F1-macro cross-validation tertinggi ({{ klasifikasi_winner.f1_macro_cv|persen(2) }}) dengan ROC-AUC CV {{ klasifikasi_winner.roc_auc_cv|desimal(4) }}. Pada data hold-out, akurasi {{ klasifikasi_winner.accuracy_holdout|persen(2) }} dan F1-macro {{ klasifikasi_winner.f1_macro_holdout|persen(2) }}.</p>
+          </article>
+        </div>
+
+        <p class="table-note">MAE adalah rata-rata selisih absolut antara harga prediksi dan harga asli. Baseline kelas mayoritas adalah {{ baseline_akurasi|persen(2) }}. Semua model kategori berada di atas baseline itu. F1-macro memberi bobot yang sama pada kelas Murah dan Mahal.</p>
+
+        <div class="source-grid">
+          <div>
+            <h3>Peringkat model harga</h3>
+            <p class="table-note">Panjang batang menunjukkan rata-rata R&sup2; log10 pada lima lipatan.</p>
+            <div class="bar-list">
+              {% for m in regresi_models %}
+              <div class="bar-item">
+                <div class="bar-label"><span>{{ m.holdout.model }}</span><strong>{{ m.cv.r2_log10_mean|desimal(4) }}</strong></div>
+                <div class="bar-track"><span class="bar-fill" style="width: {{ m.bar }}%"></span></div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div>
+            <h3>Peringkat model kategori</h3>
+            <p class="table-note">Panjang batang menunjukkan rata-rata F1-macro pada lima lipatan.</p>
+            <div class="bar-list">
+              {% for m in klasifikasi_models %}
+              <div class="bar-item">
+                <div class="bar-label"><span>{{ m.holdout.model }}</span><strong>{{ m.cv.f1_macro_mean|persen(2) }}</strong></div>
+                <div class="bar-track"><span class="bar-fill" style="width: {{ m.bar }}%"></span></div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="model-harga">
+        <p class="section-label">04 / Model harga</p>
+        <h2>Hasil lengkap model harga.</h2>
+        <p>Tabel diurutkan berdasarkan aturan pemenang. R&sup2; log10 yang lebih tinggi lebih baik. MAE, waktu, dan ukuran yang lebih kecil lebih baik sebagai pertimbangan tambahan.</p>
+        <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+        <div class="table-wrap">
+          <table class="doc-table doc-table--compare">
+            <caption class="visually-hidden">Hasil lima model regresi pada hold-out dan cross-validation</caption>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>R&sup2; log10 hold-out</th>
+                <th>MAE hold-out</th>
+                <th>R&sup2; log10 CV</th>
+                <th>MAE CV</th>
+                <th>Latih (s)</th>
+                <th>Prediksi (s)</th>
+                <th>Ukuran (MB)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in regresi_models %}
+              <tr{% if m.rank == 1 %} class="is-winner"{% endif %}>
+                <td>
+                  <span class="model-name">{{ m.holdout.model }}</span>
+                  {% if m.rank == 1 %}<span class="badge badge--accent">Pemenang</span>{% endif %}
+                </td>
+                <td class="num">{{ m.holdout.r2_log10|desimal(4) }}</td>
+                <td class="num">{{ m.holdout.mae_rupiah|rupiah_pendek }}</td>
+                <td class="num">{{ m.cv.r2_log10_mean|desimal(4) }} &plusmn; {{ m.cv.r2_log10_std|desimal(4) }}</td>
+                <td class="num">{{ m.cv.mae_rupiah_mean|rupiah_pendek }}</td>
+                <td class="num">{{ m.holdout.fit_seconds|desimal(2) }}</td>
+                <td class="num">{{ m.holdout.predict_seconds|desimal(2) }}</td>
+                <td class="num">{{ m.holdout.model_size_mb|desimal(2) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">jt = juta, M = miliar. Waktu dan ukuran berasal dari satu kali latih pada data hold-out. Ukuran adalah file joblib tanpa kompresi. Model disimpan di mesin yang sama, jadi perbandingan waktu masih berguna untuk melihat biaya komputasi. Ukuran dan waktu tidak dipakai menentukan pemenang.</p>
+      </section>
+
+      <section class="doc-section" id="model-kategori">
+        <p class="section-label">05 / Model kategori</p>
+        <h2>Hasil lengkap model kategori.</h2>
+        <p>Model kategori menentukan apakah sebuah rumah tergolong Murah atau Mahal dibandingkan harga median di kotanya. Akurasi saja bisa menipu jika kelas tidak seimbang, jadi F1-macro dan ROC-AUC ikut ditampilkan.</p>
+        <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+        <div class="table-wrap">
+          <table class="doc-table doc-table--compare">
+            <caption class="visually-hidden">Hasil lima model klasifikasi pada hold-out dan cross-validation</caption>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Akurasi hold-out</th>
+                <th>F1-macro hold-out</th>
+                <th>Akurasi CV</th>
+                <th>F1-macro CV</th>
+                <th>ROC-AUC CV</th>
+                <th>Latih (s)</th>
+                <th>Prediksi (s)</th>
+                <th>Ukuran (MB)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in klasifikasi_models %}
+              <tr{% if m.rank == 1 %} class="is-winner"{% endif %}>
+                <td>
+                  <span class="model-name">{{ m.holdout.model }}</span>
+                  {% if m.rank == 1 %}<span class="badge badge--accent">Pemenang</span>{% endif %}
+                </td>
+                <td class="num">{{ m.holdout.accuracy|persen(2) }}</td>
+                <td class="num">{{ m.holdout.f1_macro|persen(2) }}</td>
+                <td class="num">{{ m.cv.accuracy_mean|persen(2) }} &plusmn; {{ m.cv.accuracy_std|persen(2) }}</td>
+                <td class="num">{{ m.cv.f1_macro_mean|persen(2) }} &plusmn; {{ m.cv.f1_macro_std|persen(2) }}</td>
+                <td class="num">{{ m.cv.roc_auc_mean|desimal(4) }}</td>
+                <td class="num">{{ m.holdout.fit_seconds|desimal(2) }}</td>
+                <td class="num">{{ m.holdout.predict_seconds|desimal(2) }}</td>
+                <td class="num">{{ m.holdout.model_size_mb|desimal(2) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">ROC-AUC mengukur kemampuan model memisahkan dua kelas pada berbagai ambang. Nilai 0,5 berarti setara tebakan acak, sedangkan nilai 1,0 berarti pemisahan sempurna.</p>
+      </section>
+
+      <section class="doc-section" id="usia">
+        <p class="section-label">06 / Fitur usia</p>
+        <h2>Apakah usia bangunan membantu prediksi?</h2>
+        <p>Sebelum eksperimen, tim menetapkan tiga syarat. Usia hanya dipertahankan jika ketiganya terpenuhi.</p>
+        <ul class="reason-list">
+          <li>R&sup2; log10 hold-out naik minimal {{ usia.criteria.min_delta_r2_holdout|desimal(3) }}.</li>
+          <li>R&sup2; log10 cross-validation naik minimal {{ usia.criteria.min_delta_r2_cv|desimal(3) }}.</li>
+          <li>Rata-rata selisih harga hold-out harus turun.</li>
+        </ul>
+
+        <p>Hasilnya, usia bangunan tidak lolos. Usia juga kosong pada {{ usia.missing_usia_pct|desimal(2) }}% baris dan satuannya bercampur antara tahun dan umur bangunan.</p>
+        <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+        <div class="table-wrap">
+          <table class="doc-table doc-table--compare">
+            <caption class="visually-hidden">Hasil uji fitur usia bangunan</caption>
+            <thead>
+              <tr><th>Kondisi</th><th>R&sup2; log10 hold-out</th><th>MAE hold-out</th><th>R&sup2; log10 CV</th><th>MAE CV</th></tr>
+            </thead>
+            <tbody>
+              {% for r in usia_rows %}
+              <tr{% if r.label == 'Tanpa usia' %} class="is-winner"{% endif %}>
+                <td>{{ r.label }}{% if r.label == 'Tanpa usia' %}<span class="badge badge--accent">Dipakai</span>{% endif %}</td>
+                <td class="num">{{ r.r2_holdout|desimal(4) }}</td>
+                <td class="num">{{ r.mae_holdout|rupiah_pendek }}</td>
+                <td class="num">{{ r.r2_cv|desimal(4) }}</td>
+                <td class="num">{{ r.mae_cv|rupiah_pendek }}</td>
+              </tr>
+              {% endfor %}
+              <tr>
+                <td>Perubahan dengan usia</td>
+                <td class="num">{{ usia.delta.r2_holdout|desimal_bertanda(6) }}</td>
+                <td class="num">{{ usia.delta.mae_rupiah_holdout|rupiah_pendek_bertanda }}</td>
+                <td class="num">{{ usia.delta.r2_cv|desimal_bertanda(6) }}</td>
+                <td class="num">{{ usia.delta.mae_rupiah_cv|rupiah_pendek_bertanda }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout--neutral">
+          <strong>Keputusan: usia tidak dipakai.</strong>
+          Kenaikan R&sup2; CV hanya {{ usia.delta.r2_cv|desimal_bertanda(6) }}, jauh di bawah syarat {{ usia.criteria.min_delta_r2_cv|desimal(3) }}. R&sup2; hold-out justru turun {{ usia.delta.r2_holdout|desimal_bertanda(6) }}, dan selisih harga naik {{ usia.delta.mae_rupiah_holdout|rupiah_pendek }}. Manfaatnya tidak sepadan dengan risiko fitur yang sebagian besar kosong.
+        </div>
+      </section>
+
+      <section class="doc-section" id="jurnal">
+        <p class="section-label">07 / Jurnal</p>
+        <h2>Bagaimana hasilnya dibanding tiga jurnal?</h2>
+        <p>Ketiga rujukan memakai data dan wilayah yang berbeda. Tujuannya bukan menyalin pemenang, melainkan mengulang pertanyaan yang sama dengan protokol yang seragam untuk lima model.</p>
+        <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <caption class="visually-hidden">Perbandingan pemenang jurnal dengan pemenang eksperimen</caption>
+            <thead>
+              <tr><th>Rujukan</th><th>DOI</th><th>Pemenang di jurnal</th><th>Pemenang eksperimen</th><th>Sesuai</th></tr>
+            </thead>
+            <tbody>
+              {% for j in jurnal %}
+              <tr>
+                <td>{{ j.nama }}</td>
+                <td>{{ j.DOI }}</td>
+                <td>{{ j.pemenang }}</td>
+                <td>{{ regresi_winner.model }}</td>
+                <td>{% if j.sama %}<span class="badge badge--accent">Ya</span>{% else %}<span class="badge badge--muted">Tidak</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">Hasil ini sejalan dengan {{ jurnal_sama }} dari {{ jurnal_total }} jurnal. Sari &amp; Prabowo menemukan XGBoost, sedangkan di eksperimen ini XGBoost berada di peringkat kedua untuk model harga. Perbedaan konteks data dan wilayah membuat hasil tidak harus identik.</p>
+      </section>
+
+      <section class="doc-section" id="bukti">
+        <p class="section-label">08 / Bukti</p>
+        <h2>Berkas dan sidik jari data.</h2>
+        <p>Semua angka di halaman ini dibaca dari berkas hasil notebook. Halaman web tidak melatih ulang model dan tidak menghitung metrik sendiri.</p>
+
+        <div class="table-wrap">
+          <table class="doc-table">
+            <caption class="visually-hidden">Sidik jari data dan lingkungan eksperimen</caption>
+            <thead><tr><th>Objek</th><th>Nilai</th></tr></thead>
+            <tbody>
+              <tr><td>Data mentah</td><td>{{ sidik_jari.raw_rows|angka }} baris</td></tr>
+              <tr><td>Data bersih</td><td>{{ sidik_jari.clean_rows|angka }} baris</td></tr>
+              <tr><td>Data latih / uji</td><td>{{ sidik_jari.n_train|angka }} / {{ sidik_jari.n_test|angka }} baris</td></tr>
+              <tr><td>sha256 baris latih</td><td class="hash">{{ sidik_jari.train_sha256 }}</td></tr>
+              <tr><td>sha256 baris uji</td><td class="hash">{{ sidik_jari.test_sha256 }}</td></tr>
+              <tr><td>Seed dan lipatan</td><td>{{ protokol.split_seed }} / {{ protokol.cv_folds }} lipatan</td></tr>
+              {% if fingerprint.environment %}
+              <tr><td>Lingkungan</td><td>Python {{ fingerprint.environment.python }} &middot; sklearn {{ fingerprint.environment.sklearn }} &middot; pandas {{ fingerprint.environment.pandas }} &middot; numpy {{ fingerprint.environment.numpy }} &middot; joblib {{ fingerprint.environment.joblib }} &middot; xgboost {{ fingerprint.environment.xgboost }}</td></tr>
+              <tr><td>Mesin</td><td>{{ fingerprint.environment.platform }}</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Catatan metodologis</h3>
+        <ul class="reason-list">
+          {% for c in catatan %}
+          <li>{{ c }}</li>
+          {% endfor %}
+          {% if fingerprint.cleaning.baris_identik %}
+          <li>{{ fingerprint.cleaning.baris_identik|angka }} baris identik tidak dihapus. Pembagian acak dapat menempatkan baris yang sama di data latih dan data uji, sehingga hasil bisa lebih optimistis daripada data baru.</li>
+          {% endif %}
+        </ul>
+
+        <details class="detail-box">
+          <summary>Unduh notebook dan berkas hasil</summary>
+          <div class="detail-body">
+            <div class="file-grid">
+              <div>
+                <h3>Notebook</h3>
+                <ul class="data-list">
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='01_persiapan_data.ipynb') }}" download>01_persiapan_data.ipynb</a><span>Persiapan data</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='02_perbandingan_regresi.ipynb') }}" download>02_perbandingan_regresi.ipynb</a><span>Model harga</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='03_perbandingan_klasifikasi.ipynb') }}" download>03_perbandingan_klasifikasi.ipynb</a><span>Model kategori</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='04_kesimpulan.ipynb') }}" download>04_kesimpulan.ipynb</a><span>Kesimpulan</span></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Ringkasan JSON</h3>
+                <ul class="data-list">
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='regression_summary.json') }}" download>regression_summary.json</a><span>Model harga</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='classification_summary.json') }}" download>classification_summary.json</a><span>Model kategori</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='kesimpulan.json') }}" download>kesimpulan.json</a><span>Rekap</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='age_feature_test.json') }}" download>age_feature_test.json</a><span>Uji usia</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='fingerprint.json') }}" download>fingerprint.json</a><span>Sidik jari</span></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tabel CSV</h3>
+                <ul class="data-list">
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='regression_results_holdout.csv') }}" download>regression_results_holdout.csv</a><span>Harga</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='regression_results_cv.csv') }}" download>regression_results_cv.csv</a><span>Harga</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='classification_results_holdout.csv') }}" download>classification_results_holdout.csv</a><span>Kategori</span></li>
+                  <li class="data-row"><a href="{{ url_for('unduh_perbandingan', nama='classification_results_cv.csv') }}" download>classification_results_cv.csv</a><span>Kategori</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </article>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

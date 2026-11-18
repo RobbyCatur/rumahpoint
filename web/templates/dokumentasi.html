@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}Dokumentasi model | Rumah Point{% endblock %}
+{% block description %}Penjelasan sederhana tentang data, cara kerja, hasil pengujian, dan keterbatasan model Rumah Point.{% endblock %}
+
+{% block content %}
+{% if dok is none %}
+<section class="auth-section">
+  <div class="empty-state">
+    <p class="kicker">Dokumentasi model</p>
+    <h1>Dokumentasi belum tersedia.</h1>
+    <p>Jalankan <code>python ml/laporan.py</code> untuk membuat <code>web/static/dokumentasi/dokumentasi.json</code>, lalu muat ulang halaman ini.</p>
+  </div>
+</section>
+{% else %}
+<header class="page-intro">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('landing') }}">Beranda</a>
+      <span aria-hidden="true">/</span>
+      <span>Dokumentasi model</span>
+    </nav>
+    <p class="kicker">Dokumentasi model</p>
+    <h1>Cara Rumah Point menghitung perkiraan harga.</h1>
+    <p class="lead">Halaman ini menjelaskan dengan bahasa sederhana: data apa yang dipakai, bagaimana model bekerja, seberapa akurat hasilnya, dan kapan hasilnya perlu dibaca dengan hati-hati. Detail teknis disediakan di bagian akhir.</p>
+    <div class="meta-row">
+      <span class="chip">Diperbarui {{ dibuat_pada }}</span>
+      <span class="chip">Random Forest</span>
+      <span class="chip">{{ dok.evaluasi_jujur.uji_bersih|angka }} data pengujian</span>
+    </div>
+
+    {% if segar is sameas false %}
+    <div class="callout callout--danger" role="status">
+      <strong>Dokumentasi belum diperbarui.</strong>
+      Dokumen mencatat {{ dok.provenance.jumlah_baris|angka }} data, sedangkan database saat ini berisi {{ count|angka }} data.
+      Jalankan ulang <code>ml/laporan.py</code> agar angka di halaman ini kembali sesuai.
+    </div>
+    {% endif %}
+
+    <dl class="metric-grid">
+      <div class="metric">
+        <dt>Data rumah</dt>
+        <dd>{{ baris_latih|angka }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Kota/wilayah</dt>
+        <dd>{{ dok.ringkasan.nama_lokasi }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Kategori benar</dt>
+        <dd>{{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Rata-rata selisih harga</dt>
+        <dd>{{ dok.ringkasan.metrik_produksi_bersih.mae_rupiah|rupiah_pendek }}</dd>
+      </div>
+      <div class="metric">
+        <dt>Wilayah siap</dt>
+        <dd>{{ cakupan.aman_n_ge_100 }} dari {{ cakupan.entitas_asset }}</dd>
+      </div>
+    </dl>
+    <p class="stat-note">Angka kategori dan selisih diukur pada data pengujian yang tidak dipakai saat pelatihan.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="doc-shell">
+    <aside class="doc-toc" aria-label="Daftar isi dokumentasi">
+      <h2>Daftar isi</h2>
+      <ol>
+        <li><a href="#ringkasan">1. Ringkasan singkat</a></li>
+        <li><a href="#mengapa-rf">2. Cara kerja model</a></li>
+        <li><a href="#data">3. Data yang dipakai</a></li>
+        <li><a href="#praproses">4. Persiapan data</a></li>
+        <li><a href="#evaluasi">5. Hasil pengujian</a></li>
+        <li><a href="#visualisasi">6. Grafik pendukung</a></li>
+        <li><a href="#keterbatasan">7. Hal yang perlu diingat</a></li>
+        <li><a href="#provenance">8. Catatan teknis</a></li>
+      </ol>
+    </aside>
+
+    <article class="doc-content">
+      <section class="doc-section" id="ringkasan">
+        <p class="section-label">01 / Ringkasan</p>
+        <h2>Apa yang dilakukan model ini?</h2>
+        <p>Rumah Point menjawab dua pertanyaan tentang sebuah rumah: berapa perkiraan harganya, dan apakah harganya tergolong Murah atau Mahal di kotanya. Kedua jawaban berasal dari data properti yang sudah dikumpulkan dan diolah.</p>
+
+        <div class="callout callout--neutral">
+          <strong>Singkatnya.</strong>
+          Model memakai {{ baris_latih|angka }} data rumah di {{ dok.ringkasan.nama_lokasi }} kota. Pada data pengujian, sekitar {{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }} tebakan kategori benar. Separuh perkiraan harga berbeda paling banyak {{ galat.p50|desimal(2) }} kali dari harga asli. Hasilnya tetap perkiraan, bukan harga pasti.
+        </div>
+
+        <div class="summary-answers">
+          <div class="summary-answer">
+            <p class="summary-question">Berapa perkiraan harganya?</p>
+            <span class="summary-model">Model harga</span>
+            <p class="summary-result">Angka Rupiah</p>
+          </div>
+          <div class="summary-answer">
+            <p class="summary-question">Apakah tergolong Murah atau Mahal?</p>
+            <span class="summary-model">Model kategori</span>
+            <p class="summary-result">Murah atau Mahal</p>
+          </div>
+        </div>
+
+        <p>Murah dan Mahal ditentukan dari harga tengah di kota masing-masing. Artinya, rumah seharga Rp1 miliar bisa tergolong Murah di satu kota, tetapi Mahal di kota lain. Kedua model dilatih dari data yang sama dan diuji dengan data yang belum pernah dilihat saat pelatihan.</p>
+      </section>
+
+      <section class="doc-section" id="mengapa-rf">
+        <p class="section-label">02 / Model</p>
+        <h2>Kenapa memilih Random Forest?</h2>
+        <p>Random Forest adalah kumpulan banyak pohon keputusan. Setiap pohon melihat kombinasi data yang sedikit berbeda, lalu hasilnya digabungkan. Cara ini membuat perkiraan lebih stabil daripada hanya memakai satu pohon.</p>
+        <ul class="reason-list">
+          <li>Bisa membaca angka dan nama wilayah sekaligus.</li>
+          <li>Tidak mudah goyah oleh nilai yang ekstrem.</li>
+          <li>Cukup cepat dilatih di komputer biasa.</li>
+          <li>Bisa menunjukkan data mana yang paling memengaruhi hasil.</li>
+        </ul>
+
+        <div class="callout callout--neutral">
+          <strong>Ingin melihat bukti perbandingannya?</strong>
+          Halaman perbandingan memuat lima model harga dan lima model kategori yang diuji dengan data, fitur, pembagian data, lima lipatan, dan metrik yang sama. Hasilnya, Random Forest menjadi yang terbaik di kedua tugas.
+          <a href="{{ url_for('dokumentasi_perbandingan') }}">Buka halaman perbandingan lengkap</a>.
+        </div>
+
+        <details class="detail-box">
+          <summary>Lihat apa yang dibandingkan</summary>
+          <div class="detail-body">
+            <p>Perbandingan ini berasal dari notebook eksperimen yang bisa dijalankan ulang. Model yang dibandingkan dilatih dengan pengaturan bawaan, tanpa pencarian hyperparameter. Model produksi tidak diubah.</p>
+            <ul class="reason-list">
+              <li>Lima model harga: Linear Regression, Random Forest, Gradient Boosting, XGBoost, dan KNN.</li>
+              <li>Lima model kategori: Logistic Regression, Random Forest, Gradient Boosting, XGBoost, dan KNN.</li>
+              <li>Pembagian data 80/20 dengan seed 42, ditambah lima lipatan cross-validation pada data latih.</li>
+              <li>Fitur yang sama: luas tanah, luas bangunan, jumlah kamar, jumlah kamar mandi, dan lokasi kanonik.</li>
+              <li>Usia bangunan diuji terpisah dengan syarat yang ditetapkan sebelum eksperimen, lalu tidak dipakai karena manfaatnya tidak memenuhi syarat.</li>
+            </ul>
+            <p class="stat-note">Angka eksperimen berbeda dari angka produksi karena snapshot data, pembersihan, fitur, dan konfigurasi modelnya berbeda. Perbandingan ini tidak menggantikan model yang melayani aplikasi.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="data">
+        <p class="section-label">03 / Data</p>
+        <h2>Data yang dipakai.</h2>
+        <p>Model belajar dari data properti yang dikumpulkan dari enam sumber. Setelah dibersihkan, data yang dipakai berisi {{ baris_latih|angka }} rumah dari {{ dok.ringkasan.nama_lokasi }} kota.</p>
+
+        <div class="source-grid">
+          <div>
+            <h3>Jumlah data per sumber</h3>
+            <ul class="source-list">
+              {% for s in sumber %}
+              <li><span>{{ s.sumber }}</span><strong>{{ s.baris|angka }}</strong></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3>Provinsi dengan data terbanyak</h3>
+            <div class="bar-list">
+              {% for p in provinsi %}
+              <div class="bar-item">
+                <div class="bar-label"><span>{{ p.provinsi }}</span><strong>{{ p.baris|angka }}</strong></div>
+                <div class="bar-track"><span class="bar-fill" style="width: {{ (p.baris / max_prov * 100)|round(1) }}%"></span></div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <h3>Apakah semua wilayah punya data?</h3>
+        <p>Dari {{ cakupan.entitas_asset }} kabupaten/kota di aplikasi, {{ cakupan.aman_n_ge_100 }} punya minimal 100 data rumah dan {{ cakupan.belum_berdata }} belum berdata. Sisanya sudah punya data, tetapi belum mencapai batas tersebut.</p>
+        <p>Wilayah dengan data sedikit tetap bisa dipilih. Aplikasi menampilkan peringatan agar hasilnya tidak dibaca sebagai angka pasti.</p>
+
+        <details class="detail-box">
+          <summary>Lihat status lisensi sumber data</summary>
+          <div class="detail-body">
+            <div class="table-wrap">
+              <table class="doc-table">
+                <caption class="visually-hidden">Status lisensi sumber data</caption>
+                <thead><tr><th>Sumber</th><th>Status</th></tr></thead>
+                <tbody>
+                  {% for l in lisensi %}
+                  <tr><td>{{ l.sumber }}</td><td>{{ l.status }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <p class="table-note">Status lisensi ditampilkan apa adanya. Sebagian sumber masih perlu diverifikasi sebelum dipakai di luar keperluan akademik.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="praproses">
+        <p class="section-label">04 / Persiapan data</p>
+        <h2>Bagaimana data disiapkan?</h2>
+        <p>Sebelum dipakai, data melewati beberapa tahap agar lebih konsisten.</p>
+        <ol class="workflow">
+          <li><span class="workflow-number">1</span><span>Menggabungkan data dari enam sumber.</span></li>
+          <li><span class="workflow-number">2</span><span>Membersihkan data yang tidak masuk akal, seperti luas terlalu kecil atau harga tidak wajar, lalu mengisi nilai yang kosong dengan nilai tengah.</span></li>
+          <li><span class="workflow-number">3</span><span>Membagi data menjadi 80% untuk belajar dan 20% untuk diuji.</span></li>
+        </ol>
+        <p>Pembagian 80/20 membuat model diuji pada data yang belum pernah dilihat saat belajar. Ini cara kami mengukur apakah model benar-benar bisa memperkirakan, bukan hanya menghafal data.</p>
+
+        <div class="callout">
+          <strong>Mengapa batasnya 100 rumah?</strong>
+          Wilayah dengan data sedikit lebih sulit diprediksi dengan andal. Batas 100 dipakai sebagai penanda. Di bawah batas itu, aplikasi tetap bisa dipakai, tetapi menampilkan peringatan.
+        </div>
+
+        <details class="detail-box">
+          <summary>Lihat rincian pembersihan data</summary>
+          <div class="detail-body">
+            <p>Tabel ini menunjukkan jumlah baris sebelum dan sesudah setiap tahap. Angka lengkapnya dipakai tim untuk memeriksa kualitas data.</p>
+            <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+            <div class="table-wrap">
+              <table class="doc-table">
+                <caption class="visually-hidden">Tahapan praproses data</caption>
+                <thead><tr><th>Langkah</th><th>Sebelum</th><th>Sesudah</th><th>Catatan</th></tr></thead>
+                <tbody>
+                  {% for p in praproses %}
+                  <tr>
+                    <td>{{ p.langkah }}</td>
+                    <td class="num">{{ p.sebelum|angka }}</td>
+                    <td class="num">{{ p.sesudah|angka }}</td>
+                    <td>{{ p.catatan }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="evaluasi">
+        <p class="section-label">05 / Hasil pengujian</p>
+        <h2>Seberapa akurat hasilnya?</h2>
+        <p>Kami menguji model pada {{ dok.evaluasi_jujur.uji_bersih|angka }} data rumah yang tidak dipakai saat pelatihan. Ini seperti ujian dengan soal yang belum pernah dilihat.</p>
+
+        <dl class="stat-grid">
+          <div class="stat">
+            <dt>Separuh prediksi</dt>
+            <dd>&le; {{ galat.p50|desimal(3) }}&times;</dd>
+          </div>
+          <div class="stat">
+            <dt>9 dari 10 prediksi</dt>
+            <dd>&le; {{ galat.p90|desimal(3) }}&times;</dd>
+          </div>
+          <div class="stat">
+            <dt>Harga asli di rentang &plusmn;25%</dt>
+            <dd>{{ galat.pita_25_persen_tertutup|desimal(2) }}%</dd>
+          </div>
+          <div class="stat">
+            <dt>Selisih lebih dari 3&times;</dt>
+            <dd>{{ galat.persen_lebih_3x|desimal(2) }}%</dd>
+          </div>
+        </dl>
+
+        <div class="callout callout--danger">
+          <strong>Cara membaca angka ini.</strong>
+          Semakin kecil angka pengali, semakin dekat perkiraan dengan harga asli. Untuk mencakup 90% data pengujian, selisihnya bisa mencapai sekitar {{ galat.p90|desimal(2) }}&times;. Rentang &plusmn;25% di aplikasi hanya mencakup {{ galat.pita_25_persen_tertutup|desimal(2) }}% harga asli, jadi gunakan hasil sebagai gambaran awal, bukan patokan transaksi.
+        </div>
+
+        <p>Untuk pertanyaan Murah atau Mahal, sekitar {{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }} tebakan benar pada data pengujian.</p>
+
+        <h3>Apakah hasilnya sama di semua kota?</h3>
+        <p>Tidak. Kota dengan data sedikit cenderung lebih sulit diprediksi. Aplikasi tetap menampilkan hasilnya, tetapi memberi peringatan bila data wilayah masih tipis.</p>
+
+        <details class="detail-box">
+          <summary>Lihat catatan teknis per wilayah</summary>
+          <div class="detail-body">
+            <p>Dari {{ kota.jumlah_kota_tabel }} wilayah yang bisa dihitung, {{ kota.kota_r2_negatif }} punya skor R&sup2; negatif. Artinya, untuk wilayah itu model kalah dari sekadar menebak rata-rata kota. Ada juga {{ kota.baris_di_kota_n_lt_5 }} baris uji di kota yang datanya kurang dari 5, sehingga angka per kota belum stabil.</p>
+            <p>Skor R&sup2; model harga adalah {{ dok.ringkasan.metrik_produksi_bersih.r2|desimal(4) }}. Rata-rata selisihnya {{ dok.ringkasan.metrik_produksi_bersih.mae_rupiah|rupiah }}. Angka ini dipakai untuk membandingkan model; pembaca umum cukup melihat ringkasan di atas.</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="visualisasi">
+        <p class="section-label">06 / Grafik</p>
+        <h2>Grafik pendukung.</h2>
+        <p>Grafik berikut memperlihatkan data dan hasil pengujian dari dekat. Setiap grafik punya penjelasan singkat; tidak perlu membaca semuanya.</p>
+        <div class="figure-grid">
+          {% for g in grafik %}
+          {% set judul_grafik = g.judul_sederhana or g.judul %}
+          {% set ket_grafik = g.keterangan_sederhana or g.keterangan %}
+          <figure class="figure-card{% if 'konfusi' in g.file %} figure-card--compact{% endif %}">
+            <img src="{{ url_for('static', filename='dokumentasi/' ~ g.file) }}" alt="{{ judul_grafik }}. {{ ket_grafik }}"{% if g.lebar and g.tinggi %} width="{{ g.lebar }}" height="{{ g.tinggi }}"{% endif %} loading="{{ 'eager' if loop.first else 'lazy' }}">
+            <figcaption>
+              <span class="figure-index">Gambar {{ loop.index }}</span>
+              <h3>{{ judul_grafik }}</h3>
+              <p>{{ ket_grafik }}</p>
+            </figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+        <p class="table-note">Grafik dibuat otomatis dari hasil pengujian, bukan digambar manual.</p>
+      </section>
+
+      <section class="doc-section" id="keterbatasan">
+        <p class="section-label">07 / Hal penting</p>
+        <h2>Hal yang perlu diingat.</h2>
+        <p>Model ini membantu memberi gambaran awal, tetapi tidak mengetahui semua hal.</p>
+        <ul class="limitation-list">
+          <li class="limitation">
+            <h3>Hasilnya perkiraan, bukan harga pasti.</h3>
+            <p>Harga transaksi bisa berbeda karena kondisi bangunan dan hal-hal yang tidak tercatat dalam data.</p>
+          </li>
+          <li class="limitation">
+            <h3>Tidak semua kota punya data yang cukup.</h3>
+            <p>Wilayah dengan sedikit data bisa menghasilkan perkiraan yang lebih jauh. Aplikasi akan menampilkan peringatan.</p>
+          </li>
+          <li class="limitation">
+            <h3>Murah dan Mahal bergantung pada kotanya.</h3>
+            <p>Kategori dibandingkan dengan harga tengah di kota yang sama, bukan dengan harga nasional.</p>
+          </li>
+          <li class="limitation">
+            <h3>Kondisi bangunan disederhanakan.</h3>
+            <p>Aplikasi membedakan Baru dan Bekas, sehingga usia bangunan yang sebenarnya tidak dihitung secara rinci.</p>
+          </li>
+          <li class="limitation">
+            <h3>Bukan pengganti penilaian profesional.</h3>
+            <p>Untuk keputusan jual beli, tetap gunakan penilaian ahli properti dan pemeriksaan dokumen.</p>
+          </li>
+        </ul>
+
+        <div class="callout callout--neutral">
+          <strong>Gunakan sebagai alat bantu.</strong>
+          Estimasi ini tidak menggantikan penilaian profesional untuk keputusan jual beli.
+        </div>
+
+        <details class="detail-box">
+          <summary>Lihat catatan teknis tentang data</summary>
+          <div class="detail-body">
+            <ul class="reason-list">
+              {% for k in keterbatasan %}
+              <li><strong>{{ k.judul }}.</strong> {{ k.isi }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="provenance">
+        <p class="section-label">08 / Catatan teknis</p>
+        <h2>Catatan teknis dan pembaruan.</h2>
+        <p>Bagian ini untuk tim yang merawat model. Pengguna umum tidak perlu membacanya.</p>
+
+        <details class="detail-box">
+          <summary>Lihat versi model, sidik jari berkas, dan langkah pembaruan</summary>
+          <div class="detail-body">
+            <p>Hash adalah sidik jari digital file. Jika isi file berubah, hash ikut berubah. Semua angka di halaman ini berasal dari satu kali pelatihan.</p>
+            <div class="table-wrap">
+              <table class="doc-table">
+                <caption class="visually-hidden">Hash artefak dan versi pustaka</caption>
+                <thead><tr><th>Objek</th><th>Nilai</th></tr></thead>
+                <tbody>
+                  <tr><td>sha256 price_regression.joblib</td><td class="hash">{{ provenance.sha256_price_regression }}</td></tr>
+                  <tr><td>sha256 kategori_classifier.joblib</td><td class="hash">{{ provenance.sha256_kategori_classifier }}</td></tr>
+                  <tr><td>sha256 meta.json</td><td class="hash">{{ provenance.sha256_meta }}</td></tr>
+                  <tr><td>md5 isi tabel properti</td><td class="hash">{{ provenance.md5_tabel_properti }}</td></tr>
+                  <tr><td>Versi</td><td>Python {{ provenance.python }} &middot; sklearn {{ provenance.sklearn }} &middot; numpy {{ provenance.numpy }} &middot; pandas {{ provenance.pandas }} &middot; joblib {{ provenance.joblib }}</td></tr>
+                  <tr><td>Mesin</td><td>{{ provenance.mesin }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>Alur pembaruan</h3>
+            <ol class="workflow">
+              <li><span class="workflow-number">1</span><span>Ubah data lewat panel admin atau perbarui CSV sumber.</span></li>
+              <li><span class="workflow-number">2</span><span><code>python database/seed.py</code> untuk membangun ulang tabel dan kota kanonik.</span></li>
+              <li><span class="workflow-number">3</span><span><code>python ml/train.py</code> untuk melatih ulang model produksi.</span></li>
+              <li><span class="workflow-number">4</span><span><code>python ml/build_wilayah.py</code> untuk menyelaraskan bendera cakupan di aset mobile dan API.</span></li>
+              <li><span class="workflow-number">5</span><span><code>python ml/laporan.py</code> untuk memperbarui dokumen ini. Hasil perbandingan model dibaca dari berkas notebook di <code>docs/perbandingan_output/</code>.</span></li>
+              <li><span class="workflow-number">6</span><span>Unggah keempat artefak model dan folder <code>web/static/dokumentasi/</code> secara bersamaan.</span></li>
+            </ol>
+            <div class="callout">
+              <strong>Jangan mencampur artefak.</strong>
+              <code>meta.json</code>, <code>cakupan_wilayah.json</code>, dan kedua joblib harus berasal dari satu kali pelatihan. Mencampur versi membuat angka evaluasi tidak lagi mewakili model yang melayani aplikasi.
+            </div>
+          </div>
+        </details>
+      </section>
+    </article>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
