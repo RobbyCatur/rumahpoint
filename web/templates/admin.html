@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Dashboard dataset | Rumah Point{% endblock %}
+{% block description %}Dashboard internal untuk memantau, menambah, dan menghapus data properti.{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="admin-intro">
+    <div>
+      <p class="kicker">Area internal</p>
+      <h1>Dashboard dataset.</h1>
+      <p>Pantau isi tabel, tambahkan data latih baru, atau hapus baris yang tidak dipakai. Kategori Murah atau Mahal dihitung dari median kota saat data disimpan.</p>
+    </div>
+    <a class="button button-secondary" href="{{ url_for('dokumentasi') }}">Lihat dokumentasi model</a>
+  </header>
+
+  <div class="dashboard-head">
+    <p class="kicker">Ringkasan</p>
+    <h2>Kondisi dataset saat ini</h2>
+  </div>
+  <dl class="stat-grid" aria-label="Ringkasan dataset">
+    <div class="stat">
+      <dt>Total baris</dt>
+      <dd>{{ stats['total']|angka }}</dd>
+    </div>
+    <div class="stat">
+      <dt>Kota berdata</dt>
+      <dd>{{ stats['kota']|angka }}</dd>
+    </div>
+    <div class="stat">
+      <dt>Kategori Murah</dt>
+      <dd>{{ stats['murah']|angka }}</dd>
+    </div>
+    <div class="stat">
+      <dt>Kategori Mahal</dt>
+      <dd>{{ stats['mahal']|angka }}</dd>
+    </div>
+  </dl>
+
+  <section class="form-card" aria-labelledby="form-title">
+    <h2 id="form-title">Tambah data latih</h2>
+    <p>Isi angka dalam satuan meter dan Rupiah. Kolom luas bangunan boleh dikosongkan bila datanya tidak tersedia.</p>
+    <form method="post" action="{{ url_for('create') }}" class="form-grid">
+      <div class="field">
+        <label for="lokasi">Kabupaten/kota</label>
+        <select class="input" id="lokasi" name="lokasi" required>
+          {% for c in cities %}<option>{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="luas_m2">Luas tanah (m&sup2;)</label>
+        <input class="input" id="luas_m2" name="luas_m2" type="number" min="0" step="0.1" required>
+      </div>
+      <div class="field">
+        <label for="luas_bangunan">Luas bangunan (m&sup2;, opsional)</label>
+        <input class="input" id="luas_bangunan" name="luas_bangunan" type="number" min="0" step="0.1">
+        <span class="field-hint">Kosongkan bila tidak diketahui.</span>
+      </div>
+      <div class="field">
+        <label for="jumlah_kamar">Kamar tidur</label>
+        <input class="input" id="jumlah_kamar" name="jumlah_kamar" type="number" min="0" step="1" required>
+      </div>
+      <div class="field">
+        <label for="jumlah_kamar_mandi">Kamar mandi</label>
+        <input class="input" id="jumlah_kamar_mandi" name="jumlah_kamar_mandi" type="number" min="0" step="1" required>
+      </div>
+      <div class="field">
+        <label for="usia_bangunan">Usia bangunan (tahun)</label>
+        <input class="input" id="usia_bangunan" name="usia_bangunan" type="number" min="0" step="1" required>
+      </div>
+      <div class="field">
+        <label for="harga">Harga (Rp)</label>
+        <input class="input" id="harga" name="harga" type="number" min="0" step="1" required>
+      </div>
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Tambah data</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="table-card" aria-labelledby="data-title">
+    <div class="table-card-head">
+      <h2 id="data-title">Data terbaru</h2>
+      <span>{{ rows|length }} baris ditampilkan dari {{ count|angka }} total</span>
+    </div>
+    {% if rows %}
+    <div class="table-scroll">
+      <table class="admin-table">
+        <caption class="visually-hidden">Data properti terbaru</caption>
+        <thead>
+          <tr>
+            <th>ID</th><th>Lokasi</th><th>LT</th><th>LB</th><th>KT</th><th>KM</th><th>Usia</th><th>Harga</th><th>Kategori</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="num">{{ r['id'] }}</td>
+            <td>{{ r['lokasi'] }}</td>
+            <td class="num">{{ r['luas_m2']|desimal(1) }}</td>
+            <td class="num">{{ r['luas_bangunan']|desimal(1) }}</td>
+            <td class="num">{{ r['jumlah_kamar'] }}</td>
+            <td class="num">{{ r['jumlah_kamar_mandi'] }}</td>
+            <td class="num">{{ r['usia_bangunan']|angka }}</td>
+            <td class="num">{{ r['harga']|rupiah }}</td>
+            <td>
+              {% if r['kategori_harga'] %}
+              <span class="category category--{{ 'murah' if r['kategori_harga'] == 'Murah' else 'mahal' }}">{{ r['kategori_harga'] }}</span>
+              {% else %}
+              <span class="field-hint">Belum ada</span>
+              {% endif %}
+            </td>
+            <td class="row-actions">
+              <form method="post" action="{{ url_for('delete_form', pid=r['id']) }}" onsubmit="return confirm('Hapus data ini? Tindakan ini tidak bisa dibatalkan.')">
+                <button class="button button-danger" type="submit">Hapus</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="admin-empty">Belum ada data. Tambahkan baris pertama lewat formulir di atas.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
