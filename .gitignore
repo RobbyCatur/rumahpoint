@@ -2,6 +2,8 @@ ppt
 .agents
 .qoder
 web/.secret_key
+# Secret signature access token + cadangan DB sementara (jangan pernah di-commit).
+database/.jwt_secret
 __pycache__/
 *.pyc
 database/*.bak

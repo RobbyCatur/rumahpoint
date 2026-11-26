@@ -1,0 +1,454 @@
+"""
+Rumah Point - Autentikasi di atas SQLite (Fase 2, docs/RENCANA-EKSEKUSI.md §3 & §5).
+
+Satu implementasi dipakai bersama oleh CLI ini dan oleh `web/app.py` (endpoint
+/auth/* dan /history), supaya aturan hash, TTL, dan rotasi tidak berbeda pendapat.
+
+Keputusan dependensi:
+- Password: `werkzeug.security` (scrypt) - werkzeug sudah ikut Flask, jadi
+  `web/requirements.txt` tetap flask + flask-cors dan VPS tidak perlu pip install baru.
+- Access token: JWT HS256 dirakit dengan stdlib (hmac/base64/json), TANPA PyJWT.
+  Klaim: sub=user_id, role, iat, exp. TTL 15 menit - kalau token bocor, umur
+  pakainya pendek dan tidak ada yang perlu dicabut (stateless).
+- Refresh token: opaque 256-bit, TTL 7 hari, disimpan sebagai SHA-256 di
+  `refresh_tokens`. Rotasi + reuse detection (cabut satu family) ada di sini,
+  bukan di JWT.
+
+Jalankan:
+  python database/auth.py daftar
+  python database/auth.py bootstrap-admin      # dari env ADMIN_EMAIL/USERNAME/PASSWORD
+  python database/auth.py ganti-sandi EMAIL
+Env: RP_DB (path DB), JWT_SECRET (secret signature).
+"""
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_DB = os.path.join(BASE, "properti.db")
+SECRET_FILE = os.path.join(BASE, ".jwt_secret")
+
+TTL_AKSES_DETIK = 15 * 60
+TTL_REFRESH_DETIK = 7 * 24 * 3600
+PANJANG_MIN_SANDI = 8
+
+# 'YYYY-MM-DD HH:MM:SS' seperti keluaran datetime('now') SQLite (UTC),
+# sehingga perbandingan kedaluarsa bisa dilakukan di Python maupun SQL.
+FORMAT_WAKTU = "%Y-%m-%d %H:%M:%S"
+
+RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+RE_USERNAME = re.compile(r"^[A-Za-z0-9._-]{3,30}$")
+
+
+def koneksi(db_path=None):
+    con = sqlite3.connect(db_path or os.getenv("RP_DB", DEFAULT_DB))
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
+    return con
+
+
+def waktu_now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def epoch_now():
+    """Epoch UTC sungguhan. `waktu_now().timestamp()` salah: naive datetime dibaca
+    sebagai zona waktu lokal, jadi klaim `exp` JWT bergeser sejauh offset server."""
+    return int(datetime.now(timezone.utc).timestamp())
+
+
+def simpan_waktu(dt):
+    return dt.strftime(FORMAT_WAKTU)
+
+
+def baca_waktu(nilai):
+    if not nilai:
+        return None
+    return datetime.strptime(str(nilai)[:19], FORMAT_WAKTU)
+
+
+# ---------------------------------------------------------------- password
+
+def hash_sandi(sandi):
+    return generate_password_hash(sandi)
+
+
+def cek_sandi(sandi, hash_tersimpan):
+    if not hash_tersimpan:
+        return False
+    try:
+        return check_password_hash(hash_tersimpan, sandi)
+    except (ValueError, TypeError):
+        return False
+
+
+def validasi_akun(username, email, sandi):
+    """Kembalikan daftar pesan error (kosong = valid)."""
+    galat = []
+    if not RE_USERNAME.match(username or ""):
+        galat.append("username 3-30 karakter: huruf, angka, titik, garis bawah, dasbor")
+    if not RE_EMAIL.match(email or ""):
+        galat.append("format email tidak sah")
+    if not sandi or len(sandi) < PANJANG_MIN_SANDI:
+        galat.append(f"kata sandi minimal {PANJANG_MIN_SANDI} karakter")
+    return galat
+
+
+# ---------------------------------------------------------------- access token (JWT HS256)
+
+def _b64_enc(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=")
+
+
+def _b64_dec(teks):
+    return base64.urlsafe_b64decode(teks + "=" * (-len(teks) % 4))
+
+
+def rahasia_jwt(baris_secret=None):
+    """Env dulu, lalu berkas persisten (harus sama antar-worker gunicorn)."""
+    if baris_secret:
+        return baris_secret
+    dari_env = os.getenv("JWT_SECRET")
+    if dari_env:
+        return dari_env
+    if os.path.exists(SECRET_FILE):
+        with open(SECRET_FILE, encoding="utf-8") as f:
+            isi = f.read().strip()
+            if isi:
+                return isi
+    baru = secrets.token_hex(32)
+    with open(SECRET_FILE, "w", encoding="utf-8") as f:
+        f.write(baru)
+    return baru
+
+
+def buat_access_token(user, secret=None, ttl=None):
+    """user: baris `users` (punya id/username/role) -> (token, kedaluarsa_epoch)."""
+    secret = rahasia_jwt(secret)
+    ttl = TTL_AKSES_DETIK if ttl is None else ttl
+    sekarang = epoch_now()
+    kedaluarsa = sekarang + ttl
+    klaim = {
+        "sub": str(user["id"]),
+        "role": user["role"],
+        "nama": user["username"],
+        "iat": sekarang,
+        "exp": kedaluarsa,
+    }
+    header = _b64_enc(json.dumps({"alg": "HS256", "typ": "JWT"},
+                                 separators=(",", ":")).encode())
+    body = _b64_enc(json.dumps(klaim, separators=(",", ":")).encode())
+    pesan = header + b"." + body
+    tanda = _b64_enc(hmac.new(secret.encode(), pesan, hashlib.sha256).digest())
+    return (pesan + b"." + tanda).decode(), kedaluarsa
+
+
+def baca_access_token(token, secret=None):
+    """Kembalikan klaim dict, atau None bila tanda tangan/sudah kedaluarsa."""
+    if not token:
+        return None
+    secret = rahasia_jwt(secret)
+    try:
+        header, body, tanda = token.split(".")
+        isi_tanda = _b64_dec(tanda)
+    except (ValueError, TypeError):
+        return None
+    pesan = (header + "." + body).encode()
+    harapan = hmac.new(secret.encode(), pesan, hashlib.sha256).digest()
+    if not hmac.compare_digest(isi_tanda, harapan):
+        return None
+    try:
+        klaim = json.loads(_b64_dec(body))
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return None
+    if int(klaim.get("exp", 0)) <= epoch_now():
+        return None
+    return klaim
+
+
+# ---------------------------------------------------------------- refresh token
+
+def buat_refresh_token():
+    raw = secrets.token_urlsafe(32)  # 256 bit
+    return raw, hashlib.sha256(raw.encode()).hexdigest()
+
+
+def simpan_sesi(con, user_id, family_id=None, user_agent=None, ip_hint=None):
+    """Catat refresh token baru; kembalikan (raw, family_id)."""
+    raw, hash_token = buat_refresh_token()
+    family = family_id or secrets.token_hex(16)
+    kedaluarsa = simpan_waktu(waktu_now() + timedelta(seconds=TTL_REFRESH_DETIK))
+    con.execute(
+        "INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent,"
+        " ip_hint, expires_at) VALUES (?,?,?,?,?,?)",
+        (user_id, hash_token, family, user_agent, ip_hint, kedaluarsa))
+    con.commit()
+    return raw, family
+
+
+def cabut_sesi(con, family_id=None, user_id=None):
+    if family_id:
+        con.execute("UPDATE refresh_tokens SET revoked_at=? "
+                    "WHERE family_id=? AND revoked_at IS NULL",
+                    (simpan_waktu(waktu_now()), family_id))
+    if user_id is not None:
+        con.execute("UPDATE refresh_tokens SET revoked_at=? "
+                    "WHERE user_id=? AND revoked_at IS NULL",
+                    (simpan_waktu(waktu_now()), user_id))
+    con.commit()
+
+
+def cabut_kedaluarsa(con, older_than_days=1):
+    """Bersihkan baris token yang sudah lewat umur (pemeliharaan, bukan keamanan)."""
+    batas = simpan_waktu(waktu_now() - timedelta(days=older_than_days))
+    cur = con.execute("DELETE FROM refresh_tokens WHERE expires_at < ?", (batas,))
+    con.commit()
+    return cur.rowcount
+
+
+STATUS_OK = "ok"
+STATUS_TIDAK_SAH = "tidak_sah"
+STATUS_DAUR_ULANG = "kedaluarsa"
+STATUS_PENGGUNAAN_ULTANG = "pemakaian_ulang"
+STATUS_NONAKTIF = "nonaktif"
+
+
+def _paket(user, access, raw_refresh, family, kedaluarsa_epoch):
+    """Badan respons /auth/login|register|refresh. `expires_in` = detik sisa (RFC 6749)."""
+    return {
+        "user": _profil(user),
+        "token_type": "Bearer",
+        "access_token": access,
+        "expires_in": max(kedaluarsa_epoch - epoch_now(), 0),
+        "access_kedaluarsa": simpan_waktu(
+            datetime.fromtimestamp(kedaluarsa_epoch, timezone.utc).replace(tzinfo=None)),
+        "refresh_token": raw_refresh,
+        "family_id": family,
+    }
+
+
+def tukar_refresh_token(con, raw_token, user_agent=None, ip_hint=None):
+    """Rotasi refresh token.
+
+    Kembalikan (status, data). data = dict(user, access, refresh, family) saat ok.
+    Token lama ditandai revoked_at; bila token yang sudah revoked dipakai lagi,
+    seluruh family dicabut -> STATUS_PENGGUNAAN_ULTANG.
+    """
+    if not raw_token:
+        return STATUS_TIDAK_SAH, None
+    hash_token = hashlib.sha256(raw_token.encode()).hexdigest()
+    baris = con.execute("SELECT * FROM refresh_tokens WHERE token_hash=?",
+                        (hash_token,)).fetchone()
+    if baris is None:
+        return STATUS_TIDAK_SAH, None
+    if baris["revoked_at"] is not None:
+        cabut_sesi(con, family_id=baris["family_id"])
+        return STATUS_PENGGUNAAN_ULTANG, None
+    if baca_waktu(baris["expires_at"]) <= waktu_now():
+        return STATUS_DAUR_ULANG, None
+    user = con.execute("SELECT * FROM users WHERE id=?", (baris["user_id"],)).fetchone()
+    if user is None or not user["is_active"]:
+        cabut_sesi(con, family_id=baris["family_id"])
+        return STATUS_NONAKTIF, None
+    con.execute("UPDATE refresh_tokens SET revoked_at=? WHERE id=?",
+                (simpan_waktu(waktu_now()), baris["id"]))
+    raw_baru, family = simpan_sesi(con, user["id"], baris["family_id"],
+                                   user_agent, ip_hint)
+    access, kedaluarsa = buat_access_token(user)
+    return STATUS_OK, _paket(user, access, raw_baru, family, kedaluarsa)
+
+
+def kedaluarsa_refresh(con, raw_token):
+    """Revoke milik token ini saja (logout). True bila ada barisnya."""
+    hash_token = hashlib.sha256((raw_token or "").encode()).hexdigest()
+    cur = con.execute("UPDATE refresh_tokens SET revoked_at=? WHERE token_hash=?"
+                      " AND revoked_at IS NULL", (simpan_waktu(waktu_now()), hash_token))
+    con.commit()
+    return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------- akun
+
+def _profil(user):
+    return {
+        "id": user["id"],
+        "username": user["username"],
+        "email": user["email"],
+        "role": user["role"],
+        "is_active": bool(user["is_active"]),
+        "created_at": user["created_at"],
+    }
+
+
+def _rapikan(teks):
+    """Buang spasi berlebih. Huruf besar-kecil tidak diurus di sini: kolom email dan
+    username COLLATE NOCASE, jadi perbandingan sudah tidak peka kasus di SQLite."""
+    return (teks or "").strip()
+
+
+def buat_user(con, username, email, sandi, role="user"):
+    """Insert akun baru. Raise ValueError bila tidak valid atau sudah terdaftar."""
+    username, email = _rapikan(username), _rapikan(email).lower()
+    galat = validasi_akun(username, email, sandi)
+    if galat:
+        raise ValueError("; ".join(galat))
+    if role not in ("user", "admin"):
+        raise ValueError("role harus 'user' atau 'admin'")
+    ada = con.execute("SELECT id FROM users WHERE email=? OR username=?",
+                      (email, username)).fetchone()
+    if ada:
+        raise ValueError("email atau username sudah terdaftar")
+    con.execute(
+        "INSERT INTO users (username, email, password_hash, role) VALUES (?,?,?,?)",
+        (username, email, hash_sandi(sandi), role))
+    con.commit()
+    return _profil(ambil_user(con, email=email))
+
+
+def ambil_user(con, email=None, username=None, user_id=None):
+    if email:
+        return con.execute("SELECT * FROM users WHERE email=?", (_rapikan(email),)).fetchone()
+    if username:
+        return con.execute("SELECT * FROM users WHERE username=?",
+                           (_rapikan(username),)).fetchone()
+    if user_id is not None:
+        return con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    raise ValueError("butuh email, username, atau user_id")
+
+
+def verifikasi(con, email, sandi):
+    """Cek kredensial TANPA membuka sesi - dipakai panel web yang pakai cookie.
+    (status, baris users | None)."""
+    user = ambil_user(con, email=email) if email else None
+    if user is None:
+        hash_sandi(sandi or "")  # samakan waktu respons untuk email tak dikenal
+        return STATUS_TIDAK_SAH, None
+    if not cek_sandi(sandi, user["password_hash"]):
+        return STATUS_TIDAK_SAH, None
+    if not user["is_active"]:
+        return STATUS_NONAKTIF, None
+    return STATUS_OK, user
+
+
+def masuk(con, email, sandi, user_agent=None, ip_hint=None):
+    """Autentikasi + buka sesi. (status, data); data sama dengan tukar_refresh_token."""
+    status, user = verifikasi(con, email, sandi)
+    if status != STATUS_OK:
+        return status, None
+    con.execute("UPDATE users SET last_login_at=? WHERE id=?",
+                (simpan_waktu(waktu_now()), user["id"]))
+    con.commit()
+    raw, family = simpan_sesi(con, user["id"], None, user_agent, ip_hint)
+    access, kedaluarsa = buat_access_token(user)
+    return STATUS_OK, _paket(user, access, raw, family, kedaluarsa)
+
+
+def ganti_sandi(con, email, sandi_baru):
+    if not sandi_baru or len(sandi_baru) < PANJANG_MIN_SANDI:
+        raise ValueError(f"kata sandi minimal {PANJANG_MIN_SANDI} karakter")
+    user = ambil_user(con, email=email)
+    if user is None:
+        raise ValueError("akun tidak ditemukan")
+    con.execute("UPDATE users SET password_hash=? WHERE id=?",
+                (hash_sandi(sandi_baru), user["id"]))
+    cabut_sesi(con, user_id=user["id"])  # ganti sandi = semua sesi perangkat mati
+    return user["id"]
+
+
+def pastikan_admin(con, email=None, username=None, sandi=None):
+    """Bootstrak akun admin dari env ADMIN_EMAIL/ADMIN_USERNAME/ADMIN_PASSWORD.
+
+    Tidak menimpa admin yang sudah ada (hanya membuat bila belum ada), supaya
+    reseed/`migrate.py` berulang tidak pernah mereset sandi admin.
+    """
+    email = (email or os.getenv("ADMIN_EMAIL", "admin@rumahpoint.local")).strip().lower()
+    username = username or os.getenv("ADMIN_USERNAME", "admin")
+    sandi = sandi or os.getenv("ADMIN_PASSWORD", "rumahpoint-admin")
+    ada = ambil_user(con, email=email)
+    if ada:
+        if ada["role"] != "admin":
+            con.execute("UPDATE users SET role='admin' WHERE id=?", (ada["id"],))
+            con.commit()
+            return "dinaikkan", ada["id"]
+        return "sudah ada", ada["id"]
+    user = buat_user(con, username, email, sandi, role="admin")
+    return "dibuat", user["id"]
+
+
+ADMIN_BAWAAN = "rumahpoint-admin"
+
+
+# ---------------------------------------------------------------- CLI
+
+def main():
+    ap = argparse.ArgumentParser(description="Kelola akun & sesi Rumah Point")
+    ap.add_argument("--db", default=os.getenv("RP_DB", DEFAULT_DB))
+    sub = ap.add_subparsers(dest="perintah", required=True)
+    sub.add_parser("daftar", help="tampilkan semua akun")
+    sub.add_parser("bootstrap-admin", help="buat akun admin dari env ADMIN_*")
+    sub.add_parser("bersihkan-token", help="hapus refresh token kedaluarsa")
+    p_sandi = sub.add_parser("ganti-sandi", help="ganti sandi + cabut sesi akun")
+    p_sandi.add_argument("email")
+    p_sandi.add_argument("--sandi", help="tanpa opsi ini: minta input tersembunyi")
+    p_non = sub.add_parser("nonaktifkan", help="is_active=0 + cabut sesi")
+    p_non.add_argument("email")
+    args = ap.parse_args()
+
+    con = koneksi(args.db)
+    if args.perintah == "daftar":
+        rows = con.execute(
+            "SELECT u.*, COUNT(r.id) sesi_aktif FROM users u"
+            " LEFT JOIN refresh_tokens r ON r.user_id=u.id AND r.revoked_at IS NULL"
+            " AND r.expires_at > ? GROUP BY u.id ORDER BY u.id",
+            (simpan_waktu(waktu_now()),)).fetchall()
+        if not rows:
+            print("[auth] belum ada akun. Jalankan: python database/auth.py bootstrap-admin")
+        for r in rows:
+            print(f"  #{r['id']:<3} {r['email']:<32} {r['role']:<5}"
+                  f" aktif={'ya' if r['is_active'] else 'TIDAK'}"
+                  f" sesi={r['sesi_aktif']} masuk={r['last_login_at'] or '-'}")
+    elif args.perintah == "bootstrap-admin":
+        status, user_id = pastikan_admin(con)
+        print(f"[auth] admin {status} (id={user_id}, db={args.db})")
+        if os.getenv("ADMIN_PASSWORD", ADMIN_BAWAAN) == ADMIN_BAWAAN:
+            print("[auth] PERINGATAN: memakai sandi dev bawaan 'rumahpoint-admin'."
+                  " Set env ADMIN_PASSWORD di server.")
+    elif args.perintah == "bersihkan-token":
+        print(f"[auth] {cabut_kedaluarsa(con)} baris refresh_tokens dihapus")
+    elif args.perintah == "ganti-sandi":
+        sandi = args.sandi or _minta_sandi()
+        ganti_sandi(con, args.email, sandi)
+        print(f"[auth] sandi {args.email} diganti; semua sesi perangkat dicabut")
+    elif args.perintah == "nonaktifkan":
+        user = ambil_user(con, email=args.email)
+        if user is None:
+            print(f"[auth] akun {args.email} tidak ada")
+            sys.exit(1)
+        con.execute("UPDATE users SET is_active=0 WHERE id=?", (user["id"],))
+        con.commit()
+        cabut_sesi(con, user_id=user["id"])
+        print(f"[auth] {args.email} dinonaktifkan + sesi dicabut")
+    con.close()
+
+
+def _minta_sandi():
+    import getpass
+
+    pertama = getpass.getpass("Kata sandi baru: ")
+    if pertama != getpass.getpass("Ulangi: "):
+        sys.exit("kedua input berbeda")
+    return pertama
+
+
+if __name__ == "__main__":
+    main()
