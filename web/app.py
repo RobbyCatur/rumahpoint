@@ -3,15 +3,25 @@ import os
 import re
 import secrets
 import sqlite3
-import time
+import sys
 from datetime import datetime, timezone
 from functools import wraps
 
-from flask import (Flask, abort, jsonify, redirect, render_template, request,
+from flask import (Flask, abort, g, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
+from flask_cors import CORS
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-DB = os.path.join(BASE, "..", "database", "properti.db")
+AKAR = os.path.dirname(BASE)
+if AKAR not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
+    sys.path.insert(0, AKAR)
+
+from database.auth import (STATUS_DAUR_ULANG, STATUS_NONAKTIF, STATUS_OK,  # noqa: E402
+                           STATUS_PENGGUNAAN_ULTANG, baca_access_token, buat_user,
+                           kedaluarsa_refresh, masuk, pastikan_admin,
+                           tukar_refresh_token, verifikasi)
+
+DB = os.getenv("RP_DB", os.path.join(BASE, "..", "database", "properti.db"))
 DOK_JSON = os.path.join(BASE, "static", "dokumentasi", "dokumentasi.json")
 DOCS_DIR = os.path.join(BASE, "..", "docs")
 PERBANDINGAN_DIR = os.path.join(DOCS_DIR, "perbandingan_output")
@@ -52,8 +62,10 @@ def city_id_for(con, nama):
         return None
     return r["id"] if r else None
 
-# Gerbang sementara sampai auth JWT penuh: satu password admin via env.
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "rumahpoint-admin")
+# Akun admin berasal dari tabel `users` (dibuat dari env ADMIN_EMAIL/ADMIN_USERNAME/
+# ADMIN_PASSWORD oleh database/auth.py). Panel yang hanya mengirim satu kolom password
+# tetap bisa masuk: selama email kosong, ADMIN_EMAIL dipakai sebagai patokan.
+ADMIN_EMAIL_BAWAAN = "admin@rumahpoint.local"
 
 
 def _secret_key():
@@ -73,6 +85,10 @@ def _secret_key():
 
 app = Flask(__name__)
 app.secret_key = _secret_key()
+
+# /auth/* dan /history dipanggil build web mobile lintas origin (cookie sesi admin tidak).
+CORS(app, resources={r"/auth/*": {"origins": "*"}, r"/history": {"origins": "*"},
+                    r"/history/": {"origins": "*"}, r"/stats": {"origins": "*"}})
 
 BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember")
@@ -429,13 +445,63 @@ def perbandingan_konteks(data, dok):
     }
 
 
+def ringkasan_dataset(con):
+    """Ringkasan tabel `properti` - satu sumber untuk panel /admin dan GET /stats."""
+    return con.execute(
+        "SELECT COUNT(*) total, COUNT(DISTINCT city_id) kota,"
+        " SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END) murah,"
+        " SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END) mahal"
+        " FROM properti").fetchone()
+
+
+def klaim_access():
+    """Klaim JWT dari header `Authorization: Bearer ...`; None bila tidak ada/tidak sah."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    return baca_access_token(header[len("Bearer "):].strip())
+
+
 def login_required(view):
+    """Area admin: sesi cookie panel web ATAU access token dengan role=admin."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if not session.get("admin"):
-            if request.path.startswith("/api/"):
-                return jsonify({"error": "unauthorized"}), 401
-            return redirect(url_for("login"))
+        if session.get("admin"):
+            return view(*args, **kwargs)
+        klaim = klaim_access()
+        if klaim and klaim.get("role") == "admin":
+            g.user = klaim
+            return view(*args, **kwargs)
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "unauthorized"}), 401
+        return redirect(url_for("login"))
+    return wrapped
+
+
+def admin_required(view):
+    """Endpoint JSON khusus admin: 401 bila identitas tidak dikenal, 403 bila bukan admin."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if session.get("admin"):
+            return view(*args, **kwargs)
+        klaim = klaim_access()
+        if not klaim:
+            return jsonify({"error": "butuh access token"}), 401
+        if klaim.get("role") != "admin":
+            return jsonify({"error": "khusus role admin"}), 403
+        g.user = klaim
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def user_required(view):
+    """Endpoint riwayat milik sendiri: klaim JWT dipakai sebagai satu-satunya filter user."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        klaim = klaim_access()
+        if not klaim:
+            return jsonify({"error": "token tidak sah atau kedaluarsa"}), 401
+        g.user = klaim
         return view(*args, **kwargs)
     return wrapped
 
@@ -444,6 +510,43 @@ def db():
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     return con
+
+
+def ada_tabel(con, nama):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                       (nama,)).fetchone() is not None
+
+
+def payload():
+    """Terima JSON (mobile) maupun form-urlencoded (uji cepat / formulir)."""
+    return request.get_json(silent=True) or request.form.to_dict() or {}
+
+
+def sinyal_perangkat():
+    return (request.headers.get("User-Agent"), request.remote_addr)
+
+
+def num(p, key):
+    """Wajib angka: raise ValueError bila isinya bukan angka."""
+    v = p.get(key)
+    if v in (None, ""):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} harus angka")
+
+
+def num_pas(p, key):
+    """Kolom opsi numerik: terima int/float saja. String format cloud ('Rp 1,2 M')
+    sengaja diabaikan - memaksa angka dari teks itu menghasilkan data sampah."""
+    v = p.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def id_aktif():
+    """user_id dari klaim access token (klaim `sub` disimpan sebagai string)."""
+    return int(g.user["sub"])
 
 
 def required_fields(payload):
@@ -503,12 +606,27 @@ def login():
 
 @app.post("/admin/login")
 def login_post():
+    email = (request.form.get("email") or "").strip() or os.getenv(
+        "ADMIN_EMAIL", ADMIN_EMAIL_BAWAAN)
     password = request.form.get("password", "")
-    if password and secrets.compare_digest(password, ADMIN_PASSWORD):
-        session["admin"] = True
+    con = db()
+    if not ada_tabel(con, "users"):
+        con.close()
+        return render_template("login.html", error=(
+            "Skema belum lengkap. Jalankan: python database/migrate.py")), 503
+    if not con.execute("SELECT 1 FROM users WHERE role='admin' LIMIT 1").fetchone():
+        pastikan_admin(con)
+    status, user = verifikasi(con, email, password)
+    con.close()
+    if status == STATUS_OK and user["role"] == "admin":
+        session["admin"] = {"id": user["id"], "email": user["email"],
+                            "username": user["username"]}
         return redirect(url_for("index"))
-    time.sleep(0.5)
-    return render_template("login.html", error="Kata sandi salah."), 401
+    pesan = {
+        STATUS_NONAKTIF: "Akun ini dinonaktifkan.",
+        STATUS_PENGGUNAAN_ULTANG: "Sesi terdeteksi dipakai ulang.",
+    }.get(status, "Email atau kata sandi salah.")
+    return render_template("login.html", error=pesan), 401
 
 
 @app.get("/admin/logout")
@@ -523,11 +641,7 @@ def index():
     con = db()
     rows = con.execute(
         "SELECT * FROM properti ORDER BY id DESC LIMIT 100").fetchall()
-    stats = con.execute(
-        "SELECT COUNT(*) total, COUNT(DISTINCT city_id) kota,"
-        " SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END) murah,"
-        " SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END) mahal"
-        " FROM properti").fetchone()
+    stats = ringkasan_dataset(con)
     count = stats["total"]
     cities = city_options(con)
     con.close()
@@ -633,6 +747,197 @@ def list_json():
         "SELECT * FROM properti ORDER BY id DESC LIMIT 500").fetchall()]
     con.close()
     return jsonify(rows)
+
+
+# ------------------------------------------------- API auth JWT hybrid (Fase 2)
+# Kontrak: docs/RENCANA-EKSEKUSI.md §4. Di luar kontrak: /auth/register langsung
+# membuka sesi, supaya mobile tidak perlu login dua kali setelah mendaftar.
+
+@app.post("/auth/register")
+def auth_register():
+    p = payload()
+    sandi = p.get("password", "")
+    con = db()
+    try:
+        user = buat_user(con, p.get("username"), p.get("email"), sandi)
+    except ValueError as e:
+        con.close()
+        return jsonify({"error": str(e)}), 400
+    _, data = masuk(con, user["email"], sandi, *sinyal_perangkat())
+    con.close()
+    return jsonify(data), 201
+
+
+@app.post("/auth/login")
+def auth_login():
+    p = payload()
+    con = db()
+    status, data = masuk(con, p.get("email"), p.get("password", ""),
+                         *sinyal_perangkat())
+    con.close()
+    if status == STATUS_OK:
+        return jsonify(data)
+    if status == STATUS_NONAKTIF:
+        return jsonify({"error": "akun dinonaktifkan"}), 403
+    return jsonify({"error": "email atau kata sandi salah"}), 401
+
+
+@app.post("/auth/refresh")
+def auth_refresh():
+    con = db()
+    status, data = tukar_refresh_token(con, payload().get("refresh_token"),
+                                       *sinyal_perangkat())
+    con.close()
+    if status == STATUS_OK:
+        return jsonify(data)
+    pesan = {
+        STATUS_PENGGUNAAN_ULTANG: ("refresh token dipakai ulang - seluruh sesi "
+                                   "perangkat ini dicabut, masuk lagi"),
+        STATUS_DAUR_ULANG: "sesi kedaluarsa, masuk lagi",
+        STATUS_NONAKTIF: "akun dinonaktifkan",
+    }.get(status, "refresh token tidak dikenal")
+    return jsonify({"error": pesan}), 401
+
+
+@app.post("/auth/logout")
+def auth_logout():
+    """Idempoten: token tak dikenal pun dibalas 204, klien tetap lanjut ke Login."""
+    con = db()
+    kedaluarsa_refresh(con, payload().get("refresh_token"))
+    con.close()
+    return "", 204
+
+
+# ------------------------------------------------- riwayat prediksi per user
+# Server-authoritative (mobile cuma pegang cache). Tidak ada `user_id` di URL atau
+# payload: filter selalu dari klaim token, supaya user tidak bisa membaca riwayat orang lain.
+
+@app.get("/history")
+@user_required
+def history_list():
+    try:
+        limit = int(request.args.get("limit", 50))
+        offset = int(request.args.get("offset", 0))
+    except ValueError:
+        return jsonify({"error": "limit/offset harus angka"}), 400
+    limit, offset = min(max(limit, 1), 200), max(offset, 0)
+    con = db()
+    items = [dict(r) for r in con.execute(
+        "SELECT h.*, c.provinsi FROM history h LEFT JOIN cities c ON c.id=h.city_id"
+        " WHERE h.user_id=? ORDER BY h.created_at DESC, h.id DESC LIMIT ? OFFSET ?",
+        (id_aktif(), limit, offset)).fetchall()]
+    total = con.execute("SELECT COUNT(*) c FROM history WHERE user_id=?",
+                        (id_aktif(),)).fetchone()["c"]
+    con.close()
+    return jsonify({"total": total, "limit": limit, "offset": offset, "items": items})
+
+
+@app.post("/history")
+@user_required
+def history_create():
+    p = payload()
+    lokasi = (p.get("lokasi") or "").strip()
+    try:
+        luas_m2 = num(p, "luas_m2")
+        # cloud_ml membalas `estimasi_harga_rupiah`; kolom tabelnya `estimasi_harga`.
+        estimasi = num(p, "estimasi_harga")
+        if estimasi is None:
+            estimasi = num(p, "estimasi_harga_rupiah")
+        luas_bangunan = num(p, "luas_bangunan")
+        jumlah_kamar = num(p, "jumlah_kamar")
+        jumlah_kamar_mandi = num(p, "jumlah_kamar_mandi")
+        usia = num(p, "usia_bangunan")
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    hilang = [k for k, v in (("lokasi", lokasi), ("luas_m2", luas_m2),
+                            ("estimasi_harga", estimasi)) if v in (None, "")]
+    if hilang:
+        return jsonify({"error": "field hilang", "missing": hilang}), 400
+    if luas_m2 <= 0 or estimasi <= 0:
+        return jsonify({"error": "luas_m2 dan estimasi_harga harus positif"}), 400
+    kategori = p.get("kategori_harga") or p.get("kategori")
+    if kategori not in ("Murah", "Mahal"):
+        kategori = None
+    confidence = num_pas(p, "confidence")
+    if confidence is not None:
+        confidence = min(max(confidence, 0.0), 1.0)
+    con = db()
+    try:
+        cur = con.execute(
+            "INSERT INTO history (user_id, city_id, lokasi, luas_m2, luas_bangunan,"
+            " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, estimasi_harga,"
+            " rentang_bawah, rentang_atas, kategori_harga, confidence)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (id_aktif(), city_id_for(con, lokasi), lokasi, luas_m2, luas_bangunan,
+             jumlah_kamar, jumlah_kamar_mandi, usia, estimasi,
+             num_pas(p, "rentang_bawah"), num_pas(p, "rentang_atas"),
+             kategori, confidence))
+        con.commit()
+    except sqlite3.IntegrityError as e:
+        con.close()
+        return jsonify({"error": f"data ditolak skema: {e}"}), 400
+    baris = con.execute(
+        "SELECT h.*, c.provinsi FROM history h LEFT JOIN cities c ON c.id=h.city_id"
+        " WHERE h.id=?", (cur.lastrowid,)).fetchone()
+    con.close()
+    return jsonify(dict(baris)), 201
+
+
+@app.delete("/history/<int:hid>")
+@user_required
+def history_delete(hid):
+    con = db()
+    cur = con.execute("DELETE FROM history WHERE id=? AND user_id=?",
+                      (hid, id_aktif()))
+    con.commit()
+    terhapus = cur.rowcount
+    con.close()
+    if not terhapus:
+        return jsonify({"error": "riwayat tidak ditemukan"}), 404
+    return "", 204
+
+
+@app.get("/stats")
+@admin_required
+def stats():
+    """Agregat untuk panel admin: kondisi dataset + pemakaian prediksi (read-only)."""
+    con = db()
+    dataset = ringkasan_dataset(con)
+    akun = con.execute(
+        "SELECT COUNT(*) total, COALESCE(SUM(role='admin'),0) admin,"
+        " COALESCE(SUM(is_active=0),0) nonaktif FROM users").fetchone()
+    sesi = con.execute(
+        "SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
+        " AND expires_at > datetime('now')").fetchone()["c"]
+    prediksi = con.execute(
+        "SELECT COUNT(*) total, COUNT(DISTINCT user_id) pengguna,"
+        " MIN(created_at) pertama, MAX(created_at) terakhir FROM history").fetchone()
+    kota = [dict(r) for r in con.execute(
+        "SELECT c.nama, c.provinsi, COUNT(p.id) baris FROM cities c"
+        " LEFT JOIN properti p ON p.city_id=c.id"
+        " WHERE c.status='aktif' GROUP BY c.id ORDER BY baris DESC, c.nama LIMIT 10"
+    ).fetchall()]
+    riwayat_kota = [dict(r) for r in con.execute(
+        "SELECT lokasi, COUNT(*) jumlah FROM history GROUP BY lokasi"
+        " ORDER BY jumlah DESC, lokasi LIMIT 10").fetchall()]
+    per_bulan = [dict(r) for r in con.execute(
+        "SELECT substr(created_at,1,7) bulan, COUNT(*) jumlah,"
+        " COUNT(DISTINCT user_id) pengguna FROM history GROUP BY 1"
+        " ORDER BY 1 DESC LIMIT 12").fetchall()]
+    kategori = [dict(r) for r in con.execute(
+        "SELECT COALESCE(kategori_harga,'(belum ada)') kategori, COUNT(*) jumlah"
+        " FROM history GROUP BY 1 ORDER BY jumlah DESC").fetchall()]
+    con.close()
+    return jsonify({
+        "dataset": dict(dataset),
+        "akun": dict(akun),
+        "sesi_aktif": sesi,
+        "prediksi": dict(prediksi),
+        "dataset_kota_teratas": kota,
+        "riwayat_kota_teratas": riwayat_kota,
+        "riwayat_per_bulan": per_bulan,
+        "riwayat_kategori": kategori,
+    })
 
 
 if __name__ == "__main__":

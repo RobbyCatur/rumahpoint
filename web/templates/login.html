@@ -20,8 +20,13 @@
 
     <form method="post" action="{{ url_for('login_post') }}">
       <div class="field">
+        <label for="email">Email admin</label>
+        <input class="input" id="email" type="email" name="email" placeholder="admin@rumahpoint.local" autocomplete="username" autofocus>
+        <span class="field-hint">Kosongkan untuk memakai akun admin bawaan (env <code>ADMIN_EMAIL</code>).</span>
+      </div>
+      <div class="field">
         <label for="password">Kata sandi admin</label>
-        <input class="input" id="password" type="password" name="password" placeholder="Masukkan kata sandi" required autofocus autocomplete="current-password">
+        <input class="input" id="password" type="password" name="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
       </div>
       <button class="button button-primary" type="submit">Masuk</button>
     </form>
