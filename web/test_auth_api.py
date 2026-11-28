@@ -268,3 +268,184 @@ def test_stats_khusus_role_admin(client):
 def test_stats_menolak_token_palsu(client):
     assert client.get("/stats", headers=bearer(client, "x.y.z")).status_code == 401
     assert client.get("/stats").status_code == 401
+
+
+def test_stats_menyertakan_sinyal_sesi(client):
+    s = sesi(client)
+    admin = client.post("/auth/login", json={"email": "admin@uji.local",
+                                             "password": "sandi-admin-uji"}).get_json()
+    isi = client.get("/stats", headers=bearer(
+        client, admin["access_token"])).get_json()
+    assert isi["sesi_aktif"] >= 2 and isi["sesi_sinyal_berubah"] == 0
+    assert s["user"]["role"] == "user"
+
+
+# ------------------------------------------------------------------ rate-limit (011)
+
+def test_rate_limit_login_429(client):
+    registrasi(client)
+    for _ in range(5):
+        r = client.post("/auth/login", json={"email": AKUN["email"],
+                                             "password": "salah-salah"})
+        assert r.status_code == 401
+    r = client.post("/auth/login", json={"email": AKUN["email"],
+                                         "password": "salah-salah"})
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+    # sandi benar pun ditahan sampai jendela berakhir
+    r = client.post("/auth/login", json={"email": AKUN["email"],
+                                         "password": AKUN["password"]})
+    assert r.status_code == 429
+
+
+def test_rate_limit_daftar_429(client):
+    for i in range(5):
+        r = client.post("/auth/register", json={
+            "username": f"akun{i}", "email": f"akun{i}@uji.local",
+            "password": "sandi-kuat-8"})
+        assert r.status_code == 201
+    r = client.post("/auth/register", json={
+        "username": "akun6", "email": "akun6@uji.local",
+        "password": "sandi-kuat-8"})
+    assert r.status_code == 429 and "pendaftaran" in r.get_json()["error"]
+
+
+# ------------------------------------------------------------------ ubah sandi & sesi
+
+def test_ubah_sandi_verify_lama_dan_cabut_sesi(client):
+    s = sesi(client)
+    h = bearer(client, s["access_token"])
+    salah = client.post("/auth/change-password", headers=h, json={
+        "password_lama": "bukan-sandi", "password_baru": "sandi-baru-99"})
+    assert salah.status_code == 401
+    r = client.post("/auth/change-password", headers=h, json={
+        "password_lama": AKUN["password"], "password_baru": "sandi-baru-99"})
+    assert r.status_code == 200 and r.get_json()["status"] == "ok"
+    # ganti sandi = semua sesi mati, termasuk refresh token yang dipegang klien
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s["refresh_token"]}).status_code == 401
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": AKUN["password"]}).status_code == 401
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": "sandi-baru-99"}).status_code == 200
+
+
+def test_daftar_dan_cabut_sesi_perangkat(client):
+    s = sesi(client)
+    s2 = client.post("/auth/login", json={"email": AKUN["email"],
+                                          "password": AKUN["password"]}).get_json()
+    h = bearer(client, s["access_token"])
+    r = client.get("/auth/sessions", headers=h,
+                   query_string={"family_id": s["family_id"]})
+    assert r.status_code == 200
+    items = r.get_json()["items"]
+    # register sudah membuka sesi, login di helper sesi() menambah satu, login
+    # kedua di test ini menambah satu lagi.
+    assert len(items) == 3
+    assert sum(1 for i in items if i["sesi_ini"]) == 1
+    target = next(i for i in items if i["family_id"] == s2["family_id"])
+    assert client.delete(f"/auth/sessions/{target['id']}", headers=h).status_code == 204
+    assert len(client.get("/auth/sessions", headers=h).get_json()["items"]) == 2
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s2["refresh_token"]}).status_code == 401
+
+
+def test_cabut_sesi_lain_menetapkan_sesi_aktif(client):
+    s = sesi(client)
+    client.post("/auth/login", json={"email": AKUN["email"],
+                                     "password": AKUN["password"]})
+    h = bearer(client, s["access_token"])
+    r = client.delete("/auth/sessions", headers=h,
+                      query_string={"kecuali_family": s["family_id"]})
+    assert r.get_json()["dicabut"] == 2
+    items = client.get("/auth/sessions", headers=h).get_json()["items"]
+    assert len(items) == 1 and items[0]["family_id"] == s["family_id"]
+
+
+def test_sesi_user_lain_tidak_bisa_dicabut(client):
+    s = sesi(client)
+    client.post("/auth/register", json={
+        "username": "lain", "email": "lain@uji.local", "password": "sandi-kuat-8"})
+    lain = client.post("/auth/login", json={
+        "email": "lain@uji.local", "password": "sandi-kuat-8"}).get_json()
+    id_sesi = client.get("/auth/sessions", headers=bearer(
+        client, s["access_token"])).get_json()["items"][0]["id"]
+    r = client.delete(f"/auth/sessions/{id_sesi}", headers=bearer(
+        client, lain["access_token"]))
+    assert r.status_code == 404
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s["refresh_token"]}).status_code == 200
+
+
+# ------------------------------------------------------------------ kelola akun admin
+
+def admin_token(client):
+    return client.post("/auth/login", json={"email": "admin@uji.local",
+                                            "password": "sandi-admin-uji"}).get_json()["access_token"]
+
+
+def test_admin_kelola_pengguna_dan_dampak_deaktivasi(client):
+    s = sesi(client)
+    uid, ha = s["user"]["id"], bearer(client, admin_token(client))
+    r = client.get("/api/users", headers=ha)
+    assert r.status_code == 200 and r.get_json()["total"] >= 2
+    # user biasa dilarang melihat daftar akun
+    assert client.get("/api/users", headers=bearer(
+        client, s["access_token"])).status_code == 403
+    # nonaktif: token langsung kehilangan akses & refresh token ikut dicabut
+    r = client.patch(f"/api/users/{uid}", headers=ha, json={"is_active": False})
+    assert r.status_code == 200 and r.get_json()["is_active"] is False
+    assert client.get("/history", headers=bearer(
+        client, s["access_token"])).status_code == 401
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s["refresh_token"]}).status_code == 401
+    # admin tidak boleh menonaktifkan akunnya sendiri
+    r = client.patch("/api/users/1", headers=ha, json={"is_active": False})
+    assert r.status_code == 409
+
+
+def test_admin_reset_sandi_tanpa_email(client):
+    s = sesi(client)
+    r = client.post(f"/api/users/{s['user']['id']}/reset-password",
+                    headers=bearer(client, admin_token(client)))
+    assert r.status_code == 200
+    sementara = r.get_json()["password_sementara"]
+    assert len(sementara) >= 8
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": AKUN["password"]}).status_code == 401
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": sementara}).status_code == 200
+
+
+def test_admin_akun_tidak_ada(client):
+    ha = bearer(client, admin_token(client))
+    assert client.get("/api/users", headers=ha).status_code == 200
+    assert client.patch("/api/users/999", headers=ha,
+                        json={"is_active": False}).status_code == 404
+    assert client.post("/api/users/999/reset-password", headers=ha).status_code == 404
+    assert client.patch("/api/users/1", headers=ha,
+                        json={"is_active": "iya"}).status_code == 400
+
+
+def test_sesi_panel_cookie_mati_setelah_dinonaktifkan(client):
+    r = client.post("/admin/login", data={"email": "admin@uji.local",
+                                          "password": "sandi-admin-uji"})
+    assert r.status_code == 302
+    assert client.get("/admin").status_code == 200
+    con = auth.koneksi(webapp.DB)
+    con.execute("UPDATE users SET is_active=0 WHERE email='admin@uji.local'")
+    con.commit()
+    con.close()
+    r = client.get("/admin")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+
+
+def test_header_keamanan_dan_cookie(client):
+    r = client.get("/")
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert r.headers["Referrer-Policy"] == "same-origin"
+    r = client.post("/admin/login", data={"email": "admin@uji.local",
+                                          "password": "sandi-admin-uji"})
+    cookie = r.headers.get("Set-Cookie", "")
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie

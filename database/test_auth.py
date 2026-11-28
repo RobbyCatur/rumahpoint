@@ -269,6 +269,76 @@ def test_bersihkan_token_kedaluarsa(con):
     assert auth.cabut_kedaluarsa(con) == 1
 
 
+# ------------------------------------------------------------------ pembatas & sesi (011)
+
+def test_batas_percobaan_fixed_window(con):
+    kunci = "login:uji@contoh.com"
+    assert auth.batas_percobaan(con, kunci, 3, 60) == (True, 0)
+    assert auth.batas_percobaan(con, kunci, 3, 60)[0] is True
+    assert auth.batas_percobaan(con, kunci, 3, 60)[0] is True
+    diizinkan, tunggu = auth.batas_percobaan(con, kunci, 3, 60)
+    assert diizinkan is False and 0 < tunggu <= 60
+    auth.hapus_percobaan(con, kunci)
+    assert auth.batas_percobaan(con, kunci, 3, 60)[0] is True
+
+
+def test_batas_percobaan_jendela_berlalu(con):
+    kunci = "login:jendela"
+    auth.batas_percobaan(con, kunci, 1, 60)
+    assert auth.batas_percobaan(con, kunci, 1, 60)[0] is False
+    con.execute("UPDATE percobaan_auth SET mulai=mulai-120 WHERE kunci=?", (kunci,))
+    con.commit()
+    assert auth.batas_percobaan(con, kunci, 1, 60)[0] is True
+
+
+def test_bersihkan_percobaan_lama(con):
+    auth.batas_percobaan(con, "lama", 5, 60)
+    con.execute("UPDATE percobaan_auth SET mulai=mulai-86400*2")
+    con.commit()
+    assert auth.bersihkan_percobaan(con) == 1
+
+
+def test_sesi_menyimpan_sinyal_pertama_dan_terakhir(con):
+    user = auth.buat_user(con, "sinar", "sinar@example.com", "sandi-kuat-8")
+    raw, family = auth.simpan_sesi(con, user["id"], None, "UA-awal", "1.1.1.1")
+    status, data = auth.tukar_refresh_token(con, raw, "UA-baru", "2.2.2.2")
+    assert status == auth.STATUS_OK and data["family_id"] == family
+    sesi = auth.daftar_sesi(con, user["id"])
+    assert len(sesi) == 1
+    s = sesi[0]
+    assert s["user_agent"] == "UA-awal" and s["ip_hint"] == "1.1.1.1"
+    assert s["user_agent_terakhir"] == "UA-baru" and s["ip_terakhir"] == "2.2.2.2"
+
+
+def test_cabut_sesi_id_dan_semua_lain(con):
+    user = auth.buat_user(con, "cabut", "cabut@example.com", "sandi-kuat-8")
+    raw_a, fam_a = auth.simpan_sesi(con, user["id"], None, "A", "1.1.1.1")
+    raw_b, _ = auth.simpan_sesi(con, user["id"], None, "B", "2.2.2.2")
+    sesi = auth.daftar_sesi(con, user["id"])
+    id_a = next(r["id"] for r in sesi if r["family_id"] == fam_a)
+    assert auth.cabut_sesi_id(con, user["id"], id_a) is True
+    assert auth.cabut_sesi_id(con, user["id"], id_a) is False
+    assert auth.tukar_refresh_token(con, raw_a)[0] == auth.STATUS_PENGGUNAAN_ULTANG
+    assert auth.cabut_sesi_lain(con, user["id"]) >= 1
+    assert auth.tukar_refresh_token(con, raw_b)[0] == auth.STATUS_PENGGUNAAN_ULTANG
+
+
+def test_cabut_sesi_milik_orang_lain_ditolak(con):
+    a = auth.buat_user(con, "pemilik", "pemilik@example.com", "sandi-kuat-8")
+    b = auth.buat_user(con, "penyusup", "penyusup@example.com", "sandi-kuat-8")
+    raw, _ = auth.simpan_sesi(con, a["id"])
+    id_a = auth.daftar_sesi(con, a["id"])[0]["id"]
+    assert auth.cabut_sesi_id(con, b["id"], id_a) is False
+    assert auth.tukar_refresh_token(con, raw)[0] == auth.STATUS_OK
+
+
+def test_sandi_benar(con):
+    user = auth.buat_user(con, "cek", "cek@example.com", "sandi-kuat-8")
+    assert auth.sandi_benar(con, user["id"], "sandi-kuat-8") is True
+    assert auth.sandi_benar(con, user["id"], "salah") is False
+    assert auth.sandi_benar(con, 999, "sandi-kuat-8") is False
+
+
 # ------------------------------------------------------------------ reseed aman
 
 def test_kosongkan_tabel_latih_tidak_menghapus_akun(con):
