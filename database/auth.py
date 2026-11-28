@@ -42,6 +42,12 @@ TTL_AKSES_DETIK = 15 * 60
 TTL_REFRESH_DETIK = 7 * 24 * 3600
 PANJANG_MIN_SANDI = 8
 
+# (maks percobaan, jendela detik) - dipakai web/app.py untuk 429.
+BATAS_LOGIN_EMAIL = (5, 15 * 60)
+BATAS_LOGIN_IP = (20, 15 * 60)
+BATAS_DAFTAR_IP = (5, 60 * 60)
+BATAS_REFRESH_IP = (60, 15 * 60)
+
 # 'YYYY-MM-DD HH:MM:SS' seperti keluaran datetime('now') SQLite (UTC),
 # sehingga perbandingan kedaluarsa bisa dilakukan di Python maupun SQL.
 FORMAT_WAKTU = "%Y-%m-%d %H:%M:%S"
@@ -183,15 +189,23 @@ def buat_refresh_token():
     return raw, hashlib.sha256(raw.encode()).hexdigest()
 
 
-def simpan_sesi(con, user_id, family_id=None, user_agent=None, ip_hint=None):
-    """Catat refresh token baru; kembalikan (raw, family_id)."""
+def simpan_sesi(con, user_id, family_id=None, user_agent=None, ip_hint=None,
+                user_agent_terakhir=None, ip_terakhir=None):
+    """Catat refresh token baru; kembalikan (raw, family_id).
+
+    `user_agent`/`ip_hint` = sinyal pertama family (diwarisi saat rotasi);
+    `*_terakhir` = sinyal percobaan terbaru, supaya perubahan perangkat bisa dilaporkan.
+    """
     raw, hash_token = buat_refresh_token()
     family = family_id or secrets.token_hex(16)
     kedaluarsa = simpan_waktu(waktu_now() + timedelta(seconds=TTL_REFRESH_DETIK))
     con.execute(
         "INSERT INTO refresh_tokens (user_id, token_hash, family_id, user_agent,"
-        " ip_hint, expires_at) VALUES (?,?,?,?,?,?)",
-        (user_id, hash_token, family, user_agent, ip_hint, kedaluarsa))
+        " ip_hint, user_agent_terakhir, ip_terakhir, expires_at)"
+        " VALUES (?,?,?,?,?,?,?,?)",
+        (user_id, hash_token, family, user_agent, ip_hint,
+         user_agent_terakhir if user_agent_terakhir is not None else user_agent,
+         ip_terakhir if ip_terakhir is not None else ip_hint, kedaluarsa))
     con.commit()
     return raw, family
 
@@ -262,8 +276,14 @@ def tukar_refresh_token(con, raw_token, user_agent=None, ip_hint=None):
         return STATUS_NONAKTIF, None
     con.execute("UPDATE refresh_tokens SET revoked_at=? WHERE id=?",
                 (simpan_waktu(waktu_now()), baris["id"]))
+    # Sinyal "pertama" diwarisi lintas rotasi; sinyal terbaru dicatat terpisah
+    # supaya sesi yang pindah perangkat/jaringan bisa dilaporkan (sinyal lunak).
+    awal_ua = baris["user_agent"] or user_agent
+    awal_ip = baris["ip_hint"] or ip_hint
     raw_baru, family = simpan_sesi(con, user["id"], baris["family_id"],
-                                   user_agent, ip_hint)
+                                   awal_ua, awal_ip,
+                                   user_agent_terakhir=user_agent,
+                                   ip_terakhir=ip_hint)
     access, kedaluarsa = buat_access_token(user)
     return STATUS_OK, _paket(user, access, raw_baru, family, kedaluarsa)
 
@@ -275,6 +295,84 @@ def kedaluarsa_refresh(con, raw_token):
                       " AND revoked_at IS NULL", (simpan_waktu(waktu_now()), hash_token))
     con.commit()
     return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------- pembatas percobaan
+
+def batas_percobaan(con, kunci, maks, jendela_detik):
+    """Fixed-window counter di DB, bukan memori proses: VPS menjalankan 2 worker
+    gunicorn, jadi limiter in-memory hanya membagi dua batas. (diizinkan, tunggu)."""
+    sekarang = epoch_now()
+    baris = con.execute("SELECT mulai, jumlah FROM percobaan_auth WHERE kunci=?",
+                        (kunci,)).fetchone()
+    if baris is None or sekarang - int(baris["mulai"]) >= jendela_detik:
+        con.execute(
+            "INSERT INTO percobaan_auth (kunci, mulai, jumlah) VALUES (?,?,1)"
+            " ON CONFLICT(kunci) DO UPDATE SET mulai=excluded.mulai, jumlah=1",
+            (kunci, sekarang))
+        con.commit()
+        return True, 0
+    if int(baris["jumlah"]) >= maks:
+        return False, max(int(baris["mulai"]) + jendela_detik - sekarang, 1)
+    con.execute("UPDATE percobaan_auth SET jumlah=jumlah+1 WHERE kunci=?", (kunci,))
+    con.commit()
+    return True, 0
+
+
+def hapus_percobaan(con, kunci):
+    con.execute("DELETE FROM percobaan_auth WHERE kunci=?", (kunci,))
+    con.commit()
+
+
+def bersihkan_percobaan(con, umur_detik=86400):
+    cur = con.execute("DELETE FROM percobaan_auth WHERE mulai < ?",
+                      (epoch_now() - umur_detik,))
+    con.commit()
+    return cur.rowcount
+
+
+# ---------------------------------------------------------------- sesi per perangkat
+
+def daftar_sesi(con, user_id):
+    """Sesi aktif user (satu baris per family yang masih hidup), terbaru dulu."""
+    return con.execute(
+        "SELECT id, family_id, user_agent, ip_hint, user_agent_terakhir,"
+        " ip_terakhir, created_at, expires_at FROM refresh_tokens"
+        " WHERE user_id=? AND revoked_at IS NULL AND expires_at > ?"
+        " ORDER BY created_at DESC, id DESC",
+        (user_id, simpan_waktu(waktu_now()))).fetchall()
+
+
+def cabut_sesi_id(con, user_id, sesi_id):
+    cur = con.execute("UPDATE refresh_tokens SET revoked_at=? WHERE id=?"
+                      " AND user_id=? AND revoked_at IS NULL",
+                      (simpan_waktu(waktu_now()), sesi_id, user_id))
+    con.commit()
+    return cur.rowcount > 0
+
+
+def cabut_sesi_lain(con, user_id, family_id=None):
+    """Cabut sesi user selain `family_id`; tanpa family_id = semua sesi."""
+    sql = ("UPDATE refresh_tokens SET revoked_at=? WHERE user_id=?"
+           " AND revoked_at IS NULL")
+    params = [simpan_waktu(waktu_now()), user_id]
+    if family_id:
+        sql += " AND family_id<>?"
+        params.append(family_id)
+    cur = con.execute(sql, params)
+    con.commit()
+    return cur.rowcount
+
+
+def sesi_aktif_user(con, user_id):
+    return con.execute(
+        "SELECT COUNT(*) c FROM refresh_tokens WHERE user_id=? AND revoked_at IS NULL"
+        " AND expires_at > ?", (user_id, simpan_waktu(waktu_now()))).fetchone()["c"]
+
+
+def sandi_benar(con, user_id, sandi):
+    user = ambil_user(con, user_id=user_id)
+    return user is not None and cek_sandi(sandi, user["password_hash"])
 
 
 # ---------------------------------------------------------------- akun
@@ -424,7 +522,10 @@ def main():
             print("[auth] PERINGATAN: memakai sandi dev bawaan 'rumahpoint-admin'."
                   " Set env ADMIN_PASSWORD di server.")
     elif args.perintah == "bersihkan-token":
-        print(f"[auth] {cabut_kedaluarsa(con)} baris refresh_tokens dihapus")
+        n_token = cabut_kedaluarsa(con)
+        n_percobaan = bersihkan_percobaan(con)
+        print(f"[auth] {n_token} baris refresh_tokens, {n_percobaan} baris"
+              " percobaan_auth dihapus")
     elif args.perintah == "ganti-sandi":
         sandi = args.sandi or _minta_sandi()
         ganti_sandi(con, args.email, sandi)

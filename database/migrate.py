@@ -100,12 +100,17 @@ def checkpoint(db_path):
 
 
 def verifikasi_auth(con, errors):
-    """Gerbang migrasi 008-010: tabel ada, sandi hashed, tidak ada baris yatim."""
-    kurang = [t for t in ("users", "refresh_tokens", "history") if not _ada_tabel(con, t)]
+    """Gerbang migrasi 008-011: tabel ada, sandi hashed, tidak ada baris yatim."""
+    kurang = [t for t in ("users", "refresh_tokens", "history", "percobaan_auth")
+              if not _ada_tabel(con, t)]
     if kurang:
         for t in kurang:
-            errors.append(f"tabel {t} belum ada (migrasi 008-010 belum diterapkan)")
+            errors.append(f"tabel {t} belum ada (migrasi 008-011 belum diterapkan)")
         return
+    kolom = {r["name"] for r in con.execute("PRAGMA table_info(refresh_tokens)")}
+    for k in ("user_agent_terakhir", "ip_terakhir"):
+        if k not in kolom:
+            errors.append(f"kolom refresh_tokens.{k} belum ada (migrasi 011)")
     akun = con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
     admin = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'"
                         " AND is_active=1").fetchone()["c"]

@@ -7,8 +7,8 @@ import sys
 from datetime import datetime, timezone
 from functools import wraps
 
-from flask import (Flask, abort, g, jsonify, redirect, render_template, request,
-                   send_from_directory, session, url_for)
+from flask import (Flask, abort, g, jsonify, make_response, redirect,
+                   render_template, request, send_from_directory, session, url_for)
 from flask_cors import CORS
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -16,10 +16,13 @@ AKAR = os.path.dirname(BASE)
 if AKAR not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
     sys.path.insert(0, AKAR)
 
-from database.auth import (STATUS_DAUR_ULANG, STATUS_NONAKTIF, STATUS_OK,  # noqa: E402
-                           STATUS_PENGGUNAAN_ULTANG, baca_access_token, buat_user,
-                           kedaluarsa_refresh, masuk, pastikan_admin,
-                           tukar_refresh_token, verifikasi)
+from database.auth import (BATAS_DAFTAR_IP, BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP,  # noqa: E402
+                           BATAS_REFRESH_IP, STATUS_DAUR_ULANG, STATUS_NONAKTIF,
+                           STATUS_OK, STATUS_PENGGUNAAN_ULTANG, ambil_user,
+                           baca_access_token, batas_percobaan, buat_user, cabut_sesi,
+                           cabut_sesi_id, cabut_sesi_lain, daftar_sesi, ganti_sandi,
+                           hapus_percobaan, kedaluarsa_refresh, masuk, pastikan_admin,
+                           sandi_benar, tukar_refresh_token, verifikasi)
 
 DB = os.getenv("RP_DB", os.path.join(BASE, "..", "database", "properti.db"))
 DOK_JSON = os.path.join(BASE, "static", "dokumentasi", "dokumentasi.json")
@@ -85,10 +88,25 @@ def _secret_key():
 
 app = Flask(__name__)
 app.secret_key = _secret_key()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    # Origin VPS hanya dijangkau lewat Cloudflare Tunnel (HTTPS): set
+    # RP_COOKIE_SECURE=1 di sana. Default 0 supaya http://localhost dev tetap jalan.
+    SESSION_COOKIE_SECURE=os.getenv("RP_COOKIE_SECURE", "0") == "1",
+)
 
 # /auth/* dan /history dipanggil build web mobile lintas origin (cookie sesi admin tidak).
 CORS(app, resources={r"/auth/*": {"origins": "*"}, r"/history": {"origins": "*"},
                     r"/history/": {"origins": "*"}, r"/stats": {"origins": "*"}})
+
+
+@app.after_request
+def header_keamanan(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    return resp
 
 BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember")
@@ -463,13 +481,22 @@ def klaim_access():
 
 
 def login_required(view):
-    """Area admin: sesi cookie panel web ATAU access token dengan role=admin."""
+    """Area admin: sesi cookie panel web ATAU access token dengan role=admin.
+
+    Keduanya divalidasi ulang ke tabel users: akun yang dinonaktifkan langsung
+    kehilangan akses, bukan menunggu cookie/tab ditutup atau token kedaluarsa.
+    """
     @wraps(view)
     def wrapped(*args, **kwargs):
         if session.get("admin"):
-            return view(*args, **kwargs)
+            if panel_aktif(session["admin"].get("id")):
+                return view(*args, **kwargs)
+            session.clear()
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "sesi berakhir"}), 401
+            return redirect(url_for("login"))
         klaim = klaim_access()
-        if klaim and klaim.get("role") == "admin":
+        if klaim and klaim.get("role") == "admin" and identitas_aktif(klaim):
             g.user = klaim
             return view(*args, **kwargs)
         if request.path.startswith("/api/"):
@@ -482,11 +509,13 @@ def admin_required(view):
     """Endpoint JSON khusus admin: 401 bila identitas tidak dikenal, 403 bila bukan admin."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if session.get("admin"):
+        if session.get("admin") and panel_aktif(session["admin"].get("id")):
             return view(*args, **kwargs)
         klaim = klaim_access()
         if not klaim:
             return jsonify({"error": "butuh access token"}), 401
+        if not identitas_aktif(klaim):
+            return jsonify({"error": "akun nonaktif atau tidak ada"}), 401
         if klaim.get("role") != "admin":
             return jsonify({"error": "khusus role admin"}), 403
         g.user = klaim
@@ -501,6 +530,8 @@ def user_required(view):
         klaim = klaim_access()
         if not klaim:
             return jsonify({"error": "token tidak sah atau kedaluarsa"}), 401
+        if not identitas_aktif(klaim):
+            return jsonify({"error": "akun nonaktif atau tidak ada"}), 401
         g.user = klaim
         return view(*args, **kwargs)
     return wrapped
@@ -523,7 +554,53 @@ def payload():
 
 
 def sinyal_perangkat():
-    return (request.headers.get("User-Agent"), request.remote_addr)
+    return (request.headers.get("User-Agent"), ip_klien())
+
+
+def ip_klien():
+    """Cloudflare Tunnel meneruskan IP asli di CF-Connecting-IP; remote_addr selalu
+    127.0.0.1 di balik cloudflared, jadi remote_addr saja menyatukan semua pengguna
+    ke satu kunci rate-limit."""
+    return (request.headers.get("CF-Connecting-IP")
+            or request.remote_addr or "-")
+
+
+def identitas_aktif(klaim):
+    """Akun di klaim token masih ada dan aktif (satu query per request)."""
+    con = db()
+    try:
+        baris = con.execute("SELECT is_active FROM users WHERE id=?",
+                            (int(klaim["sub"]),)).fetchone()
+    except (sqlite3.Error, KeyError, ValueError):
+        return False
+    finally:
+        con.close()
+    return baris is not None and bool(baris["is_active"])
+
+
+def panel_aktif(user_id):
+    """Sesi cookie panel hanya sah bila akunnya masih admin aktif."""
+    con = db()
+    try:
+        baris = con.execute("SELECT 1 FROM users WHERE id=? AND role='admin'"
+                            " AND is_active=1", (user_id,)).fetchone()
+    except sqlite3.Error:
+        return False
+    finally:
+        con.close()
+    return baris is not None
+
+
+def kena_batas(con, kunci, batas, pesan):
+    """None bila masih boleh; respons 429 + Retry-After bila batas tercapai."""
+    maks, jendela = batas
+    diizinkan, tunggu = batas_percobaan(con, kunci, maks, jendela)
+    if diizinkan:
+        return None
+    resp = jsonify({"error": pesan, "retry_setelah_detik": tunggu})
+    resp.status_code = 429
+    resp.headers["Retry-After"] = str(tunggu)
+    return resp
 
 
 def num(p, key):
@@ -547,6 +624,13 @@ def num_pas(p, key):
 def id_aktif():
     """user_id dari klaim access token (klaim `sub` disimpan sebagai string)."""
     return int(g.user["sub"])
+
+
+def id_admin():
+    """ID pemanggil admin, baik lewat Bearer maupun sesi cookie panel."""
+    if getattr(g, "user", None):
+        return int(g.user["sub"])
+    return (session.get("admin") or {}).get("id")
 
 
 def required_fields(payload):
@@ -606,22 +690,33 @@ def login():
 
 @app.post("/admin/login")
 def login_post():
-    email = (request.form.get("email") or "").strip() or os.getenv(
-        "ADMIN_EMAIL", ADMIN_EMAIL_BAWAAN)
+    email = ((request.form.get("email") or "").strip()
+             or os.getenv("ADMIN_EMAIL", ADMIN_EMAIL_BAWAAN)).strip().lower()
     password = request.form.get("password", "")
     con = db()
     if not ada_tabel(con, "users"):
         con.close()
         return render_template("login.html", error=(
             "Skema belum lengkap. Jalankan: python database/migrate.py")), 503
+    izin, tunggu = batas_percobaan(con, f"login:{email}", *BATAS_LOGIN_EMAIL)
+    if izin:
+        izin, tunggu = batas_percobaan(con, f"login-ip:{ip_klien()}", *BATAS_LOGIN_IP)
+    if not izin:
+        con.close()
+        resp = make_response(render_template(
+            "login.html", error="Terlalu banyak percobaan. Coba lagi beberapa menit lagi."), 429)
+        resp.headers["Retry-After"] = str(tunggu)
+        return resp
     if not con.execute("SELECT 1 FROM users WHERE role='admin' LIMIT 1").fetchone():
         pastikan_admin(con)
     status, user = verifikasi(con, email, password)
-    con.close()
     if status == STATUS_OK and user["role"] == "admin":
+        hapus_percobaan(con, f"login:{email}")
+        con.close()
         session["admin"] = {"id": user["id"], "email": user["email"],
                             "username": user["username"]}
         return redirect(url_for("index"))
+    con.close()
     pesan = {
         STATUS_NONAKTIF: "Akun ini dinonaktifkan.",
         STATUS_PENGGUNAAN_ULTANG: "Sesi terdeteksi dipakai ulang.",
@@ -749,6 +844,82 @@ def list_json():
     return jsonify(rows)
 
 
+# ------------------------------------------------- kelola akun (khusus admin, JSON)
+
+@app.get("/api/users")
+@admin_required
+def users_list():
+    try:
+        limit = int(request.args.get("limit", 50))
+        offset = int(request.args.get("offset", 0))
+    except ValueError:
+        return jsonify({"error": "limit/offset harus angka"}), 400
+    limit, offset = min(max(limit, 1), 200), max(offset, 0)
+    q = (request.args.get("q") or "").strip()
+    where, params = "", []
+    if q:
+        where = " WHERE u.username LIKE ? OR u.email LIKE ?"
+        params = [f"%{q}%", f"%{q}%"]
+    con = db()
+    total = con.execute(f"SELECT COUNT(*) c FROM users u{where}", params).fetchone()["c"]
+    rows = [dict(r) for r in con.execute(
+        "SELECT u.id, u.username, u.email, u.role, u.is_active, u.created_at,"
+        " u.last_login_at, (SELECT COUNT(*) FROM refresh_tokens r WHERE r.user_id=u.id"
+        "  AND r.revoked_at IS NULL AND r.expires_at > datetime('now')) sesi_aktif"
+        f" FROM users u{where} ORDER BY u.id LIMIT ? OFFSET ?",
+        [*params, limit, offset]).fetchall()]
+    con.close()
+    return jsonify({"total": total, "limit": limit, "offset": offset, "items": rows})
+
+
+@app.patch("/api/users/<int:uid>")
+@admin_required
+def users_update(uid):
+    """Satu-satunya perubahan lewat API: aktif/nonaktif. Nonaktif = sesi ikut dicabut."""
+    p = payload()
+    if "is_active" not in p or not isinstance(p.get("is_active"), bool):
+        return jsonify({"error": "is_active wajib boolean"}), 400
+    nilai = p["is_active"]
+    con = db()
+    user = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if user is None:
+        con.close()
+        return jsonify({"error": "akun tidak ditemukan"}), 404
+    if not nilai:
+        if uid == id_admin():
+            con.close()
+            return jsonify({"error": "tidak bisa menonaktifkan akun sendiri"}), 409
+        if user["role"] == "admin":
+            aktif = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'"
+                                " AND is_active=1").fetchone()["c"]
+            if aktif <= 1:
+                con.close()
+                return (jsonify({"error": "tidak bisa menonaktifkan admin aktif terakhir"}), 409)
+    con.execute("UPDATE users SET is_active=? WHERE id=?", (1 if nilai else 0, uid))
+    con.commit()
+    if not nilai:
+        cabut_sesi(con, user_id=uid)
+    con.close()
+    return jsonify({"id": uid, "is_active": nilai})
+
+
+@app.post("/api/users/<int:uid>/reset-password")
+@admin_required
+def users_reset_password(uid):
+    """Reset tanpa email: admin menerima sandi sementara sekali ini lalu menyampaikannya
+    lewat kanal aman. Semua sesi akun dicabut (aturan ganti sandi)."""
+    con = db()
+    user = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if user is None:
+        con.close()
+        return jsonify({"error": "akun tidak ditemukan"}), 404
+    sementara = secrets.token_urlsafe(9)
+    ganti_sandi(con, user["email"], sementara)
+    con.close()
+    return jsonify({"id": uid, "password_sementara": sementara,
+                    "catatan": "sandi ini hanya ditampilkan sekali; semua sesi akun dicabut"})
+
+
 # ------------------------------------------------- API auth JWT hybrid (Fase 2)
 # Kontrak: docs/RENCANA-EKSEKUSI.md §4. Di luar kontrak: /auth/register langsung
 # membuka sesi, supaya mobile tidak perlu login dua kali setelah mendaftar.
@@ -758,6 +929,11 @@ def auth_register():
     p = payload()
     sandi = p.get("password", "")
     con = db()
+    batas = kena_batas(con, f"daftar-ip:{ip_klien()}", BATAS_DAFTAR_IP,
+                       "terlalu banyak pendaftaran dari jaringan ini")
+    if batas:
+        con.close()
+        return batas
     try:
         user = buat_user(con, p.get("username"), p.get("email"), sandi)
     except ValueError as e:
@@ -771,9 +947,18 @@ def auth_register():
 @app.post("/auth/login")
 def auth_login():
     p = payload()
+    email = (p.get("email") or "").strip().lower()
     con = db()
-    status, data = masuk(con, p.get("email"), p.get("password", ""),
-                         *sinyal_perangkat())
+    batas = (kena_batas(con, f"login:{email}", BATAS_LOGIN_EMAIL,
+                        "terlalu banyak percobaan masuk; coba lagi nanti")
+             or kena_batas(con, f"login-ip:{ip_klien()}", BATAS_LOGIN_IP,
+                           "terlalu banyak percobaan masuk dari jaringan ini"))
+    if batas:
+        con.close()
+        return batas
+    status, data = masuk(con, email, p.get("password", ""), *sinyal_perangkat())
+    if status == STATUS_OK:
+        hapus_percobaan(con, f"login:{email}")
     con.close()
     if status == STATUS_OK:
         return jsonify(data)
@@ -785,6 +970,11 @@ def auth_login():
 @app.post("/auth/refresh")
 def auth_refresh():
     con = db()
+    batas = kena_batas(con, f"refresh-ip:{ip_klien()}", BATAS_REFRESH_IP,
+                       "terlalu banyak rotasi token dari jaringan ini")
+    if batas:
+        con.close()
+        return batas
     status, data = tukar_refresh_token(con, payload().get("refresh_token"),
                                        *sinyal_perangkat())
     con.close()
@@ -805,6 +995,68 @@ def auth_logout():
     con = db()
     kedaluarsa_refresh(con, payload().get("refresh_token"))
     con.close()
+    return "", 204
+
+
+@app.post("/auth/change-password")
+@user_required
+def auth_change_password():
+    """Ganti sandi dengan verifikasi sandi lama; semua sesi dicabut (kebijakan ganti sandi)."""
+    p = payload()
+    lama, baru = p.get("password_lama", ""), p.get("password_baru", "")
+    if not lama or not baru:
+        return jsonify({"error": "password_lama dan password_baru wajib"}), 400
+    uid = id_aktif()
+    con = db()
+    if not sandi_benar(con, uid, lama):
+        con.close()
+        return jsonify({"error": "kata sandi lama salah"}), 401
+    try:
+        ganti_sandi(con, ambil_user(con, user_id=uid)["email"], baru)
+    except ValueError as e:
+        con.close()
+        return jsonify({"error": str(e)}), 400
+    con.close()
+    return jsonify({"status": "ok",
+                    "catatan": "semua sesi perangkat dicabut; masuk lagi dengan sandi baru"})
+
+
+@app.get("/auth/sessions")
+@user_required
+def auth_sessions():
+    """Daftar sesi perangkat aktif. `sesi_ini` butuh ?family_id= dari respons login."""
+    family_ini = request.args.get("family_id")
+    con = db()
+    items = []
+    for r in daftar_sesi(con, id_aktif()):
+        d = dict(r)
+        d["sesi_ini"] = bool(family_ini) and r["family_id"] == family_ini
+        d["sinyal_berubah"] = (
+            (r["user_agent_terakhir"] or "") != (r["user_agent"] or "")
+            or (r["ip_terakhir"] or "") != (r["ip_hint"] or ""))
+        items.append(d)
+    con.close()
+    return jsonify({"total": len(items), "items": items})
+
+
+@app.delete("/auth/sessions")
+@user_required
+def auth_sessions_revoke_lain():
+    """Cabut semua sesi; kirim ?kecuali_family=... untuk mempertahankan sesi ini."""
+    con = db()
+    n = cabut_sesi_lain(con, id_aktif(), request.args.get("kecuali_family"))
+    con.close()
+    return jsonify({"dicabut": n})
+
+
+@app.delete("/auth/sessions/<int:sesi_id>")
+@user_required
+def auth_session_revoke(sesi_id):
+    con = db()
+    ok = cabut_sesi_id(con, id_aktif(), sesi_id)
+    con.close()
+    if not ok:
+        return jsonify({"error": "sesi tidak ditemukan"}), 404
     return "", 204
 
 
@@ -909,6 +1161,11 @@ def stats():
     sesi = con.execute(
         "SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
         " AND expires_at > datetime('now')").fetchone()["c"]
+    sinyal_berubah = con.execute(
+        "SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
+        " AND expires_at > datetime('now')"
+        " AND (COALESCE(user_agent_terakhir,'') <> COALESCE(user_agent,'')"
+        " OR COALESCE(ip_terakhir,'') <> COALESCE(ip_hint,''))").fetchone()["c"]
     prediksi = con.execute(
         "SELECT COUNT(*) total, COUNT(DISTINCT user_id) pengguna,"
         " MIN(created_at) pertama, MAX(created_at) terakhir FROM history").fetchone()
@@ -932,6 +1189,7 @@ def stats():
         "dataset": dict(dataset),
         "akun": dict(akun),
         "sesi_aktif": sesi,
+        "sesi_sinyal_berubah": sinyal_berubah,
         "prediksi": dict(prediksi),
         "dataset_kota_teratas": kota,
         "riwayat_kota_teratas": riwayat_kota,
