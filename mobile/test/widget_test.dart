@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Selamat Datang'), findsOneWidget);
   });
 
-  testWidgets('Beranda renders sapaan, banner, form, and bottom nav',
+  testWidgets('Beranda form-first: sapaan, form, dan bottom nav',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(_tutorialSeen);
     useTallSurface(tester);
@@ -52,32 +52,13 @@ void main() {
     router.go('/beranda');
     await tester.pumpAndSettle();
 
-    expect(find.text('Berapa harga wajar rumah impianmu?'), findsOneWidget);
-    expect(find.text('Mulai Hitung Valuasi'), findsOneWidget);
-    expect(find.text('Kalkulasi Nilai Pasar Properti'), findsOneWidget);
+    expect(find.text('Berapa harga wajar rumahmu?'), findsOneWidget);
+    expect(find.text('Hitung valuasi properti'), findsOneWidget);
     expect(find.text('Hitung Valuasi Sekarang'), findsOneWidget);
+    expect(find.text('Mulai Hitung Valuasi'), findsNothing);
+    expect(find.text('Kalkulasi Nilai Pasar Properti'), findsNothing);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
-  });
-
-  testWidgets('CTA sapaan menggulir ke fitur utama',
-      (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues(_tutorialSeen);
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
-
-    router.go('/beranda');
-    await tester.pumpAndSettle();
-
-    final before = tester.getTopLeft(find.text('Kalkulasi Nilai Pasar Properti'));
-
-    await tester.tap(find.text('Mulai Hitung Valuasi'));
-    await tester.pumpAndSettle();
-
-    // Banner bergeser ke atas dan tombol prediksi kini terlihat.
-    final after = tester.getTopLeft(find.text('Kalkulasi Nilai Pasar Properti'));
-    expect(after.dy, lessThan(before.dy));
-    expect(find.text('Hitung Valuasi Sekarang'), findsOneWidget);
   });
 
   testWidgets('Draft tersimpan otomatis dan dimuat kembali saat restart',
