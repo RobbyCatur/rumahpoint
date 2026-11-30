@@ -83,8 +83,70 @@ def apply(db_path, verbose=True):
     return changed
 
 
+def _ada_tabel(con, nama):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                       (nama,)).fetchone() is not None
+
+
+def checkpoint(db_path):
+    """Kembalikan isi WAL ke berkas .db.
+
+    `properti.db` ikut di-commit sebagai satu berkas sedangkan `-wal` di gitignore,
+    jadi sesudah migrasi DB di disk tidak boleh bergantung pada berkas WAL.
+    """
+    con = connect(db_path)
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    con.close()
+
+
+def verifikasi_auth(con, errors):
+    """Gerbang migrasi 008-011: tabel ada, sandi hashed, tidak ada baris yatim."""
+    kurang = [t for t in ("users", "refresh_tokens", "history", "percobaan_auth")
+              if not _ada_tabel(con, t)]
+    if kurang:
+        for t in kurang:
+            errors.append(f"tabel {t} belum ada (migrasi 008-011 belum diterapkan)")
+        return
+    kolom = {r["name"] for r in con.execute("PRAGMA table_info(refresh_tokens)")}
+    for k in ("user_agent_terakhir", "ip_terakhir"):
+        if k not in kolom:
+            errors.append(f"kolom refresh_tokens.{k} belum ada (migrasi 011)")
+    akun = con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
+    admin = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'"
+                        " AND is_active=1").fetchone()["c"]
+    sesi = con.execute("SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
+                       " AND expires_at > datetime('now')").fetchone()["c"]
+    riwayat = con.execute("SELECT COUNT(*) c FROM history").fetchone()["c"]
+    print(f"[verify] auth: akun={akun} admin_aktif={admin} sesi_aktif={sesi}"
+          f" riwayat={riwayat}")
+    if admin == 0:
+        errors.append("tidak ada akun admin aktif -> jalankan:"
+                      " python database/auth.py bootstrap-admin")
+    polos = con.execute(
+        "SELECT COUNT(*) c FROM users WHERE password_hash NOT LIKE 'scrypt:%'"
+        " AND password_hash NOT LIKE 'pbkdf2:%'").fetchone()["c"]
+    if polos:
+        errors.append(f"{polos} akun bukan memakai hash werkzeug (cek seed manual?)")
+    yatim = con.execute(
+        "SELECT COUNT(*) c FROM refresh_tokens r LEFT JOIN users u ON u.id=r.user_id"
+        " WHERE u.id IS NULL").fetchone()["c"]
+    if yatim:
+        errors.append(f"{yatim} refresh_tokens menunjuk user yang tidak ada")
+    yatim = con.execute(
+        "SELECT COUNT(*) c FROM history h LEFT JOIN users u ON u.id=h.user_id"
+        " WHERE u.id IS NULL").fetchone()["c"]
+    if yatim:
+        errors.append(f"{yatim} history menunjuk user yang tidak ada")
+    ganda = con.execute(
+        "SELECT COUNT(*) c FROM (SELECT family_id FROM refresh_tokens"
+        " WHERE revoked_at IS NULL AND expires_at > datetime('now')"
+        " GROUP BY family_id HAVING COUNT(*) > 1)").fetchone()["c"]
+    if ganda:
+        errors.append(f"{ganda} family punya lebih dari satu token aktif (rotasi bocor)")
+
+
 def verify(db_path):
-    """Gerbang verifikasi 002: tidak ada city_id NULL, join konsisten, FK bersih."""
+    """Gerbang verifikasi: 002 (kota), 008-010 (auth), FK, dan integritas berkas."""
     con = connect(db_path)
     errors = []
     try:
@@ -100,12 +162,16 @@ def verify(db_path):
         fk = con.execute("PRAGMA foreign_key_check").fetchall()
         if fk:
             errors.append(f"foreign_key_check: {len(fk)} pelanggaran")
+        rusak = con.execute("PRAGMA integrity_check").fetchone()[0]
+        if rusak != "ok":
+            errors.append(f"integrity_check: {rusak}")
         per_city = con.execute(
             "SELECT c.nama, COUNT(*) n FROM properti p JOIN cities c ON c.id=p.city_id "
             "GROUP BY c.nama ORDER BY n DESC LIMIT 15").fetchall()
         print("[verify] sebaran per kota:")
         for r in per_city:
             print(f"    {r['nama']:18s} {r['n']:4d}")
+        verifikasi_auth(con, errors)
     except sqlite3.OperationalError as e:
         errors.append(f"skema belum lengkap: {e}")
     con.close()
@@ -126,6 +192,7 @@ def main():
     if args.verify:
         sys.exit(0 if verify(args.db) else 1)
     apply(args.db)
+    checkpoint(args.db)
     if not verify(args.db):
         sys.exit(1)
 

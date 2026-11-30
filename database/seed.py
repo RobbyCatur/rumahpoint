@@ -13,7 +13,9 @@ Tiga aturan data diterapkan di sini (keputusan tim 12 Nov 2026):
   kota kanonik itu.
 
 Kategori `kategori_harga`: harga >= median kota kanonik -> 'Mahal'.
-Setelah seed, migrasi skema (migrate.py) dijalankan, lalu kota diselaraskan.
+Seed TIDAK menghapus berkas DB lagi: skema dibuat/di-refresh lewat migrate.py, lalu
+hanya tabel `properti` yang dikosongkan, sehingga `users`, `refresh_tokens`, dan
+`history` (Fase 2 auth) tetap utuh saat dataset dimuat ulang.
 Jalankan:  python database/seed.py   (env RP_DB untuk target DB lain)
 """
 import csv
@@ -24,7 +26,8 @@ import re
 import sqlite3
 import statistics
 
-from migrate import apply as apply_migrations
+from auth import pastikan_admin
+from migrate import apply as apply_migrations, checkpoint
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CSV = os.path.join(BASE, "..", "dataset", "properti_multi_kota.csv")
@@ -37,21 +40,6 @@ MIN_LUAS_TANAH = 10
 
 TAHUN_ACUAN = datetime.date.today().year
 MAKS_UMUR = TAHUN_ACUAN - 1900
-
-TABLE_SQL = """
-CREATE TABLE IF NOT EXISTS properti (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sumber TEXT,
-    lokasi TEXT NOT NULL,
-    luas_m2 REAL NOT NULL,
-    luas_bangunan REAL,
-    jumlah_kamar INTEGER,
-    jumlah_kamar_mandi INTEGER,
-    usia_bangunan INTEGER,
-    harga REAL NOT NULL,
-    kategori_harga TEXT
-);
-"""
 
 
 def first_number(s):
@@ -138,11 +126,21 @@ def selaraskan_kota(con, data, provinsi_aset):
     con.commit()
 
 
+def kosongkan_tabel_latih(con):
+    """Reset isi `properti` tanpa menyentuh skema maupun tabel auth.
+
+    `sqlite_sequence` ikut dibersihkan supaya id mulai lagi dari 1, sama seperti
+    perilaku lama ketika berkas DB dibuang.
+    """
+    con.execute("DELETE FROM properti")
+    con.execute("DELETE FROM sqlite_sequence WHERE name='properti'")
+    con.commit()
+
+
 def main():
-    if os.path.exists(DB):
-        os.remove(DB)
+    apply_migrations(DB)
     con = sqlite3.connect(DB)
-    con.executescript(TABLE_SQL)
+    kosongkan_tabel_latih(con)
     aset, provinsi_aset = muat_aset()
 
     data = []
@@ -192,7 +190,6 @@ def main():
     con.commit()
     n = con.execute("SELECT COUNT(*) FROM properti").fetchone()[0]
     con.close()
-    apply_migrations(DB)
 
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
@@ -200,7 +197,14 @@ def main():
     kota_kanonik = con.execute("SELECT COUNT(DISTINCT city_id) FROM properti").fetchone()[0]
     kota_alias = con.execute("SELECT COUNT(*) FROM cities WHERE status='alias'").fetchone()[0]
     kota_aktif = con.execute("SELECT COUNT(*) FROM cities WHERE status='aktif'").fetchone()[0]
+    status_admin, _ = pastikan_admin(con)
+    akun = con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
+    akun_admin = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'").fetchone()["c"]
+    sesi = con.execute("SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
+                       " AND expires_at > datetime('now')").fetchone()["c"]
+    riwayat = con.execute("SELECT COUNT(*) c FROM history").fetchone()["c"]
     con.close()
+    checkpoint(DB)
 
     print(f"Seeded {n} rows -> {DB}")
     print(f"  dibuang (mustahil)        : {dibuang}")
@@ -209,6 +213,9 @@ def main():
     print(f"  lokasi mentah             : {len({d['lokasi'] for d in data})}")
     print(f"  kota kanonik berdata      : {kota_kanonik}")
     print(f"  cities aktif / alias      : {kota_aktif} / {kota_alias}")
+    print(f"  admin bootstrap           : {status_admin}")
+    print(f"  users (total/admin)       : {akun} / {akun_admin}")
+    print(f"  sesi aktif / riwayat      : {sesi} / {riwayat}")
 
 
 if __name__ == "__main__":

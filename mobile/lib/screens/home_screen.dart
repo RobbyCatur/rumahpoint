@@ -114,20 +114,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _saveDraft();
   }
 
-  /// Jangkar fitur utama (banner + form) untuk digulir dari tombol CTA.
-  final _formKey = GlobalKey();
-
-  void _scrollToForm() {
-    final ctx = _formKey.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      duration: const Duration(milliseconds: 450),
-      curve: Curves.easeInOut,
-      alignment: 0.02,
-    );
-  }
-
   Future<void> _submit() async {
     final w = _wilayah;
     if (w == null) {
@@ -183,126 +169,125 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
             const _Header(),
-            const SizedBox(height: 28),
-            _Greeting(onStart: _scrollToForm),
-            const SizedBox(height: 32),
-            Container(key: _formKey, child: const _Banner()),
             const SizedBox(height: 20),
+            const _Intro(),
+            const SizedBox(height: 18),
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    WilayahField(
-                      label: 'WILAYAH PROPERTI',
-                      value: _wilayah,
-                      onChanged: (v) => _update(() => _wilayah = v),
-                    ),
-                    const SizedBox(height: 20),
-                    _SliderField(
-                      label: 'Luas Tanah (LT)',
-                      value: _luasTanah,
-                      min: 20,
-                      max: 500,
-                      onChanged: (v) => _update(() => _luasTanah = v),
-                    ),
-                    const SizedBox(height: 12),
-                    _SliderField(
-                      label: 'Luas Bangunan (LB)',
-                      value: _luasBangunan,
-                      min: 20,
-                      max: 500,
-                      onChanged: (v) => _update(() => _luasBangunan = v),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  const _FormHeader(),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: _StepperField(
-                            label: 'Kamar Tidur',
-                            value: _kamar,
-                            min: 1,
-                            max: 10,
-                            onChanged: (v) => _update(() => _kamar = v),
-                          ),
+                        WilayahField(
+                          label: 'WILAYAH PROPERTI',
+                          value: _wilayah,
+                          onChanged: (v) => _update(() => _wilayah = v),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StepperField(
-                            label: 'Kamar Mandi',
-                            value: _kamarMandi,
-                            min: 1,
-                            max: 10,
-                            onChanged: (v) => _update(() => _kamarMandi = v),
-                          ),
+                        const SizedBox(height: 20),
+                        _SliderField(
+                          label: 'Luas Tanah (LT)',
+                          value: _luasTanah,
+                          min: 20,
+                          max: 500,
+                          onChanged: (v) => _update(() => _luasTanah = v),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _KondisiPicker(
-                      value: _kondisi,
-                      onChanged: (v) => _update(() => _kondisi = v),
-                    ),
-                    if (state.error != null) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: tone.negativeBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: tone.negative),
+                        const SizedBox(height: 12),
+                        _SliderField(
+                          label: 'Luas Bangunan (LB)',
+                          value: _luasBangunan,
+                          min: 20,
+                          max: 500,
+                          onChanged: (v) => _update(() => _luasBangunan = v),
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        const SizedBox(height: 16),
+                        Row(
                           children: [
-                            Icon(
-                              Icons.error_outline_rounded,
-                              size: 18,
-                              color: tone.negative,
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
-                                state.error!,
-                                style: TextStyle(
-                                  color: tone.negative,
-                                  fontSize: 12.5,
-                                  height: 1.35,
-                                ),
+                              child: _StepperField(
+                                label: 'Kamar Tidur',
+                                value: _kamar,
+                                min: 1,
+                                max: 10,
+                                onChanged: (v) => _update(() => _kamar = v),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _StepperField(
+                                label: 'Kamar Mandi',
+                                value: _kamarMandi,
+                                min: 1,
+                                max: 10,
+                                onChanged: (v) =>
+                                    _update(() => _kamarMandi = v),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: state.loading ? null : _submit,
-                      icon: state.loading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Icon(Icons.calculate_outlined, size: 20),
-                      label: Text(
-                        state.loading
-                            ? 'Menghitung...'
-                            : 'Hitung Valuasi Sekarang',
-                      ),
+                        const SizedBox(height: 16),
+                        _KondisiPicker(
+                          value: _kondisi,
+                          onChanged: (v) => _update(() => _kondisi = v),
+                        ),
+                        if (state.error != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: tone.negativeBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: tone.negative),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 18,
+                                  color: tone.negative,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    state.error!,
+                                    style: TextStyle(
+                                      color: tone.negative,
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          onPressed: state.loading ? null : _submit,
+                          icon: state.loading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.calculate_outlined, size: 20),
+                          label: Text(
+                            state.loading
+                                ? 'Menghitung...'
+                                : 'Hitung Valuasi Sekarang',
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Model Random Forest • mencakup 500+ kab/kota se-Indonesia',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: tone.textMuted, fontSize: 12),
             ),
           ],
         ),
@@ -346,9 +331,7 @@ class _KondisiPicker extends StatelessWidget {
                       duration: const Duration(milliseconds: 150),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: value == k
-                            ? tone.tintBg
-                            : Colors.transparent,
+                        color: value == k ? tone.tintBg : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         border: value == k
                             ? Border.all(color: AppColors.amber, width: 1.4)
@@ -360,9 +343,7 @@ class _KondisiPicker extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: value == k
-                              ? tone.tintText
-                              : tone.textMuted,
+                          color: value == k ? tone.tintText : tone.textMuted,
                         ),
                       ),
                     ),
@@ -407,9 +388,11 @@ class _Header extends StatelessWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               Text(
-                'Valuasi Properti Berbasis AI',
+                'Valuasi properti berbasis data',
                 style: TextStyle(
-                    fontSize: 12, color: AppTone.of(context).textMuted),
+                  fontSize: 12,
+                  color: AppTone.of(context).textMuted,
+                ),
               ),
             ],
           ),
@@ -419,12 +402,9 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Sapaan + penjelasan singkat di bagian atas beranda.
-/// CTA hanya menggulir ke fitur utama di halaman yang sama.
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.onStart});
-
-  final VoidCallback onStart;
+/// Sapaan singkat di atas form. Tanpa CTA terpisah: form adalah isi utama.
+class _Intro extends StatelessWidget {
+  const _Intro();
 
   static String _sapaan() {
     final h = DateTime.now().hour;
@@ -445,82 +425,80 @@ class _Greeting extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: tone.textMuted),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Berapa harga wajar rumah impianmu?',
+        Text(
+          'Berapa harga wajar rumahmu?',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 23,
             fontWeight: FontWeight.w800,
             height: 1.2,
+            color: tone.text,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
-          'Isi kriteria rumah di bawah dan model machine learning kami '
-          'mengestimasi nilai pasarnya dalam hitungan detik, lengkap '
-          'dengan kategori Murah/Mahal.',
-          style: TextStyle(fontSize: 13.5, color: tone.textSoft, height: 1.5),
-        ),
-        const SizedBox(height: 18),
-        OutlinedButton.icon(
-          onPressed: onStart,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-          label: const Text('Mulai Hitung Valuasi'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: tone.accent,
-            side: const BorderSide(color: AppColors.amber),
-            textStyle: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+          'Isi detail properti untuk melihat estimasi harga dan kategori '
+          'Murah/Mahal.',
+          style: TextStyle(fontSize: 13, color: tone.textSoft, height: 1.45),
         ),
       ],
     );
   }
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner();
+/// Judul yang menyatu dengan kartu form, menggantikan banner terpisah.
+class _FormHeader extends StatelessWidget {
+  const _FormHeader();
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     return Container(
-      padding: const EdgeInsets.all(20),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       decoration: BoxDecoration(
-        color: AppColors.amber,
-        borderRadius: BorderRadius.circular(20),
+        color: tone.tintBg,
+        border: Border(bottom: BorderSide(color: tone.border)),
       ),
       child: Row(
         children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.amber,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.calculate_rounded,
+              color: AppColors.ink,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Kalkulasi Nilai Pasar Properti',
+                  'Hitung valuasi properti',
                   style: TextStyle(
-                    color: tone.onAccent,
-                    fontSize: 17,
+                    color: tone.text,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 3),
                 Text(
-                  'Estimasi harga wajar dari data properti di seluruh Indonesia.',
+                  'Model Random Forest · 500+ kab/kota',
                   style: TextStyle(
-                      color: tone.onAccent.withValues(alpha: 0.82),
-                      fontSize: 12.5),
+                    color: tone.textMuted,
+                    fontSize: 12,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Icon(Icons.auto_graph_rounded, color: tone.onAccent, size: 36),
         ],
       ),
     );
@@ -600,10 +578,7 @@ class _SliderFieldState extends State<_SliderField> {
             Flexible(
               child: Text(
                 widget.label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
             SizedBox(
@@ -630,10 +605,7 @@ class _SliderFieldState extends State<_SliderField> {
                   filled: true,
                   fillColor: tone.tintBg,
                   suffixText: 'm²',
-                  suffixStyle: TextStyle(
-                    fontSize: 11,
-                    color: tone.accent,
-                  ),
+                  suffixStyle: TextStyle(fontSize: 11, color: tone.accent),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 8,

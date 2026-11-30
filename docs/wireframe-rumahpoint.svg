@@ -1,0 +1,491 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="2060" viewBox="0 0 1920 2060" font-family="Segoe UI, Arial, sans-serif">
+<title>Rumah Point — Wireframe Keseluruhan (Mobile + Web)</title>
+<desc>Wireframe seluruh layar Rumah Point: 5 layar mobile Flutter (Login, Register, Form, Hasil, Riwayat) dan 2 halaman web Flask (Dataset Manager, Admin Panel), termasuk yang belum diimplementasikan, plus alur arsitektur sistem dan navigasi.</desc>
+
+<defs>
+  <marker id="arwTeal" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#0D9488"/>
+  </marker>
+  <marker id="arwAmber" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#F59E0B"/>
+  </marker>
+  <marker id="arwBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#2563EB"/>
+  </marker>
+  <marker id="arwGray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#94A3B8"/>
+  </marker>
+</defs>
+
+<rect width="1920" height="2060" fill="#F8FAFC"/>
+
+<!-- ================= HEADER ================= -->
+<rect width="1920" height="120" fill="#0F172A"/>
+<text x="60" y="56" font-size="30" font-weight="bold" fill="#FFFFFF">RUMAH POINT — WIREFRAME KESELURUHAN</text>
+<text x="60" y="86" font-size="13" fill="#94A3B8">Mobile Flutter + Cloud ML + Web Backend (Flask + SQLite) — termasuk layar yang belum diimplementasikan (Login/Register/Admin)</text>
+
+<rect x="1180" y="40" width="22" height="15" rx="4" fill="#FFFFFF" stroke="#16A34A" stroke-width="2"/>
+<text x="1210" y="52" font-size="11.5" fill="#E2E8F0">Sudah ada</text>
+<rect x="1300" y="40" width="22" height="15" rx="4" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="1330" y="52" font-size="11.5" fill="#E2E8F0">Belum ada (rencana)</text>
+<rect x="1480" y="40" width="22" height="15" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="1510" y="52" font-size="11.5" fill="#E2E8F0">Akan diubah</text>
+<line x1="1180" y1="78" x2="1206" y2="78" stroke="#0D9488" stroke-width="2" marker-end="url(#arwTeal)"/>
+<text x="1214" y="82" font-size="11.5" fill="#94A3B8">alur prediksi (aktif)</text>
+<line x1="1330" y1="78" x2="1356" y2="78" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arwAmber)"/>
+<text x="1364" y="82" font-size="11.5" fill="#94A3B8">alur auth/riwayat (rencana)</text>
+
+<!-- ================= SECTION A ================= -->
+<text x="60" y="166" font-size="20" font-weight="bold" fill="#0F172A">A · APLIKASI MOBILE (FLUTTER) — 5 LAYAR</text>
+<text x="60" y="188" font-size="11" fill="#64748B">Login dan Register belum ada (rencana Fase 3) · Form dan Hasil sudah ada · Riwayat akan diubah dari lokal ke server + cache offline</text>
+
+<!-- ========== PHONE 1 : LOGIN (BELUM ADA) ========== -->
+<g>
+  <rect x="50" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <rect x="170" y="222" width="40" height="5" rx="2.5" fill="#CBD5E1"/>
+  <text x="72" y="252" font-size="10" fill="#94A3B8">9:41</text>
+  <rect x="288" y="243" width="22" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="310" y="245" width="3" height="5" fill="#94A3B8"/>
+
+  <circle cx="190" cy="326" r="26" fill="#CCFBF1" stroke="#0D9488" stroke-width="2"/>
+  <text x="190" y="333" font-size="16" font-weight="bold" fill="#0D9488" text-anchor="middle">RP</text>
+  <text x="190" y="382" font-size="17" font-weight="bold" fill="#0F172A" text-anchor="middle">Rumah Point</text>
+  <text x="190" y="402" font-size="10" fill="#64748B" text-anchor="middle">Masuk untuk melanjutkan</text>
+
+  <rect x="64" y="424" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="76" y="443" font-size="9" fill="#64748B">Email</text>
+  <text x="76" y="460" font-size="11" fill="#94A3B8">nama@email.com</text>
+
+  <rect x="64" y="482" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="76" y="501" font-size="9" fill="#64748B">Password</text>
+  <text x="76" y="518" font-size="11" fill="#94A3B8">••••••••</text>
+
+  <rect x="64" y="548" width="252" height="44" rx="8" fill="#0D9488"/>
+  <text x="190" y="575" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">MASUK</text>
+
+  <text x="190" y="620" font-size="11" text-anchor="middle"><tspan fill="#64748B">Belum punya akun? </tspan><tspan fill="#0D9488" font-weight="bold">Daftar</tspan></text>
+
+  <rect x="64" y="644" width="252" height="122" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"/>
+  <text x="76" y="664" font-size="9" font-weight="bold" fill="#B45309">Rencana — belum ada</text>
+  <text x="76" y="684" font-size="8.5" fill="#92400E">POST /auth/login → {access, refresh, user}</text>
+  <text x="76" y="700" font-size="8.5" fill="#92400E">Access 15 mnt · Refresh 7 hari (rotasi)</text>
+  <text x="76" y="716" font-size="8.5" fill="#92400E">Refresh → flutter_secure_storage</text>
+  <text x="76" y="732" font-size="8.5" fill="#92400E">401 / reuse terdeteksi → family dicabut</text>
+  <text x="76" y="748" font-size="8.5" fill="#92400E">Sukses → pindah ke Form Prediksi</text>
+</g>
+<text x="190" y="840" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">1 · Login</text>
+<rect x="142" y="850" width="96" height="22" rx="11" fill="#FEF3C7" stroke="#F59E0B"/>
+<text x="190" y="865" font-size="9.5" font-weight="bold" fill="#B45309" text-anchor="middle">BELUM ADA</text>
+<text x="190" y="888" font-size="8.5" fill="#94A3B8" text-anchor="middle">screens/login_screen.dart (rencana)</text>
+
+<!-- ========== PHONE 2 : REGISTER (BELUM ADA) ========== -->
+<g>
+  <rect x="370" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <rect x="490" y="222" width="40" height="5" rx="2.5" fill="#CBD5E1"/>
+  <text x="392" y="252" font-size="10" fill="#94A3B8">9:41</text>
+  <rect x="608" y="243" width="22" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="630" y="245" width="3" height="5" fill="#94A3B8"/>
+
+  <rect x="384" y="260" width="252" height="44" rx="10" fill="#0D9488"/>
+  <text x="510" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Daftar Akun</text>
+
+  <rect x="384" y="324" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="396" y="343" font-size="9" fill="#64748B">Username</text>
+  <text x="396" y="360" font-size="11" fill="#94A3B8">min. 3 karakter</text>
+
+  <rect x="384" y="380" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="396" y="399" font-size="9" fill="#64748B">Email</text>
+  <text x="396" y="416" font-size="11" fill="#94A3B8">nama@email.com</text>
+
+  <rect x="384" y="436" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="396" y="455" font-size="9" fill="#64748B">Password</text>
+  <text x="396" y="472" font-size="11" fill="#94A3B8">••••••••</text>
+
+  <rect x="384" y="492" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="396" y="511" font-size="9" fill="#64748B">Konfirmasi Password</text>
+  <text x="396" y="528" font-size="11" fill="#94A3B8">••••••••</text>
+
+  <rect x="384" y="556" width="252" height="44" rx="8" fill="#0D9488"/>
+  <text x="510" y="583" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">DAFTAR</text>
+
+  <text x="510" y="628" font-size="11" text-anchor="middle"><tspan fill="#64748B">Sudah punya akun? </tspan><tspan fill="#0D9488" font-weight="bold">Masuk</tspan></text>
+
+  <rect x="384" y="652" width="252" height="114" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"/>
+  <text x="396" y="672" font-size="9" font-weight="bold" fill="#B45309">Rencana — belum ada</text>
+  <text x="396" y="692" font-size="8.5" fill="#92400E">POST /auth/register → 201 {access, refresh}</text>
+  <text x="396" y="708" font-size="8.5" fill="#92400E">Password di-hash (werkzeug/bcrypt)</text>
+  <text x="396" y="724" font-size="8.5" fill="#92400E">Role default: user · is_active = 1</text>
+  <text x="396" y="740" font-size="8.5" fill="#92400E">Email duplikat → 409 · validasi form</text>
+  <text x="396" y="756" font-size="8.5" fill="#92400E">Sukses → langsung login otomatis</text>
+</g>
+<text x="510" y="840" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">2 · Register</text>
+<rect x="462" y="850" width="96" height="22" rx="11" fill="#FEF3C7" stroke="#F59E0B"/>
+<text x="510" y="865" font-size="9.5" font-weight="bold" fill="#B45309" text-anchor="middle">BELUM ADA</text>
+<text x="510" y="888" font-size="8.5" fill="#94A3B8" text-anchor="middle">screens/register_screen.dart (rencana)</text>
+
+<!-- ========== PHONE 3 : FORM PREDIKSI (SUDAH ADA) ========== -->
+<g>
+  <rect x="690" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#334155" stroke-width="2.5"/>
+  <rect x="810" y="222" width="40" height="5" rx="2.5" fill="#CBD5E1"/>
+  <text x="712" y="252" font-size="10" fill="#94A3B8">9:41</text>
+  <rect x="928" y="243" width="22" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="950" y="245" width="3" height="5" fill="#94A3B8"/>
+
+  <rect x="704" y="260" width="252" height="44" rx="10" fill="#0D9488"/>
+  <text x="830" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Prediksi Harga</text>
+
+  <rect x="704" y="324" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="716" y="343" font-size="9" fill="#64748B">Luas tanah (m2)</text>
+  <text x="716" y="360" font-size="11" fill="#334155">120</text>
+
+  <rect x="704" y="380" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="716" y="399" font-size="9" fill="#64748B">Jumlah kamar tidur</text>
+  <text x="716" y="416" font-size="11" fill="#334155">3</text>
+
+  <rect x="704" y="436" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="716" y="455" font-size="9" fill="#64748B">Jumlah kamar mandi</text>
+  <text x="716" y="472" font-size="11" fill="#334155">2</text>
+
+  <rect x="704" y="492" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="716" y="511" font-size="9" fill="#64748B">Usia bangunan (tahun)</text>
+  <text x="716" y="528" font-size="11" fill="#334155">10</text>
+
+  <rect x="704" y="548" width="252" height="46" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="716" y="567" font-size="9" fill="#64748B">Lokasi</text>
+  <text x="716" y="584" font-size="11" fill="#334155">Bogor</text>
+  <polygon points="928,567 940,567 934,576" fill="#64748B"/>
+
+  <rect x="704" y="612" width="252" height="44" rx="8" fill="#0D9488"/>
+  <text x="830" y="639" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">HITUNG ESTIMASI HARGA</text>
+
+  <rect x="704" y="666" width="252" height="42" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+  <text x="830" y="692" font-size="11" fill="#0D9488" text-anchor="middle">Riwayat</text>
+
+  <text x="830" y="728" font-size="8.5" fill="#94A3B8" text-anchor="middle">loading → tombol nonaktif + spinner</text>
+  <text x="830" y="744" font-size="8.5" fill="#94A3B8" text-anchor="middle">error jaringan → teks merah di atas tombol</text>
+</g>
+<text x="830" y="840" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">3 · Form Prediksi</text>
+<rect x="782" y="850" width="96" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A"/>
+<text x="830" y="865" font-size="9.5" font-weight="bold" fill="#166534" text-anchor="middle">SUDAH ADA</text>
+<text x="830" y="888" font-size="8.5" fill="#94A3B8" text-anchor="middle">screens/form_screen.dart</text>
+
+<!-- ========== PHONE 4 : HASIL PREDIKSI (SUDAH ADA) ========== -->
+<g>
+  <rect x="1010" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#334155" stroke-width="2.5"/>
+  <rect x="1130" y="222" width="40" height="5" rx="2.5" fill="#CBD5E1"/>
+  <text x="1032" y="252" font-size="10" fill="#94A3B8">9:41</text>
+  <rect x="1248" y="243" width="22" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="1270" y="245" width="3" height="5" fill="#94A3B8"/>
+
+  <rect x="1024" y="260" width="252" height="44" rx="10" fill="#0D9488"/>
+  <text x="1150" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Hasil Estimasi</text>
+
+  <rect x="1024" y="324" width="252" height="140" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="1150" y="352" font-size="11" fill="#64748B" text-anchor="middle">Terjangkau</text>
+  <text x="1150" y="392" font-size="23" font-weight="bold" fill="#0F172A" text-anchor="middle">Rp 1.25 Miliar</text>
+  <text x="1150" y="418" font-size="10" fill="#64748B" text-anchor="middle">Keyakinan model: 92.3%</text>
+  <text x="1150" y="446" font-size="9" fill="#16A34A" text-anchor="middle">✓ Otomatis tersimpan ke riwayat</text>
+
+  <text x="1024" y="492" font-size="10" fill="#64748B">Luas tanah</text>
+  <text x="1276" y="492" font-size="10" font-weight="bold" fill="#0F172A" text-anchor="end">120 m2</text>
+  <line x1="1024" y1="504" x2="1276" y2="504" stroke="#F1F5F9"/>
+  <text x="1024" y="518" font-size="10" fill="#64748B">Kamar tidur</text>
+  <text x="1276" y="518" font-size="10" font-weight="bold" fill="#0F172A" text-anchor="end">3</text>
+  <line x1="1024" y1="530" x2="1276" y2="530" stroke="#F1F5F9"/>
+  <text x="1024" y="544" font-size="10" fill="#64748B">Kamar mandi</text>
+  <text x="1276" y="544" font-size="10" font-weight="bold" fill="#0F172A" text-anchor="end">2</text>
+  <line x1="1024" y1="556" x2="1276" y2="556" stroke="#F1F5F9"/>
+  <text x="1024" y="570" font-size="10" fill="#64748B">Usia bangunan</text>
+  <text x="1276" y="570" font-size="10" font-weight="bold" fill="#0F172A" text-anchor="end">10 tahun</text>
+  <line x1="1024" y1="582" x2="1276" y2="582" stroke="#F1F5F9"/>
+  <text x="1024" y="596" font-size="10" fill="#64748B">Lokasi</text>
+  <text x="1276" y="596" font-size="10" font-weight="bold" fill="#0F172A" text-anchor="end">Bogor</text>
+
+  <rect x="1024" y="618" width="252" height="90" rx="10" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.5"/>
+  <text x="1038" y="640" font-size="10" font-weight="bold" fill="#0F766E">Rekomendasi</text>
+  <text x="1038" y="660" font-size="8.5" fill="#115E59">Harga tergolong wajar untuk area</text>
+  <text x="1038" y="674" font-size="8.5" fill="#115E59">Bogor. Cocok untuk pembeli pertama.</text>
+  <text x="1038" y="694" font-size="8" fill="#94A3B8">(rule-based, dari kategori model)</text>
+</g>
+<text x="1150" y="840" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">4 · Hasil Estimasi</text>
+<rect x="1102" y="850" width="96" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A"/>
+<text x="1150" y="865" font-size="9.5" font-weight="bold" fill="#166534" text-anchor="middle">SUDAH ADA</text>
+<text x="1150" y="888" font-size="8.5" fill="#94A3B8" text-anchor="middle">screens/result_screen.dart</text>
+
+<!-- ========== PHONE 5 : RIWAYAT (AKAN DIUBAH) ========== -->
+<g>
+  <rect x="1330" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
+  <rect x="1450" y="222" width="40" height="5" rx="2.5" fill="#CBD5E1"/>
+  <text x="1352" y="252" font-size="10" fill="#94A3B8">9:41</text>
+  <rect x="1568" y="243" width="22" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="1590" y="245" width="3" height="5" fill="#94A3B8"/>
+
+  <rect x="1344" y="260" width="252" height="44" rx="10" fill="#0D9488"/>
+  <text x="1470" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Riwayat Prediksi</text>
+
+  <rect x="1344" y="322" width="252" height="64" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <text x="1356" y="344" font-size="9" font-weight="bold" fill="#1D4ED8">Perubahan rencana</text>
+  <text x="1356" y="362" font-size="8.5" fill="#1E40AF">Server-authoritative: GET /history (Bearer)</text>
+  <text x="1356" y="376" font-size="8.5" fill="#1E40AF">+ cache offline di shared_preferences</text>
+
+  <rect x="1344" y="400" width="252" height="60" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="1372" cy="430" r="14" fill="#CCFBF1"/>
+  <text x="1372" y="435" font-size="11" font-weight="bold" fill="#0D9488" text-anchor="middle">M</text>
+  <text x="1396" y="424" font-size="11" font-weight="bold" fill="#0F172A">Rp 1.25 Miliar</text>
+  <text x="1396" y="442" font-size="9" fill="#64748B">Bogor • 120 m2 • 3 kt</text>
+  <text x="1584" y="424" font-size="8.5" fill="#94A3B8" text-anchor="end">12/1/2026</text>
+
+  <rect x="1344" y="468" width="252" height="60" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="1372" cy="498" r="14" fill="#FEF3C7"/>
+  <text x="1372" y="503" font-size="11" font-weight="bold" fill="#B45309" text-anchor="middle">P</text>
+  <text x="1396" y="492" font-size="11" font-weight="bold" fill="#0F172A">Rp 3.40 Miliar</text>
+  <text x="1396" y="510" font-size="9" fill="#64748B">Jakarta Selatan • 200 m2 • 4 kt</text>
+  <text x="1584" y="492" font-size="8.5" fill="#94A3B8" text-anchor="end">11/1/2026</text>
+
+  <rect x="1344" y="536" width="252" height="60" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="1372" cy="566" r="14" fill="#CCFBF1"/>
+  <text x="1372" y="571" font-size="11" font-weight="bold" fill="#0D9488" text-anchor="middle">M</text>
+  <text x="1396" y="560" font-size="11" font-weight="bold" fill="#0F172A">Rp 890 Juta</text>
+  <text x="1396" y="578" font-size="9" fill="#64748B">Depok • 90 m2 • 2 kt</text>
+  <text x="1584" y="560" font-size="8.5" fill="#94A3B8" text-anchor="end">10/1/2026</text>
+
+  <text x="1470" y="632" font-size="8.5" fill="#94A3B8" text-anchor="middle">tombol hapus → DELETE /history/&lt;id&gt; (server)</text>
+  <text x="1470" y="648" font-size="8.5" fill="#94A3B8" text-anchor="middle">offline → tampilkan cache + banner "offline"</text>
+  <text x="1470" y="664" font-size="8.5" fill="#94A3B8" text-anchor="middle">item baru muncul setelah prediksi (POST /history)</text>
+</g>
+<text x="1470" y="840" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">5 · Riwayat</text>
+<rect x="1422" y="850" width="96" height="22" rx="11" fill="#DBEAFE" stroke="#2563EB"/>
+<text x="1470" y="865" font-size="9.5" font-weight="bold" fill="#1D4ED8" text-anchor="middle">AKAN DIUBAH</text>
+<text x="1470" y="888" font-size="8.5" fill="#94A3B8" text-anchor="middle">screens/history_screen.dart (lokal → server)</text>
+
+<!-- ================= SECTION B : WEB ================= -->
+<text x="60" y="964" font-size="20" font-weight="bold" fill="#0F172A">B · WEB BACKEND (FLASK + SQLITE) — PORT 8080</text>
+<text x="60" y="986" font-size="11" fill="#64748B">Halaman Dataset Manager sudah ada · Panel Admin (login role + statistik) belum ada — rencana Fase 2</text>
+
+<!-- ========== BROWSER 1 : DATASET MANAGER (SUDAH ADA) ========== -->
+<g>
+  <rect x="50" y="1010" width="860" height="560" rx="12" fill="#FFFFFF" stroke="#334155" stroke-width="2.5"/>
+  <rect x="50" y="1010" width="860" height="40" rx="12" fill="#E2E8F0"/>
+  <rect x="50" y="1038" width="860" height="12" fill="#E2E8F0"/>
+  <circle cx="76" cy="1030" r="6" fill="#EF4444"/>
+  <circle cx="98" cy="1030" r="6" fill="#F59E0B"/>
+  <circle cx="120" cy="1030" r="6" fill="#22C55E"/>
+  <rect x="150" y="1018" width="600" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="164" y="1035" font-size="11" fill="#64748B">http://127.0.0.1:8080/  —  Rumah Point Data Properti</text>
+
+  <text x="80" y="1086" font-size="16" font-weight="bold" fill="#0F172A">Rumah Point — Kelola Dataset Properti</text>
+  <text x="80" y="1106" font-size="10.5" fill="#64748B">Halaman internal tim untuk menambah data latih (bukan untuk user akhir).</text>
+
+  <rect x="80" y="1124" width="800" height="150" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="96" y="1146" font-size="10" fill="#475569">Lokasi</text>
+  <rect x="96" y="1154" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="108" y="1174" font-size="10.5" fill="#334155">Bogor</text>
+  <polygon points="226,1165 238,1165 232,1174" fill="#64748B"/>
+  <text x="266" y="1146" font-size="10" fill="#475569">Luas (m2)</text>
+  <rect x="266" y="1154" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="278" y="1174" font-size="10.5" fill="#94A3B8">120</text>
+  <text x="436" y="1146" font-size="10" fill="#475569">Luas Bangunan (m2, opsional)</text>
+  <rect x="436" y="1154" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="448" y="1174" font-size="10.5" fill="#94A3B8">—</text>
+
+  <text x="96" y="1210" font-size="10" fill="#475569">Kamar Tidur</text>
+  <rect x="96" y="1218" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="108" y="1238" font-size="10.5" fill="#94A3B8">3</text>
+  <text x="266" y="1210" font-size="10" fill="#475569">Kamar Mandi</text>
+  <rect x="266" y="1218" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="278" y="1238" font-size="10.5" fill="#94A3B8">2</text>
+  <text x="436" y="1210" font-size="10" fill="#475569">Usia Bangunan</text>
+  <rect x="436" y="1218" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="448" y="1238" font-size="10.5" fill="#94A3B8">10</text>
+  <text x="606" y="1210" font-size="10" fill="#475569">Harga (Rp)</text>
+  <rect x="606" y="1218" width="150" height="30" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="618" y="1238" font-size="10.5" fill="#94A3B8">1250000000</text>
+
+  <rect x="96" y="1256" width="130" height="32" rx="6" fill="#00897B"/>
+  <text x="161" y="1277" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Tambah Data</text>
+
+  <text x="80" y="1322" font-size="13" font-weight="bold" fill="#0F172A">Total: 3.731 baris</text>
+
+  <rect x="80" y="1336" width="800" height="34" fill="#0D9488"/>
+  <text x="92" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">id</text>
+  <text x="132" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">lokasi</text>
+  <text x="242" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">luas</text>
+  <text x="312" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">kt</text>
+  <text x="362" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">km</text>
+  <text x="412" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">usia</text>
+  <text x="472" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">harga</text>
+  <text x="622" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">kat</text>
+  <text x="712" y="1358" font-size="10" font-weight="bold" fill="#FFFFFF">aksi</text>
+
+  <rect x="80" y="1370" width="800" height="32" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="92" y="1391" font-size="10" fill="#334155">3731</text>
+  <text x="132" y="1391" font-size="10" fill="#334155">Bogor</text>
+  <text x="242" y="1391" font-size="10" fill="#334155">120.0</text>
+  <text x="312" y="1391" font-size="10" fill="#334155">3</text>
+  <text x="362" y="1391" font-size="10" fill="#334155">2</text>
+  <text x="412" y="1391" font-size="10" fill="#334155">10</text>
+  <text x="472" y="1391" font-size="10" fill="#334155">1250000000.0</text>
+  <text x="622" y="1391" font-size="10" fill="#334155">Murah</text>
+  <rect x="712" y="1376" width="60" height="20" rx="5" fill="#FEE2E2" stroke="#FCA5A5"/>
+  <text x="742" y="1390" font-size="9" fill="#B91C1C" text-anchor="middle">hapus</text>
+
+  <rect x="80" y="1402" width="800" height="32" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="92" y="1423" font-size="10" fill="#334155">3730</text>
+  <text x="132" y="1423" font-size="10" fill="#334155">Surabaya</text>
+  <text x="242" y="1423" font-size="10" fill="#334155">150.0</text>
+  <text x="312" y="1423" font-size="10" fill="#334155">4</text>
+  <text x="362" y="1423" font-size="10" fill="#334155">3</text>
+  <text x="412" y="1423" font-size="10" fill="#334155">25</text>
+  <text x="472" y="1423" font-size="10" fill="#334155">2100000000.0</text>
+  <text x="622" y="1423" font-size="10" fill="#334155">Mahal</text>
+  <rect x="712" y="1408" width="60" height="20" rx="5" fill="#FEE2E2" stroke="#FCA5A5"/>
+  <text x="742" y="1422" font-size="9" fill="#B91C1C" text-anchor="middle">hapus</text>
+
+  <rect x="80" y="1434" width="800" height="32" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="92" y="1455" font-size="10" fill="#334155">3729</text>
+  <text x="132" y="1455" font-size="10" fill="#334155">Jakarta Utara</text>
+  <text x="242" y="1455" font-size="10" fill="#334155">98.0</text>
+  <text x="312" y="1455" font-size="10" fill="#334155">2</text>
+  <text x="362" y="1455" font-size="10" fill="#334155">1</text>
+  <text x="412" y="1455" font-size="10" fill="#334155">15</text>
+  <text x="472" y="1455" font-size="10" fill="#334155">1750000000.0</text>
+  <text x="622" y="1455" font-size="10" fill="#334155">Murah</text>
+  <rect x="712" y="1440" width="60" height="20" rx="5" fill="#FEE2E2" stroke="#FCA5A5"/>
+  <text x="742" y="1454" font-size="9" fill="#B91C1C" text-anchor="middle">hapus</text>
+
+  <text x="80" y="1496" font-size="9" fill="#94A3B8">Endpoint: GET / · POST /properti · PUT /api/properti/&lt;id&gt; · DELETE /api/properti/&lt;id&gt; · GET /api/properti (JSON)</text>
+  <text x="80" y="1512" font-size="9" fill="#94A3B8">Kategori dihitung otomatis: harga ≥ median kota → "Mahal" · sumber = "manual-web"</text>
+  <text x="80" y="1528" font-size="9" fill="#94A3B8">Catatan: web ini bukan jalur prediksi — hanya pengelola DB (SQLite properti.db)</text>
+</g>
+<text x="480" y="1602" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">6 · Web — Dataset Manager (CRUD)</text>
+<rect x="432" y="1612" width="96" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A"/>
+<text x="480" y="1627" font-size="9.5" font-weight="bold" fill="#166534" text-anchor="middle">SUDAH ADA</text>
+<text x="480" y="1650" font-size="8.5" fill="#94A3B8" text-anchor="middle">web/app.py — route / · :8080</text>
+
+<!-- ========== BROWSER 2 : ADMIN PANEL (BELUM ADA) ========== -->
+<g>
+  <rect x="990" y="1010" width="860" height="560" rx="12" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="9 7"/>
+  <rect x="990" y="1010" width="860" height="40" rx="12" fill="#E2E8F0"/>
+  <rect x="990" y="1038" width="860" height="12" fill="#E2E8F0"/>
+  <circle cx="1016" cy="1030" r="6" fill="#EF4444"/>
+  <circle cx="1038" cy="1030" r="6" fill="#F59E0B"/>
+  <circle cx="1060" cy="1030" r="6" fill="#22C55E"/>
+  <rect x="1090" y="1018" width="600" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="1104" y="1035" font-size="11" fill="#64748B">http://127.0.0.1:8080/admin  —  Panel Admin (rencana)</text>
+
+  <text x="1020" y="1086" font-size="16" font-weight="bold" fill="#0F172A">Panel Admin — Rumah Point</text>
+  <text x="1020" y="1106" font-size="10.5" fill="#64748B">Khusus role admin (login via JWT) — kelola data + statistik</text>
+
+  <rect x="1020" y="1122" width="116" height="30" rx="8" fill="#0F766E"/>
+  <text x="1078" y="1142" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Dataset</text>
+  <rect x="1146" y="1122" width="116" height="30" rx="8" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <text x="1204" y="1142" font-size="10.5" fill="#475569" text-anchor="middle">Statistik</text>
+  <rect x="1272" y="1122" width="116" height="30" rx="8" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <text x="1330" y="1142" font-size="10.5" fill="#475569" text-anchor="middle">Users</text>
+
+  <rect x="1020" y="1172" width="170" height="76" rx="10" fill="#F0FDFA" stroke="#99F6E4"/>
+  <text x="1105" y="1198" font-size="18" font-weight="bold" fill="#0F766E" text-anchor="middle">3.731</text>
+  <text x="1105" y="1218" font-size="9.5" fill="#64748B" text-anchor="middle">Total properti</text>
+  <text x="1105" y="1234" font-size="8.5" fill="#94A3B8" text-anchor="middle">GET /stats</text>
+
+  <rect x="1206" y="1172" width="170" height="76" rx="10" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <text x="1291" y="1198" font-size="18" font-weight="bold" fill="#1D4ED8" text-anchor="middle">7</text>
+  <text x="1291" y="1218" font-size="9.5" fill="#64748B" text-anchor="middle">Kota</text>
+  <text x="1291" y="1234" font-size="8.5" fill="#94A3B8" text-anchor="middle">sebaran kota</text>
+
+  <rect x="1392" y="1172" width="170" height="76" rx="10" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="1477" y="1198" font-size="18" font-weight="bold" fill="#B45309" text-anchor="middle">52% / 48%</text>
+  <text x="1477" y="1218" font-size="9.5" fill="#64748B" text-anchor="middle">Murah / Mahal</text>
+  <text x="1477" y="1234" font-size="8.5" fill="#94A3B8" text-anchor="middle">kategori per kota</text>
+
+  <rect x="1582" y="1172" width="170" height="76" rx="10" fill="#F5F3FF" stroke="#DDD6FE"/>
+  <text x="1667" y="1198" font-size="18" font-weight="bold" fill="#6D28D9" text-anchor="middle">R² 0.85</text>
+  <text x="1667" y="1218" font-size="9.5" fill="#64748B" text-anchor="middle">Metrik model</text>
+  <text x="1667" y="1234" font-size="8.5" fill="#94A3B8" text-anchor="middle">ml/metrics.json</text>
+
+  <text x="1020" y="1290" font-size="12" font-weight="bold" fill="#0F172A">Statistik prediksi (rencana — tabel history)</text>
+  <rect x="1020" y="1302" width="732" height="150" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <line x1="1044" y1="1428" x2="1728" y2="1428" stroke="#CBD5E1"/>
+  <line x1="1044" y1="1302" x2="1044" y2="1428" stroke="#CBD5E1"/>
+  <rect x="1076" y="1380" width="60" height="48" fill="#99F6E4"/>
+  <rect x="1176" y="1352" width="60" height="76" fill="#5EEAD4"/>
+  <rect x="1276" y="1364" width="60" height="64" fill="#99F6E4"/>
+  <rect x="1376" y="1330" width="60" height="98" fill="#5EEAD4"/>
+  <rect x="1476" y="1392" width="60" height="36" fill="#99F6E4"/>
+  <rect x="1576" y="1340" width="60" height="88" fill="#5EEAD4"/>
+  <rect x="1676" y="1370" width="60" height="58" fill="#99F6E4"/>
+  <text x="1106" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Bekasi</text>
+  <text x="1206" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Bogor</text>
+  <text x="1306" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Depok</text>
+  <text x="1406" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Jak-Sel</text>
+  <text x="1506" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Jak-Ut</text>
+  <text x="1606" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Surabaya</text>
+  <text x="1706" y="1446" font-size="9" fill="#64748B" text-anchor="middle">Tangerang</text>
+
+  <text x="1020" y="1482" font-size="9" fill="#94A3B8">Endpoint rencana: POST /auth/login (role=admin) · GET /stats · CRUD /properti (Bearer + role check)</text>
+  <text x="1020" y="1498" font-size="9" fill="#94A3B8">Guard: akses tanpa token → 401 · role user → 403 · is_active=0 → refresh diblokir</text>
+  <text x="1020" y="1514" font-size="9" fill="#94A3B8">Statistik: jumlah prediksi, sebaran kota, distribusi kategori, tren waktu</text>
+</g>
+<text x="1420" y="1602" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="middle">7 · Web — Panel Admin (CRUD + Statistik)</text>
+<rect x="1372" y="1612" width="96" height="22" rx="11" fill="#FEF3C7" stroke="#F59E0B"/>
+<text x="1420" y="1627" font-size="9.5" font-weight="bold" fill="#B45309" text-anchor="middle">BELUM ADA</text>
+<text x="1420" y="1650" font-size="8.5" fill="#94A3B8" text-anchor="middle">web/app.py — route /admin (rencana) · :8080</text>
+
+<!-- ================= SECTION C : ALUR SISTEM ================= -->
+<text x="60" y="1730" font-size="20" font-weight="bold" fill="#0F172A">C · ALUR SISTEM &amp; ARSITEKTUR</text>
+<text x="60" y="1752" font-size="11" fill="#64748B">Garis teal = alur prediksi (aktif) · Garis oranye putus-putus = alur auth/riwayat/admin (rencana) · Garis biru = retrain model</text>
+
+<!-- Mobile box -->
+<rect x="80" y="1790" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="230" y="1826" font-size="14" font-weight="bold" fill="#0F172A" text-anchor="middle">Mobile (Flutter)</text>
+<text x="230" y="1850" font-size="10" fill="#64748B" text-anchor="middle">Login · Register · Form · Hasil · Riwayat</text>
+<text x="230" y="1870" font-size="9.5" fill="#94A3B8" text-anchor="middle">go_router · Riverpod · dio</text>
+<text x="230" y="1888" font-size="9.5" fill="#94A3B8" text-anchor="middle">flutter_secure_storage (rencana)</text>
+<text x="230" y="1906" font-size="9.5" fill="#94A3B8" text-anchor="middle">shared_preferences (cache riwayat)</text>
+
+<!-- Cloud ML box -->
+<rect x="560" y="1790" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#0D9488" stroke-width="2.5"/>
+<text x="710" y="1826" font-size="14" font-weight="bold" fill="#0F766E" text-anchor="middle">Cloud ML (Flask :8081)</text>
+<text x="710" y="1850" font-size="10" fill="#64748B" text-anchor="middle">POST /predict — regresi + klasifikasi</text>
+<text x="710" y="1870" font-size="9.5" fill="#94A3B8" text-anchor="middle">RF .joblib + meta.json (imputasi)</text>
+<text x="710" y="1888" font-size="9.5" fill="#94A3B8" text-anchor="middle">CORS aktif · TANPA DB · TANPA auth</text>
+<text x="710" y="1906" font-size="9.5" fill="#16A34A" text-anchor="middle">✓ sudah jalan</text>
+
+<!-- Web backend box -->
+<rect x="1040" y="1790" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="1190" y="1826" font-size="14" font-weight="bold" fill="#B45309" text-anchor="middle">Web Backend (Flask :8080)</text>
+<text x="1190" y="1850" font-size="10" fill="#64748B" text-anchor="middle">/auth/* (rencana) · /history (rencana)</text>
+<text x="1190" y="1870" font-size="10" fill="#64748B" text-anchor="middle">CRUD properti ✓ · /stats (rencana)</text>
+<text x="1190" y="1888" font-size="9.5" fill="#94A3B8" text-anchor="middle">JWT hybrid · role user/admin</text>
+<text x="1190" y="1906" font-size="9.5" fill="#94A3B8" text-anchor="middle">Pemegang DB (SQLite)</text>
+
+<!-- SQLite box -->
+<rect x="1520" y="1790" width="320" height="130" rx="12" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+<text x="1680" y="1826" font-size="14" font-weight="bold" fill="#0F172A" text-anchor="middle">SQLite — properti.db</text>
+<text x="1680" y="1850" font-size="10" fill="#64748B" text-anchor="middle">properti (3.731 baris, 7 kota) ✓</text>
+<text x="1680" y="1870" font-size="10" fill="#B45309" text-anchor="middle">users · refresh_tokens · history (rencana)</text>
+<text x="1680" y="1894" font-size="9.5" fill="#94A3B8" text-anchor="middle">ml/train.py → model → cloud_ml/model/</text>
+<text x="1680" y="1908" font-size="9.5" fill="#94A3B8" text-anchor="middle">R² 0.85 · akurasi 93.3%</text>
+
+<!-- Arrows: Mobile -> Cloud ML (predict) -->
+<line x1="380" y1="1820" x2="554" y2="1820" stroke="#0D9488" stroke-width="2.5" marker-end="url(#arwTeal)"/>
+<text x="467" y="1812" font-size="9.5" font-weight="bold" fill="#0D9488" text-anchor="middle">POST /predict</text>
+<text x="467" y="1840" font-size="9" fill="#64748B" text-anchor="middle">(tanpa DB/auth)</text>
+
+<!-- Arrows: Mobile -> Web (auth/history) -->
+<path d="M 230 1920 L 230 1975 L 1190 1975 L 1190 1925" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arwAmber)"/>
+<text x="710" y="1966" font-size="9.5" font-weight="bold" fill="#B45309" text-anchor="middle">login/register/refresh · riwayat per-user</text>
+
+<!-- Arrow: Web -> SQLite -->
+<line x1="1340" y1="1855" x2="1514" y2="1855" stroke="#94A3B8" stroke-width="2.5" marker-end="url(#arwGray)"/>
+<text x="1427" y="1847" font-size="9" fill="#64748B" text-anchor="middle">SQL</text>
+
+<!-- Arrow: SQLite -> Cloud (retrain) -->
+<path d="M 1680 1790 L 1680 1755 L 710 1755 L 710 1786" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arwBlue)"/>
+<text x="1195" y="1748" font-size="9.5" font-weight="bold" fill="#1D4ED8" text-anchor="middle">python ml/train.py → artefak model baru → cloud</text>
+
+<!-- ================= FOOTER ================= -->
+<rect x="0" y="2000" width="1920" height="60" fill="#0F172A"/>
+<text x="60" y="2026" font-size="11" fill="#94A3B8">Rumah Point · PBL TI Polinema Semester 5 · Wireframe keseluruhan (7 layar: 5 mobile + 2 web) · Referensi: AGENTS.md, docs/RENCANA-EKSEKUSI.md</text>
+<text x="60" y="2046" font-size="10" fill="#64748B">Status: prediksi mobile→cloud ✓ · dataset union 7 kota ✓ · web CRUD ✓ · auth JWT / riwayat server / panel admin = rencana (belum ada)</text>
+</svg>

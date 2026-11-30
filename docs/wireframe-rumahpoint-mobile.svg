@@ -1,0 +1,451 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1660" viewBox="0 0 1920 1660" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+<title>Rumah Point — Wireframe Mobile (Flutter, 8 layar) — v3 monokrom</title>
+<desc>Bagian A dari wireframe Rumah Point versi 3: 8 layar aplikasi mobile Flutter — Login, Register, Home (3 tab), Form Prediksi (+ harga penawaran), Hasil (+ perbandingan), Riwayat, Profil, dan Akun &amp; Keamanan.</desc>
+
+<defs>
+  <marker id="arwBlack" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#111111"/>
+  </marker>
+  <marker id="arwGray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#666666"/>
+  </marker>
+</defs>
+
+<rect width="1920" height="1660" fill="#FFFFFF"/>
+
+<!-- ================= HEADER ================= -->
+<rect width="1920" height="110" fill="#111111"/>
+<text x="60" y="50" font-size="28" font-weight="bold" fill="#FFFFFF">RUMAH POINT — WIREFRAME MOBILE (FLUTTER)</text>
+<text x="60" y="80" font-size="12.5" fill="#BBBBBB">8 layar: Login · Register · Home (3 tab) · Form (+ harga penawaran) · Hasil (+ perbandingan) · Riwayat · Profil · Akun &amp; Keamanan — bagian A dari wireframe v3 (monokrom)</text>
+
+<!-- ========== KONTEN (dipisah dari wireframe-rumahpoint-v3.svg) ========== -->
+<g transform="translate(0,-32)">
+<!-- ================= SECTION A ================= -->
+<text x="60" y="162" font-size="20" font-weight="bold" fill="#111111">A · APLIKASI MOBILE (FLUTTER) — 8 LAYAR</text>
+<text x="60" y="184" font-size="11" fill="#666666">Login · Register · Home (Beranda) · Form (+ harga penawaran) · Hasil (+ perbandingan) · Riwayat · Profil · Akun &amp; Keamanan</text>
+
+<!-- ========== PHONE 1 : LOGIN ========== -->
+<g>
+  <rect x="130" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="250" y="222" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="152" y="252" font-size="10" fill="#999999">9:41</text>
+  <rect x="368" y="243" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="390" y="245" width="3" height="5" fill="#999999"/>
+
+  <circle cx="270" cy="360" r="28" fill="#F5F5F5" stroke="#111111" stroke-width="2"/>
+  <text x="270" y="367" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">RP</text>
+  <text x="270" y="422" font-size="17" font-weight="bold" fill="#111111" text-anchor="middle">Rumah Point</text>
+  <text x="270" y="442" font-size="10" fill="#666666" text-anchor="middle">Masuk untuk melanjutkan</text>
+
+  <rect x="144" y="470" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="156" y="489" font-size="9" fill="#666666">Email</text>
+  <text x="156" y="506" font-size="11" fill="#999999">nama@email.com</text>
+
+  <rect x="144" y="530" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="156" y="549" font-size="9" fill="#666666">Password</text>
+  <text x="156" y="566" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="144" y="600" width="252" height="44" rx="8" fill="#111111"/>
+  <text x="270" y="627" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">MASUK</text>
+
+  <text x="270" y="676" font-size="11" text-anchor="middle"><tspan fill="#666666">Belum punya akun? </tspan><tspan fill="#111111" font-weight="bold" text-decoration="underline">Daftar</tspan></text>
+</g>
+<text x="270" y="848" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">1 · Login</text>
+
+<!-- ========== PHONE 2 : REGISTER ========== -->
+<g>
+  <rect x="590" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="710" y="222" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="612" y="252" font-size="10" fill="#999999">9:41</text>
+  <rect x="828" y="243" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="850" y="245" width="3" height="5" fill="#999999"/>
+
+  <rect x="604" y="260" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="730" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Daftar Akun</text>
+
+  <rect x="604" y="324" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="616" y="343" font-size="9" fill="#666666">Username</text>
+  <text x="616" y="360" font-size="11" fill="#999999">min. 3 karakter</text>
+
+  <rect x="604" y="380" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="616" y="399" font-size="9" fill="#666666">Email</text>
+  <text x="616" y="416" font-size="11" fill="#999999">nama@email.com</text>
+
+  <rect x="604" y="436" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="616" y="455" font-size="9" fill="#666666">Password</text>
+  <text x="616" y="472" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="604" y="492" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="616" y="511" font-size="9" fill="#666666">Konfirmasi Password</text>
+  <text x="616" y="528" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="604" y="556" width="252" height="44" rx="8" fill="#111111"/>
+  <text x="730" y="583" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">DAFTAR</text>
+
+  <text x="730" y="628" font-size="11" text-anchor="middle"><tspan fill="#666666">Sudah punya akun? </tspan><tspan fill="#111111" font-weight="bold" text-decoration="underline">Masuk</tspan></text>
+</g>
+<text x="730" y="848" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">2 · Register</text>
+
+<!-- ========== PHONE 3 : HOME (TAB 1) ========== -->
+<g>
+  <rect x="1050" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="1170" y="222" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="1072" y="252" font-size="10" fill="#999999">9:41</text>
+  <rect x="1288" y="243" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="1310" y="245" width="3" height="5" fill="#999999"/>
+
+  <text x="1064" y="292" font-size="15" font-weight="bold" fill="#111111">Halo, Budi</text>
+  <text x="1064" y="310" font-size="9" fill="#666666">Selamat datang di Rumah Point</text>
+  <circle cx="1300" cy="298" r="15" fill="#F0F0F0" stroke="#999999"/>
+  <text x="1300" y="302" font-size="11" font-weight="bold" fill="#333333" text-anchor="middle">B</text>
+
+  <rect x="1064" y="326" width="252" height="112" rx="12" fill="#111111"/>
+  <text x="1190" y="366" font-size="13.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Analisis Harga Rumah</text>
+  <text x="1190" y="386" font-size="8.5" fill="#BBBBBB" text-anchor="middle">Bandingkan estimasi model dengan</text>
+  <text x="1190" y="400" font-size="8.5" fill="#BBBBBB" text-anchor="middle">harga penawaran penjual (opsional)</text>
+  <rect x="1150" y="412" width="80" height="20" rx="10" fill="none" stroke="#FFFFFF"/>
+  <text x="1190" y="426" font-size="8.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">MULAI</text>
+
+  <text x="1064" y="462" font-size="10" font-weight="bold" fill="#111111">Analisis Terakhir</text>
+  <rect x="1064" y="472" width="252" height="64" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <circle cx="1090" cy="504" r="14" fill="#F0F0F0" stroke="#999999"/>
+  <text x="1090" y="508" font-size="10" font-weight="bold" fill="#333333" text-anchor="middle">M</text>
+  <text x="1114" y="498" font-size="11" font-weight="bold" fill="#111111">Rp 1,25 Miliar</text>
+  <text x="1114" y="516" font-size="8.5" fill="#666666">Bogor · 120 m2 · 3 kt</text>
+  <text x="1304" y="498" font-size="8.5" fill="#999999" text-anchor="end">12/1/2026</text>
+  <rect x="1230" y="506" width="74" height="16" rx="8" fill="#FFFFFF" stroke="#666666"/>
+  <text x="1267" y="518" font-size="7.5" fill="#333333" text-anchor="middle">cenderung murah</text>
+
+  <rect x="1064" y="548" width="122" height="54" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <text x="1125" y="576" font-size="16" font-weight="bold" fill="#111111" text-anchor="middle">12</text>
+  <text x="1125" y="592" font-size="8" fill="#666666" text-anchor="middle">Total analisis</text>
+  <rect x="1194" y="548" width="122" height="54" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <text x="1255" y="575" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle">Rp 1,25 M</text>
+  <text x="1255" y="592" font-size="8" fill="#666666" text-anchor="middle">Estimasi terakhir</text>
+
+  <text x="1064" y="626" font-size="10" font-weight="bold" fill="#111111">Kota didukung</text>
+  <text x="1064" y="644" font-size="8.5" fill="#666666">Bekasi · Bogor · Depok · Jakarta Selatan</text>
+  <text x="1064" y="660" font-size="8.5" fill="#666666">Jakarta Utara · Surabaya · Tangerang</text>
+  <text x="1064" y="682" font-size="7.5" fill="#999999">Akurasi model bervariasi per kota (R² 0,67–0,96).</text>
+
+  <rect x="1060" y="756" width="260" height="48" rx="16" fill="#F5F5F5"/>
+  <line x1="1076" y1="756" x2="1304" y2="756" stroke="#DDDDDD"/>
+  <polygon points="1090,772 1098,764 1106,772" fill="#111111"/>
+  <rect x="1092" y="772" width="12" height="10" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <text x="1098" y="794" font-size="8" font-weight="bold" fill="#111111" text-anchor="middle">Home</text>
+
+  <circle cx="1190" cy="770" r="7" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <line x1="1190" y1="770" x2="1190" y2="765" stroke="#999999" stroke-width="1.5"/>
+  <line x1="1190" y1="770" x2="1194" y2="772" stroke="#999999" stroke-width="1.5"/>
+  <text x="1190" y="794" font-size="8" fill="#666666" text-anchor="middle">Riwayat</text>
+
+  <circle cx="1282" cy="767" r="4" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <path d="M 1274 781 a 8 8 0 0 1 16 0" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <text x="1282" y="794" font-size="8" fill="#666666" text-anchor="middle">Profil</text>
+</g>
+<text x="1190" y="848" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">3 · Home — tab bawah (3 tab)</text>
+
+<!-- ========== PHONE 4 : FORM PREDIKSI ========== -->
+<g>
+  <rect x="1510" y="210" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="1630" y="222" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="1532" y="252" font-size="10" fill="#999999">9:41</text>
+  <rect x="1748" y="243" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="1770" y="245" width="3" height="5" fill="#999999"/>
+
+  <rect x="1524" y="260" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="1538" y="288" font-size="14" fill="#FFFFFF">←</text>
+  <text x="1650" y="287" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Prediksi Harga</text>
+
+  <rect x="1524" y="324" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="343" font-size="9" fill="#666666">Luas tanah (m2)</text>
+  <text x="1536" y="360" font-size="11" fill="#333333">120</text>
+
+  <rect x="1524" y="380" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="399" font-size="9" fill="#666666">Jumlah kamar tidur</text>
+  <text x="1536" y="416" font-size="11" fill="#333333">3</text>
+
+  <rect x="1524" y="436" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="455" font-size="9" fill="#666666">Jumlah kamar mandi</text>
+  <text x="1536" y="472" font-size="11" fill="#333333">2</text>
+
+  <rect x="1524" y="492" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="511" font-size="9" fill="#666666">Usia bangunan (tahun)</text>
+  <text x="1536" y="528" font-size="11" fill="#333333">10</text>
+
+  <rect x="1524" y="548" width="252" height="46" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="567" font-size="9" fill="#666666">Lokasi</text>
+  <text x="1536" y="584" font-size="11" fill="#333333">Bogor</text>
+  <polygon points="1748,567 1760,567 1754,576" fill="#666666"/>
+
+  <rect x="1524" y="604" width="252" height="46" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+  <text x="1536" y="623" font-size="9" fill="#666666">Harga penawaran penjual — opsional</text>
+  <text x="1536" y="640" font-size="11" fill="#333333">Rp 700.000.000</text>
+
+  <rect x="1524" y="666" width="252" height="44" rx="8" fill="#111111"/>
+  <text x="1650" y="693" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">HITUNG ESTIMASI HARGA</text>
+
+  <text x="1650" y="730" font-size="8" fill="#999999" text-anchor="middle">Hasil otomatis tersimpan ke riwayat</text>
+</g>
+<text x="1650" y="848" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">4 · Form Prediksi (+ harga penawaran)</text>
+
+<!-- ========== PHONE 5 : HASIL + PERBANDINGAN ========== -->
+<g>
+  <rect x="130" y="900" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="250" y="912" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="152" y="942" font-size="10" fill="#999999">9:41</text>
+  <rect x="368" y="933" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="390" y="935" width="3" height="5" fill="#999999"/>
+
+  <rect x="144" y="950" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="154" y="983" font-size="14" fill="#FFFFFF">←</text>
+  <text x="270" y="977" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Hasil Estimasi</text>
+
+  <rect x="144" y="1014" width="252" height="116" rx="10" fill="#FFFFFF" stroke="#999999" stroke-width="1.5"/>
+  <text x="270" y="1036" font-size="9" fill="#666666" text-anchor="middle">Posisi di pasar Bogor: Murah</text>
+  <text x="270" y="1072" font-size="23" font-weight="bold" fill="#111111" text-anchor="middle">Rp 1,25 Miliar</text>
+  <text x="270" y="1096" font-size="10" fill="#666666" text-anchor="middle">Keyakinan model: 92,3%</text>
+  <text x="270" y="1116" font-size="8" fill="#999999" text-anchor="middle">Rentang wajar (indikasi): Rp 940 Jt – Rp 1,56 M</text>
+
+  <rect x="144" y="1144" width="252" height="118" rx="10" fill="#FAFAFA" stroke="#111111" stroke-width="1.5"/>
+  <text x="158" y="1166" font-size="9.5" font-weight="bold" fill="#111111">Perbandingan dengan Harga Penjual</text>
+  <text x="158" y="1188" font-size="8.5" fill="#666666">Harga penjual</text>
+  <text x="382" y="1188" font-size="8.5" font-weight="bold" fill="#111111" text-anchor="end">Rp 700 Juta</text>
+  <text x="158" y="1206" font-size="8.5" fill="#666666">Estimasi model</text>
+  <text x="382" y="1206" font-size="8.5" font-weight="bold" fill="#111111" text-anchor="end">Rp 1,25 Miliar</text>
+  <line x1="158" y1="1216" x2="382" y2="1216" stroke="#DDDDDD"/>
+  <text x="158" y="1232" font-size="8.5" font-weight="bold" fill="#111111">Selisih</text>
+  <text x="382" y="1232" font-size="8.5" font-weight="bold" fill="#111111" text-anchor="end">-Rp 550 Jt (30% di bawah)</text>
+  <rect x="158" y="1240" width="224" height="20" rx="10" fill="#111111"/>
+  <text x="270" y="1254" font-size="8" fill="#FFFFFF" text-anchor="middle">CENDERUNG MURAH — potensi di bawah pasar</text>
+
+  <text x="270" y="1278" font-size="7.5" fill="#999999" text-anchor="middle">Selisih kecil masih dapat berada dalam rentang galat</text>
+  <text x="270" y="1290" font-size="7.5" fill="#999999" text-anchor="middle">model per kota (MAE Rp 99 Jt–1,4 M).</text>
+
+  <rect x="144" y="1302" width="252" height="68" rx="10" fill="#FAFAFA" stroke="#CCCCCC" stroke-width="1.5"/>
+  <text x="158" y="1320" font-size="9" font-weight="bold" fill="#111111">Rekomendasi</text>
+  <text x="158" y="1336" font-size="8" fill="#555555">Harga di bawah estimasi pasar — periksa legalitas &amp;</text>
+  <text x="158" y="1350" font-size="8" fill="#555555">kondisi, bandingkan 2–3 rumah sekitar.</text>
+
+  <text x="270" y="1392" font-size="8.5" fill="#666666" text-anchor="middle">Bogor · 120 m2 · 3 kt · 2 km · 10 thn</text>
+  <text x="270" y="1412" font-size="8" fill="#999999" text-anchor="middle">Otomatis tersimpan ke riwayat</text>
+</g>
+<text x="270" y="1538" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">5 · Hasil — estimasi + perbandingan</text>
+
+<!-- ========== PHONE 6 : RIWAYAT (TAB 2) ========== -->
+<g>
+  <rect x="590" y="900" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="710" y="912" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="612" y="942" font-size="10" fill="#999999">9:41</text>
+  <rect x="828" y="933" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="850" y="935" width="3" height="5" fill="#999999"/>
+
+  <rect x="604" y="950" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="730" y="977" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Riwayat</text>
+  <line x1="832" y1="968" x2="846" y2="968" stroke="#FFFFFF" stroke-width="1.5"/>
+  <line x1="832" y1="975" x2="846" y2="975" stroke="#FFFFFF" stroke-width="1.5"/>
+  <line x1="832" y1="982" x2="846" y2="982" stroke="#FFFFFF" stroke-width="1.5"/>
+
+  <rect x="604" y="1004" width="252" height="32" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <circle cx="620" cy="1020" r="5" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <line x1="624" y1="1024" x2="628" y2="1028" stroke="#999999" stroke-width="1.5"/>
+  <text x="636" y="1024" font-size="9" fill="#999999">Cari kota…</text>
+
+  <rect x="604" y="1046" width="60" height="26" rx="13" fill="#FFFFFF" stroke="#999999"/>
+  <text x="612" y="1063" font-size="8.5" fill="#444444">Tanggal</text>
+  <polygon points="650,1057 658,1057 654,1062" fill="#666666"/>
+  <rect x="672" y="1046" width="52" height="26" rx="13" fill="#FFFFFF" stroke="#999999"/>
+  <text x="680" y="1063" font-size="8.5" fill="#444444">Kota</text>
+  <polygon points="706,1057 714,1057 710,1062" fill="#666666"/>
+  <rect x="732" y="1046" width="60" height="26" rx="13" fill="#FFFFFF" stroke="#999999"/>
+  <text x="740" y="1063" font-size="8.5" fill="#444444">Verdict</text>
+  <polygon points="778,1057 786,1057 782,1062" fill="#666666"/>
+  <text x="856" y="1063" font-size="8" fill="#444444" text-anchor="end">Urut: Terbaru</text>
+
+  <text x="604" y="1092" font-size="9" font-weight="bold" fill="#666666">Januari 2026</text>
+  <text x="856" y="1092" font-size="8" fill="#999999" text-anchor="end">4 analisis</text>
+
+  <rect x="604" y="1100" width="252" height="64" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <circle cx="628" cy="1132" r="13" fill="#F0F0F0" stroke="#999999"/>
+  <text x="628" y="1136" font-size="9.5" font-weight="bold" fill="#333333" text-anchor="middle">M</text>
+  <text x="652" y="1126" font-size="10.5" font-weight="bold" fill="#111111">Rp 1,25 Miliar</text>
+  <text x="652" y="1144" font-size="8.5" fill="#666666">Bogor · 120 m2 · 3 kt</text>
+  <text x="846" y="1122" font-size="8" fill="#999999" text-anchor="end">12/1/2026</text>
+  <rect x="774" y="1138" width="72" height="16" rx="8" fill="#FFFFFF" stroke="#666666"/>
+  <text x="810" y="1150" font-size="7.5" fill="#333333" text-anchor="middle">cenderung murah</text>
+
+  <rect x="604" y="1172" width="252" height="64" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <circle cx="628" cy="1204" r="13" fill="#F0F0F0" stroke="#999999"/>
+  <text x="628" y="1208" font-size="9.5" font-weight="bold" fill="#333333" text-anchor="middle">P</text>
+  <text x="652" y="1198" font-size="10.5" font-weight="bold" fill="#111111">Rp 2,10 Miliar</text>
+  <text x="652" y="1216" font-size="8.5" fill="#666666">Surabaya · 150 m2 · 4 kt</text>
+  <text x="846" y="1194" font-size="8" fill="#999999" text-anchor="end">9/1/2026</text>
+  <rect x="798" y="1210" width="48" height="16" rx="8" fill="#FFFFFF" stroke="#666666"/>
+  <text x="822" y="1222" font-size="7.5" fill="#333333" text-anchor="middle">mahal</text>
+
+  <rect x="604" y="1244" width="252" height="64" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <circle cx="628" cy="1276" r="13" fill="#F0F0F0" stroke="#999999"/>
+  <text x="628" y="1280" font-size="9.5" font-weight="bold" fill="#333333" text-anchor="middle">P</text>
+  <text x="652" y="1270" font-size="10.5" font-weight="bold" fill="#111111">Rp 3,40 Miliar</text>
+  <text x="652" y="1288" font-size="8.5" fill="#666666">Jakarta Selatan · 200 m2 · 4 kt</text>
+  <text x="846" y="1266" font-size="8" fill="#999999" text-anchor="end">7/1/2026</text>
+  <rect x="800" y="1282" width="46" height="16" rx="8" fill="#FFFFFF" stroke="#666666"/>
+  <text x="823" y="1294" font-size="7.5" fill="#333333" text-anchor="middle">wajar</text>
+
+  <rect x="604" y="1316" width="252" height="64" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <circle cx="628" cy="1348" r="13" fill="#F0F0F0" stroke="#999999"/>
+  <text x="628" y="1352" font-size="9.5" font-weight="bold" fill="#333333" text-anchor="middle">M</text>
+  <text x="652" y="1342" font-size="10.5" font-weight="bold" fill="#111111">Rp 890 Juta</text>
+  <text x="652" y="1360" font-size="8.5" fill="#666666">Depok · 90 m2 · 2 kt</text>
+  <text x="846" y="1338" font-size="8" fill="#999999" text-anchor="end">5/1/2026</text>
+  <text x="846" y="1366" font-size="7" fill="#999999" text-anchor="end">tanpa harga penjual</text>
+
+  <text x="730" y="1396" font-size="7.5" fill="#999999" text-anchor="middle">(ketuk item: detail + analisis ulang)</text>
+  <text x="730" y="1410" font-size="7.5" fill="#999999" text-anchor="middle">(geser kiri: hapus · bagikan hasil sebagai teks)</text>
+
+  <rect x="600" y="1446" width="260" height="48" rx="16" fill="#F5F5F5"/>
+  <line x1="616" y1="1446" x2="844" y2="1446" stroke="#DDDDDD"/>
+  <polygon points="630,1462 638,1454 646,1462" fill="#999999"/>
+  <rect x="632" y="1462" width="12" height="10" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <text x="638" y="1484" font-size="8" fill="#666666" text-anchor="middle">Home</text>
+
+  <circle cx="730" cy="1460" r="7" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <line x1="730" y1="1460" x2="730" y2="1455" stroke="#111111" stroke-width="1.5"/>
+  <line x1="730" y1="1460" x2="734" y2="1462" stroke="#111111" stroke-width="1.5"/>
+  <text x="730" y="1484" font-size="8" font-weight="bold" fill="#111111" text-anchor="middle">Riwayat</text>
+
+  <circle cx="822" cy="1457" r="4" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <path d="M 814 1471 a 8 8 0 0 1 16 0" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <text x="822" y="1484" font-size="8" fill="#666666" text-anchor="middle">Profil</text>
+</g>
+<text x="730" y="1538" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">6 · Riwayat — filter, verdict, aksi</text>
+
+<!-- ========== PHONE 7 : PROFIL (TAB 3) ========== -->
+<g>
+  <rect x="1050" y="900" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="1170" y="912" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="1072" y="942" font-size="10" fill="#999999">9:41</text>
+  <rect x="1288" y="933" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="1310" y="935" width="3" height="5" fill="#999999"/>
+
+  <rect x="1064" y="950" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="1190" y="977" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Profil</text>
+
+  <rect x="1064" y="1004" width="252" height="76" rx="10" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+  <circle cx="1096" cy="1042" r="20" fill="#F0F0F0" stroke="#999999"/>
+  <text x="1096" y="1047" font-size="13" font-weight="bold" fill="#333333" text-anchor="middle">B</text>
+  <text x="1126" y="1036" font-size="12" font-weight="bold" fill="#111111">Budi Santoso</text>
+  <text x="1126" y="1054" font-size="8.5" fill="#666666">b***@gmail.com</text>
+  <text x="1126" y="1070" font-size="8" fill="#999999">Lihat info pribadi →</text>
+  <text x="1298" y="1052" font-size="12" font-weight="bold" fill="#999999">›</text>
+
+  <rect x="1076" y="1107" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1118" font-size="9.5" fill="#333333">Akun &amp; Keamanan</text>
+  <text x="1302" y="1118" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1130" x2="1316" y2="1130" stroke="#E5E5E5"/>
+
+  <rect x="1076" y="1141" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1152" font-size="9.5" fill="#333333">Privasi &amp; Data</text>
+  <text x="1302" y="1152" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1164" x2="1316" y2="1164" stroke="#E5E5E5"/>
+
+  <rect x="1076" y="1175" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1186" font-size="9.5" fill="#333333">Preferensi — tema &amp; bahasa</text>
+  <text x="1302" y="1186" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1198" x2="1316" y2="1198" stroke="#E5E5E5"/>
+
+  <rect x="1076" y="1209" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1220" font-size="9.5" fill="#333333">Bantuan &amp; FAQ</text>
+  <text x="1302" y="1220" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1232" x2="1316" y2="1232" stroke="#E5E5E5"/>
+
+  <rect x="1076" y="1243" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1254" font-size="9.5" fill="#333333">Syarat &amp; Kebijakan Privasi</text>
+  <text x="1302" y="1254" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1266" x2="1316" y2="1266" stroke="#E5E5E5"/>
+
+  <rect x="1076" y="1277" width="12" height="12" rx="3" fill="none" stroke="#666666" stroke-width="1.5"/>
+  <text x="1100" y="1288" font-size="9.5" fill="#333333">Tentang Aplikasi — versi &amp; atribusi</text>
+  <text x="1302" y="1288" font-size="10" fill="#CCCCCC">›</text>
+  <line x1="1064" y1="1300" x2="1316" y2="1300" stroke="#E5E5E5"/>
+
+  <rect x="1064" y="1320" width="252" height="38" rx="8" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+  <text x="1190" y="1344" font-size="10" font-weight="bold" fill="#111111" text-anchor="middle">KELUAR</text>
+  <text x="1190" y="1376" font-size="8" fill="#999999" text-anchor="middle">Hapus akun (opsional)</text>
+  <text x="1190" y="1404" font-size="8" fill="#999999" text-anchor="middle">Rumah Point v1.0.0</text>
+
+  <rect x="1060" y="1446" width="260" height="48" rx="16" fill="#F5F5F5"/>
+  <line x1="1076" y1="1446" x2="1304" y2="1446" stroke="#DDDDDD"/>
+  <polygon points="1090,1462 1098,1454 1106,1462" fill="#999999"/>
+  <rect x="1092" y="1462" width="12" height="10" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <text x="1098" y="1484" font-size="8" fill="#666666" text-anchor="middle">Home</text>
+
+  <circle cx="1190" cy="1460" r="7" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <line x1="1190" y1="1460" x2="1190" y2="1455" stroke="#999999" stroke-width="1.5"/>
+  <line x1="1190" y1="1460" x2="1194" y2="1462" stroke="#999999" stroke-width="1.5"/>
+  <text x="1190" y="1484" font-size="8" fill="#666666" text-anchor="middle">Riwayat</text>
+
+  <circle cx="1282" cy="1457" r="4" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <path d="M 1274 1471 a 8 8 0 0 1 16 0" fill="none" stroke="#111111" stroke-width="1.5"/>
+  <text x="1282" y="1484" font-size="8" font-weight="bold" fill="#111111" text-anchor="middle">Profil</text>
+</g>
+<text x="1190" y="1538" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">7 · Profil — preview + menu</text>
+
+<!-- ========== PHONE 8 : AKUN & KEAMANAN ========== -->
+<g>
+  <rect x="1510" y="900" width="280" height="600" rx="28" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+  <rect x="1630" y="912" width="40" height="5" rx="2.5" fill="#CCCCCC"/>
+  <text x="1532" y="942" font-size="10" fill="#999999">9:41</text>
+  <rect x="1748" y="933" width="22" height="9" rx="2" fill="none" stroke="#999999" stroke-width="1.5"/>
+  <rect x="1770" y="935" width="3" height="5" fill="#999999"/>
+
+  <rect x="1524" y="950" width="252" height="44" rx="10" fill="#111111"/>
+  <text x="1538" y="983" font-size="14" fill="#FFFFFF">←</text>
+  <text x="1650" y="977" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Akun &amp; Keamanan</text>
+
+  <text x="1524" y="1022" font-size="10" font-weight="bold" fill="#111111">Ubah Kata Sandi</text>
+
+  <rect x="1524" y="1036" width="252" height="44" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="1053" font-size="8.5" fill="#666666">Kata sandi saat ini</text>
+  <text x="1536" y="1068" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="1524" y="1086" width="252" height="44" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="1103" font-size="8.5" fill="#666666">Kata sandi baru</text>
+  <text x="1536" y="1118" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="1524" y="1136" width="252" height="44" rx="8" fill="#FAFAFA" stroke="#999999"/>
+  <text x="1536" y="1153" font-size="8.5" fill="#666666">Konfirmasi kata sandi baru</text>
+  <text x="1536" y="1168" font-size="11" fill="#999999">••••••••</text>
+
+  <rect x="1524" y="1190" width="252" height="40" rx="8" fill="#111111"/>
+  <text x="1650" y="1215" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">SIMPAN KATA SANDI</text>
+
+  <text x="1524" y="1262" font-size="10" font-weight="bold" fill="#111111">Sesi &amp; Perangkat Aktif</text>
+
+  <rect x="1524" y="1274" width="252" height="58" rx="8" fill="#FAFAFA" stroke="#CCCCCC" stroke-width="1.5"/>
+  <text x="1538" y="1296" font-size="9.5" font-weight="bold" fill="#111111">Perangkat ini — Android 14</text>
+  <text x="1538" y="1312" font-size="8" fill="#666666">Aktif sekarang · Jakarta</text>
+  <rect x="1694" y="1286" width="68" height="16" rx="8" fill="#FFFFFF" stroke="#666666"/>
+  <text x="1728" y="1297" font-size="7.5" fill="#333333" text-anchor="middle">AKTIF</text>
+
+  <rect x="1524" y="1340" width="252" height="58" rx="8" fill="#FFFFFF" stroke="#CCCCCC" stroke-width="1.5"/>
+  <text x="1538" y="1362" font-size="9.5" font-weight="bold" fill="#111111">Chrome — Windows</text>
+  <text x="1538" y="1378" font-size="8" fill="#666666">Terakhir aktif 3 hari lalu</text>
+  <rect x="1694" y="1352" width="68" height="18" rx="9" fill="#FFFFFF" stroke="#111111"/>
+  <text x="1728" y="1364" font-size="7" font-weight="bold" fill="#111111" text-anchor="middle">KELUARKAN</text>
+
+  <text x="1524" y="1414" font-size="7.5" fill="#999999">Setiap perangkat memiliki sesi (refresh token) yang</text>
+  <text x="1524" y="1428" font-size="7.5" fill="#999999">dapat dicabut kapan saja — rotasi + reuse detection.</text>
+</g>
+<text x="1650" y="1538" font-size="13.5" font-weight="bold" fill="#111111" text-anchor="middle">8 · Akun &amp; Keamanan (pola halaman turunan Profil)</text>
+
+<text x="960" y="1572" font-size="10" fill="#666666" text-anchor="middle">(Halaman turunan Profil lainnya — Info Pribadi, Privasi &amp; Data, Preferensi, Bantuan, Legal, Tentang — mengikuti pola layar 8.)</text>
+<text x="960" y="1594" font-size="10" fill="#666666" text-anchor="middle">(Band perbandingan: ±10% = wajar · 10–25% = cenderung murah/mahal · &gt;25% = jauh di bawah/atas estimasi.)</text>
+
+</g>
+
+<!-- ================= FOOTER ================= -->
+<rect x="0" y="1600" width="1920" height="60" fill="#111111"/>
+<text x="60" y="1626" font-size="11" fill="#BBBBBB">Rumah Point · PBL TI Polinema Semester 5 · Wireframe mobile — 8 layar (bagian A dari wireframe v3)</text>
+<text x="60" y="1646" font-size="10" fill="#888888">Dokumen desain UI — versi 3 monokrom · Referensi: AGENTS.md, docs/RENCANA-EKSEKUSI.md, docs/BACKLOG.md</text>
+</svg>

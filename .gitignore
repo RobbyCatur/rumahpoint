@@ -1,8 +1,13 @@
 ppt
 .agents
 .qoder
-docs/
 web/.secret_key
+# Secret sudah diisi: jangan pernah di-commit (template .env.example tetap boleh).
+.env
+.env.*
+!.env.example
+# Secret signature access token + cadangan DB sementara (jangan pernah di-commit).
+database/.jwt_secret
 __pycache__/
 *.pyc
 database/*.bak
@@ -10,6 +15,7 @@ database/*.bak-*
 database/*.db-journal
 database/*.db-wal
 database/*.db-shm
+backups/
 tmp/
 core.*
 journal/

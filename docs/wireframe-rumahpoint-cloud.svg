@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1310" viewBox="0 0 1920 1310" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+<title>Rumah Point — Wireframe Cloud ML, Alur Sistem &amp; Kontrak API (v3 monokrom)</title>
+<desc>Bagian C dari wireframe Rumah Point versi 3: alur sistem &amp; arsitektur — Mobile (Flutter) → Cloud ML (Flask :8081) → Web Backend (Flask :8080) → SQLite, termasuk jalur retrain model (ml/train.py) dan panel kontrak API cloud (GET /health, POST /predict).</desc>
+
+<defs>
+  <marker id="arwBlack" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#111111"/>
+  </marker>
+  <marker id="arwGray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L8,3 L0,6 z" fill="#666666"/>
+  </marker>
+</defs>
+
+<rect width="1920" height="1310" fill="#FFFFFF"/>
+
+<!-- ================= HEADER ================= -->
+<rect width="1920" height="110" fill="#111111"/>
+<text x="60" y="50" font-size="28" font-weight="bold" fill="#FFFFFF">RUMAH POINT — WIREFRAME CLOUD &amp; ALUR SISTEM</text>
+<text x="60" y="80" font-size="12.5" fill="#BBBBBB">Cloud ML (Flask :8081) + alur Mobile → Cloud → Web Backend → SQLite + retrain model + kontrak API — bagian C dari wireframe v3 (monokrom)</text>
+
+<!-- ========== KONTEN (dipisah dari wireframe-rumahpoint-v3.svg) ========== -->
+<g transform="translate(0,-2910)">
+<!-- ================= SECTION C : ALUR SISTEM ================= -->
+<text x="60" y="3040" font-size="20" font-weight="bold" fill="#111111">C · ALUR SISTEM &amp; ARSITEKTUR</text>
+<text x="60" y="3062" font-size="11" fill="#666666">Garis hitam = alur prediksi · Garis abu = alur auth/riwayat/admin · Garis abu putus-putus = retrain model</text>
+
+<rect x="80" y="3130" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<text x="230" y="3166" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle">Mobile (Flutter)</text>
+<text x="230" y="3190" font-size="9.5" fill="#666666" text-anchor="middle">Login · Register · 3 tab (Home/Riwayat/Profile)</text>
+<text x="230" y="3210" font-size="9.5" fill="#666666" text-anchor="middle">Form + harga penawaran · Hasil + perbandingan</text>
+<text x="230" y="3228" font-size="9" fill="#999999" text-anchor="middle">go_router · Riverpod · dio + auto-refresh</text>
+<text x="230" y="3246" font-size="9" fill="#999999" text-anchor="middle">flutter_secure_storage · cache riwayat</text>
+
+<rect x="560" y="3130" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<text x="710" y="3166" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle">Cloud ML (Flask :8081)</text>
+<text x="710" y="3190" font-size="9.5" fill="#666666" text-anchor="middle">POST /predict — regresi + klasifikasi</text>
+<text x="710" y="3210" font-size="9.5" fill="#666666" text-anchor="middle">+ blok perbandingan (band selisih)</text>
+<text x="710" y="3228" font-size="9" fill="#999999" text-anchor="middle">RF .joblib + meta.json · CORS aktif</text>
+<text x="710" y="3246" font-size="9" fill="#999999" text-anchor="middle">tanpa DB · tanpa auth</text>
+
+<rect x="1040" y="3130" width="300" height="130" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<text x="1190" y="3166" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle">Web Backend (Flask :8080)</text>
+<text x="1190" y="3190" font-size="9.5" fill="#666666" text-anchor="middle">Landing publik + Panduan Pengguna</text>
+<text x="1190" y="3210" font-size="9.5" fill="#666666" text-anchor="middle">/auth/* · /history · /stats · CRUD admin</text>
+<text x="1190" y="3228" font-size="9" fill="#999999" text-anchor="middle">JWT hybrid · role user/admin · guard</text>
+<text x="1190" y="3246" font-size="9" fill="#999999" text-anchor="middle">Pemegang DB (SQLite)</text>
+
+<rect x="1520" y="3130" width="320" height="130" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<text x="1680" y="3166" font-size="14" font-weight="bold" fill="#111111" text-anchor="middle">SQLite — properti.db</text>
+<text x="1680" y="3190" font-size="9.5" fill="#666666" text-anchor="middle">properti (3.730 baris, 7 kota)</text>
+<text x="1680" y="3210" font-size="9.5" fill="#666666" text-anchor="middle">users · refresh_tokens · history (+verdict)</text>
+<text x="1680" y="3228" font-size="9" fill="#999999" text-anchor="middle">ml/train.py → model → cloud_ml/model/</text>
+<text x="1680" y="3246" font-size="9" fill="#999999" text-anchor="middle">R² 0,85 · akurasi 93,3%</text>
+
+<line x1="380" y1="3160" x2="554" y2="3160" stroke="#111111" stroke-width="2.5" marker-end="url(#arwBlack)"/>
+<text x="467" y="3152" font-size="9.5" font-weight="bold" fill="#111111" text-anchor="middle">POST /predict</text>
+<text x="467" y="3180" font-size="9" fill="#666666" text-anchor="middle">(tanpa DB/auth)</text>
+
+<path d="M 230 3260 L 230 3312 L 1190 3312 L 1190 3265" fill="none" stroke="#666666" stroke-width="2.5" marker-end="url(#arwGray)"/>
+<text x="710" y="3304" font-size="9.5" font-weight="bold" fill="#444444" text-anchor="middle">login/register/refresh · riwayat per-user (+ harga penawaran)</text>
+
+<line x1="1340" y1="3195" x2="1514" y2="3195" stroke="#666666" stroke-width="2.5" marker-end="url(#arwGray)"/>
+<text x="1427" y="3187" font-size="9" fill="#666666" text-anchor="middle">SQL</text>
+
+<path d="M 1680 3130 L 1680 3094 L 710 3094 L 710 3126" fill="none" stroke="#999999" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arwGray)"/>
+<text x="1195" y="3086" font-size="9.5" font-weight="bold" fill="#444444" text-anchor="middle">python ml/train.py → artefak model baru → cloud</text>
+
+<text x="80" y="3345" font-size="9" fill="#666666">(Pengunjung browser hanya membuka landing page publik — tanpa login/form; admin masuk via /admin/login.)</text>
+
+</g>
+
+<!-- ================= SECTION D : KONTRAK API CLOUD ================= -->
+<text x="60" y="495" font-size="20" font-weight="bold" fill="#111111">D · KONTRAK API CLOUD ML — FLASK :8081</text>
+<text x="60" y="517" font-size="11" fill="#666666">Mobile → cloud langsung (tanpa DB &amp; tanpa auth) · JSON · CORS aktif · contoh sesuai cloud_ml/app.py · blok perbandingan = rencana (BACKLOG bagian 5)</text>
+
+<!-- ========== GET /health ========== -->
+<rect x="60" y="540" width="1800" height="210" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<rect x="84" y="562" width="46" height="22" rx="6" fill="#111111"/>
+<text x="107" y="577" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GET</text>
+<text x="142" y="578" font-size="13" font-weight="bold" fill="#111111">/health</text>
+<text x="84" y="602" font-size="9" fill="#666666">Cek kesiapan service &amp; model — ringan, tanpa DB, tanpa auth.</text>
+
+<rect x="84" y="618" width="1016" height="100" rx="8" fill="#FAFAFA" stroke="#CCCCCC"/>
+<g font-family="Consolas, 'Courier New', monospace" font-size="9" fill="#333333">
+  <text x="98" y="640">{</text>
+  <text x="98" y="656">  "status": "ok",</text>
+  <text x="98" y="672">  "model": "Rumah Point"</text>
+  <text x="98" y="688">}</text>
+</g>
+<text x="1140" y="640" font-size="10" font-weight="bold" fill="#111111">Dipakai untuk:</text>
+<text x="1140" y="660" font-size="9" fill="#666666">· Cek service hidup sebelum mengirim /predict</text>
+<text x="1140" y="678" font-size="9" fill="#666666">· Verifikasi model termuat saat startup</text>
+<text x="1140" y="696" font-size="9" fill="#999999">Respons 200 — contoh nyata: "Rumah Point"</text>
+
+<!-- ========== POST /predict ========== -->
+<rect x="60" y="770" width="1800" height="410" rx="12" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>
+<rect x="84" y="792" width="54" height="22" rx="6" fill="#111111"/>
+<text x="111" y="807" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">POST</text>
+<text x="150" y="809" font-size="13" font-weight="bold" fill="#111111">/predict</text>
+<text x="84" y="833" font-size="9" fill="#666666">Estimasi harga (regresi RF) + kategori (klasifikasi); blok perbandingan muncul bila harga_diminta diisi.</text>
+
+<text x="84" y="862" font-size="9" font-weight="bold" fill="#111111">Request — JSON dari mobile</text>
+<rect x="84" y="872" width="700" height="180" rx="8" fill="#FAFAFA" stroke="#CCCCCC"/>
+<g font-family="Consolas, 'Courier New', monospace" font-size="9" fill="#333333">
+  <text x="98" y="894">{</text>
+  <text x="98" y="910">  "luas_m2": 120,               // wajib (m2)</text>
+  <text x="98" y="926">  "jumlah_kamar": 3,            // wajib</text>
+  <text x="98" y="942">  "jumlah_kamar_mandi": 2,      // wajib</text>
+  <text x="98" y="958">  "usia_bangunan": 10,          // wajib (tahun)</text>
+  <text x="98" y="974">  "lokasi": "Bogor",            // wajib — 7 kota</text>
+  <text x="98" y="990">  "luas_bangunan": 100,         // opsional — kosong → median</text>
+  <text x="98" y="1006">  "harga_diminta": 700000000    // opsional (&gt; 0) — pemicu perbandingan</text>
+  <text x="98" y="1022">}</text>
+</g>
+<rect x="84" y="1064" width="700" height="84" rx="8" fill="#FFFFFF" stroke="#999999" stroke-dasharray="6 4"/>
+<text x="98" y="1085" font-size="8.5" font-weight="bold" fill="#111111">Error 400 — validasi input</text>
+<text x="98" y="1103" font-family="Consolas, 'Courier New', monospace" font-size="8.5" fill="#444444">{"error": "field hilang", "missing": ["luas_m2"]}</text>
+<text x="98" y="1123" font-size="8" fill="#666666">Field wajib kosong/hilang, atau lokasi di luar 7 kota didukung.</text>
+
+<text x="824" y="862" font-size="9" font-weight="bold" fill="#111111">Response 200 — JSON ke mobile</text>
+<rect x="824" y="872" width="1016" height="276" rx="8" fill="#FAFAFA" stroke="#CCCCCC"/>
+<g font-family="Consolas, 'Courier New', monospace" font-size="9" fill="#333333">
+  <text x="838" y="894">{</text>
+  <text x="838" y="910">  "estimasi_harga_rupiah": 1250000000,</text>
+  <text x="838" y="926">  "estimasi_harga_string": "Rp 1.25 Miliar",</text>
+  <text x="838" y="942">  "kategori_harga": "Murah",             // sentile per-kota</text>
+  <text x="838" y="958">  "confidence": 0.923,</text>
+  <text x="838" y="974">  "rentang_bawah": "Rp 940 Juta",        // indikasi ±25%</text>
+  <text x="838" y="990">  "rentang_atas": "Rp 1.56 Miliar",</text>
+  <text x="838" y="1006">  "perbandingan": {                      // rencana — ada bila harga_diminta diisi</text>
+  <text x="838" y="1022">    "selisih_rupiah": -550000000,</text>
+  <text x="838" y="1038">    "selisih_persen": -30.4,</text>
+  <text x="838" y="1054">    "verdict": "cenderung murah",</text>
+  <text x="838" y="1070">    "keterangan": "harga di bawah estimasi pasar"</text>
+  <text x="838" y="1086">  },</text>
+  <text x="838" y="1102">  "input": { ... }</text>
+  <text x="838" y="1118">}</text>
+</g>
+
+<text x="60" y="1225" font-size="9" fill="#666666">(Band perbandingan: ±10% = wajar · 10–25% = cenderung murah/mahal · &gt;25% = jauh di bawah/atas estimasi — dipakai di kartu Hasil, lihat wireframe mobile layar 5.)</text>
+
+<!-- ================= FOOTER ================= -->
+<rect x="0" y="1250" width="1920" height="60" fill="#111111"/>
+<text x="60" y="1276" font-size="11" fill="#BBBBBB">Rumah Point · PBL TI Polinema Semester 5 · Wireframe cloud &amp; alur sistem (bagian C dari wireframe v3)</text>
+<text x="60" y="1296" font-size="10" fill="#888888">Dokumen desain UI — versi 3 monokrom · Referensi: AGENTS.md, docs/RENCANA-EKSEKUSI.md, docs/BACKLOG.md</text>
+</svg>
