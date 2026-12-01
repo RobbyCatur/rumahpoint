@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../features/prediction/domain/entities/prediction.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
 import '../features/prediction/presentation/widgets/history_filter_dialog.dart';
+import '../features/prediction/presentation/widgets/share_result_sheet.dart';
 import '../theme.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -349,7 +350,28 @@ class _HistoryCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  _KategoriBadge(kategori: p.kategori),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _KategoriBadge(kategori: p.kategori),
+                      IconButton(
+                        onPressed: () => bagikanHasilPrediksi(
+                          context: context,
+                          ref: ref,
+                          prediction: p,
+                        ),
+                        icon: const Icon(Icons.ios_share_rounded, size: 18),
+                        color: tone.textMuted,
+                        tooltip: 'Bagikan hasil',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 34,
+                          minHeight: 34,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],

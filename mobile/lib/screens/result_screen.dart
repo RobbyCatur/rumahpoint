@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/format.dart';
 import '../features/prediction/domain/entities/prediction.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
+import '../features/prediction/presentation/widgets/share_result_sheet.dart';
 import '../theme.dart';
 
 /// Halaman hasil prediksi. Mendukung gesture geser horizontal:
@@ -33,7 +34,20 @@ class ResultScreen extends ConsumerWidget {
     return GestureDetector(
       onHorizontalDragEnd: (d) => _onSwipe(context, d),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Estimasi Valuasi')),
+        appBar: AppBar(
+          title: const Text('Estimasi Valuasi'),
+          actions: [
+            IconButton(
+              onPressed: () => bagikanHasilPrediksi(
+                context: context,
+                ref: ref,
+                prediction: p,
+              ),
+              icon: const Icon(Icons.ios_share_rounded),
+              tooltip: 'Bagikan hasil',
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
@@ -59,6 +73,24 @@ class ResultScreen extends ConsumerWidget {
             _PriceCard(p: p),
             const SizedBox(height: 16),
             _DetailCard(p: p),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => bagikanHasilPrediksi(
+                context: context,
+                ref: ref,
+                prediction: p,
+              ),
+              icon: const Icon(Icons.ios_share_rounded, size: 18),
+              label: const Text('Bagikan hasil'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tone.textSoft,
+                side: BorderSide(color: tone.border),
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
             const _SwipeHint(),
             const SizedBox(height: 12),
