@@ -143,7 +143,7 @@ Fitur model tetap: numerik `luas_m2, jumlah_kamar, jumlah_kamar_mandi, usia_bang
   FAQ/Disclaimer/landing (`web/app.py:136-138`) **bersamaan** dengan training ulang, jangan sebelum.
 
 ## 7. Perubahan dependensi
-- Mobile pubspec: tambah `flutter_secure_storage`, pertahankan `dio` (tambah interceptor), `flutter_riverpod`, `go_router`, `shared_preferences`.
+- Mobile pubspec: tambah `flutter_secure_storage`, pertahankan `dio` (tambah interceptor), `flutter_riverpod`, `go_router`, `shared_preferences`. Fitur bagikan hasil menambah `share_plus` (share sheet sistem) + `gal` (simpan galeri); `path_provider` tidak ditambahkan karena `share_plus` sudah menulis berkas sementara sendiri.
 - Backend requirements: `flask`, `flask-cors`, `PyJWT`/`flask-jwt-extended`, `werkzeug`/`bcrypt`.
 
 ## 8. Definisi selesai (per fase)
