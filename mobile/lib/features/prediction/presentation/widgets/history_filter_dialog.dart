@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/format.dart';
 import '../../../../theme.dart';
 import '../../domain/entities/prediction.dart';
+import '../../domain/share_text.dart';
 
-/// Label lokasi yang sama dengan yang ditampilkan di kartu riwayat.
-String predictionLocationLabel(Prediction p) =>
-    p.provinsi.isEmpty ? p.lokasi : '${p.lokasi}, ${p.provinsi}';
+// Label lokasi dipakai bersama fitur bagikan, jadi sumbernya di domain.
+export '../../domain/share_text.dart' show predictionLocationLabel;
 
 /// Nilai filter riwayat. Semua field null berarti "tampilkan semua".
 class HistoryFilter {

@@ -2,6 +2,11 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- GPS untuk default lokasi form (opsional; user tetap bisa pilih manual) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Simpan gambar hasil prediksi ke galeri (paket `gal`).
+         API 30+ memakai MediaStore sehingga tidak butuh izin ini. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29"/>
     <application
         android:label="Rumah Point"
         android:name="${applicationName}"
