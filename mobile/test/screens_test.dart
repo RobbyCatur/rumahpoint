@@ -86,6 +86,9 @@ class _FakeUserRepository implements UserRepository {
       );
 
   @override
+  Future<Failure?> updateProfilePhoto(String? avatarBase64) async => null;
+
+  @override
   Future<Failure?> logout() async => null;
 }
 
