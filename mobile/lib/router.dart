@@ -1,60 +1,99 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'features/auth/presentation/controllers/auth_controller.dart';
+import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/tutorial/domain/tutorial_page.dart';
 import 'features/tutorial/presentation/tutorial_gate.dart';
+import 'features/user/presentation/screens/profile_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
-import 'features/user/presentation/screens/profile_screen.dart';
 import 'screens/result_screen.dart';
+import 'screens/splash_screen.dart';
 
-final router = GoRouter(
-  initialLocation: '/',
-  routes: [
-    GoRoute(path: '/', builder: (_, _) => const OnboardingScreen()),
-    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-    GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => MainShell(shell: shell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/beranda',
-              builder: (_, _) => const TutorialGate(
-                page: TutorialPage.beranda,
-                child: HomeScreen(),
+const _rutePublik = {'/', '/login', '/forgot-password', '/memuat'};
+const _ruteTerproteksi = {'/beranda', '/riwayat', '/profil', '/hasil'};
+
+/// Router dibangun ulang saat status sesi berubah. Redirect adalah satu-satunya
+/// penentu akses; layar tidak perlu memanggil `go('/login')` sendiri.
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authControllerProvider);
+
+  final awal = switch (auth.status) {
+    AuthStatus.memuat => '/memuat',
+    AuthStatus.masuk => '/beranda',
+    AuthStatus.keluar => '/',
+  };
+
+  final router = GoRouter(
+    initialLocation: awal,
+    redirect: (context, state) {
+      final lokasi = state.matchedLocation;
+
+      if (auth.status == AuthStatus.memuat) {
+        return lokasi == '/memuat' ? null : '/memuat';
+      }
+
+      if (auth.sudahMasuk) {
+        return _rutePublik.contains(lokasi) ? '/beranda' : null;
+      }
+
+      return _ruteTerproteksi.contains(lokasi) ? '/login' : null;
+    },
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(path: '/memuat', builder: (_, _) => const SplashScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => MainShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/beranda',
+                builder: (_, _) => const TutorialGate(
+                  page: TutorialPage.beranda,
+                  child: HomeScreen(),
+                ),
               ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/riwayat',
-              builder: (_, _) => const TutorialGate(
-                page: TutorialPage.riwayat,
-                child: HistoryScreen(),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/riwayat',
+                builder: (_, _) => const TutorialGate(
+                  page: TutorialPage.riwayat,
+                  child: HistoryScreen(),
+                ),
               ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/profil',
-              builder: (_, _) => const TutorialGate(
-                page: TutorialPage.profil,
-                child: ProfileScreen(),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profil',
+                builder: (_, _) => const TutorialGate(
+                  page: TutorialPage.profil,
+                  child: ProfileScreen(),
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
-    ),
-    GoRoute(path: '/hasil', builder: (_, _) => const ResultScreen()),
-  ],
-);
+            ],
+          ),
+        ],
+      ),
+      GoRoute(path: '/hasil', builder: (_, _) => const ResultScreen()),
+    ],
+  );
+
+  ref.onDispose(router.dispose);
+  return router;
+});

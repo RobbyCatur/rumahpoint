@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../tutorial/presentation/tutorial_picker.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
@@ -194,9 +194,10 @@ class ProfileScreen extends ConsumerWidget {
 
                   // Tombol Logout
                   InkWell(
+                    // Router memindahkan ke halaman publik begitu status sesi
+                    // berubah; layar ini tidak perlu menavigasi sendiri.
                     onTap: () async {
-                      await ref.read(userProvider.notifier).logout();
-                      if (context.mounted) context.go('/');
+                      await ref.read(authControllerProvider.notifier).keluar();
                     },
                     borderRadius: BorderRadius.circular(16),
                     child: Container(

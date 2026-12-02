@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:rumahpoint/main.dart';
-import 'package:rumahpoint/router.dart';
+import 'support/auth_fakes.dart';
 
 const _allSeen = <String, Object>{
   'rp_tutorial_v1_beranda': true,
@@ -27,11 +25,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     useTallSurface(tester);
 
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     // Beranda: tiga langkah, selesai sampai akhir.
-    router.go('/beranda');
+    tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsOneWidget);
     expect(find.text('Isi detail properti'), findsOneWidget);
@@ -49,7 +46,7 @@ void main() {
     expect(find.text('Panduan Beranda'), findsNothing);
 
     // Riwayat: lewati, status tetap tersimpan.
-    router.go('/riwayat');
+    tester.appRouter.go('/riwayat');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Riwayat'), findsOneWidget);
     expect(find.text('Riwayat tersimpan otomatis'), findsOneWidget);
@@ -63,7 +60,7 @@ void main() {
     expect(prefs.getBool('rp_tutorial_v1_riwayat'), isTrue);
 
     // Kembali ke Beranda: panduan tidak muncul lagi.
-    router.go('/beranda');
+    tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsNothing);
   });
@@ -74,10 +71,9 @@ void main() {
     SharedPreferences.setMockInitialValues(_allSeen);
     useTallSurface(tester);
 
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    router.go('/profil');
+    tester.appRouter.go('/profil');
     await tester.pumpAndSettle();
 
     // Karena sudah pernah dilihat, panduan otomatis tidak muncul.

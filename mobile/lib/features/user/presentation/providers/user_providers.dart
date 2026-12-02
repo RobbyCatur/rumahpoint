@@ -1,42 +1,39 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/failures.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/repositories/user_repository_impl.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/user_repository.dart';
 
 /// Wiring DI untuk fitur user — satu-satunya tempat 'new' implementasi.
 
-final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
-  return const FlutterSecureStorage();
-});
-
 final userRepositoryProvider = Provider<UserRepository>((ref) {
-  return UserRepositoryImpl(ref.watch(secureStorageProvider));
+  return const UserRepositoryImpl();
 });
 
-/// Notifier bergantung pada abstraksi [UserRepository].
+/// Profil = identitas dari sesi auth + foto lokal. Provider ikut berubah saat
+/// login/logout karena membaca [authControllerProvider].
 class UserNotifier extends StateNotifier<AsyncValue<User?>> {
-  UserNotifier(this._repository) : super(const AsyncValue.loading()) {
-    _loadProfile();
+  UserNotifier(this._repository, User? initial)
+      : super(AsyncValue.data(initial)) {
+    if (initial != null) _muatFoto(initial);
   }
 
   final UserRepository _repository;
 
-  Future<void> _loadProfile() async {
-    state = const AsyncValue.loading();
-    final result = await _repository.getProfile();
-    if (result.failure != null) {
-      state = AsyncValue.error(result.failure!.message, StackTrace.current);
-    } else {
-      state = AsyncValue.data(result.user);
-    }
-  }
-
-  Future<void> logout() async {
-    await _repository.logout();
-    state = const AsyncValue.data(null);
+  Future<void> _muatFoto(User user) async {
+    final foto = await _repository.getProfilePhoto();
+    if (!mounted || foto == null) return;
+    final sekarang = state.value;
+    if (sekarang == null) return;
+    state = AsyncValue.data(
+      User(
+        nama: sekarang.nama,
+        email: sekarang.email,
+        avatarBase64: foto,
+      ),
+    );
   }
 
   Future<Failure?> updateProfilePhoto(String? avatarBase64) async {
@@ -58,8 +55,9 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
 }
 
 final userProvider =
-    StateNotifierProvider<UserNotifier, AsyncValue<User?>>((ref) {
-  return UserNotifier(ref.watch(userRepositoryProvider));
+    StateNotifierProvider.autoDispose<UserNotifier, AsyncValue<User?>>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  return UserNotifier(ref.watch(userRepositoryProvider), auth.user);
 });
 
 /// Provider status prioritas lokasi GPS (mock UI state).

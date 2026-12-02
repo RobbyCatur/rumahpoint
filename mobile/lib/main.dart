@@ -30,6 +30,7 @@ class _RumahPointAppState extends ConsumerState<RumahPointApp> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
       title: 'RumahPoint',
