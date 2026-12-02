@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,8 +12,7 @@ import 'package:rumahpoint/features/prediction/domain/repositories/prediction_re
 import 'package:rumahpoint/features/prediction/domain/usecases/get_prediction_history.dart';
 import 'package:rumahpoint/features/prediction/presentation/controllers/prediction_controller.dart';
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
-import 'package:rumahpoint/main.dart';
-import 'package:rumahpoint/router.dart';
+import 'support/auth_fakes.dart';
 
 /// Remote palsu yang selalu gagal terhubung, seperti server cloud mati.
 class _OfflineRemote extends PredictionRemoteDatasource {
@@ -140,20 +138,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          predictionControllerProvider.overrideWith(
-            (ref) => _ErrorController(const PredictionState(error: _friendly)),
-          ),
-        ],
-        child: const RumahPointApp(),
-      ),
+    await pumpAplikasi(
+      tester,
+      auth: FakeAuthRepository.masuk(),
+      overrides: [
+        predictionControllerProvider.overrideWith(
+          (ref) => _ErrorController(const PredictionState(error: _friendly)),
+        ),
+      ],
     );
-    await tester.pumpAndSettle();
-
-    router.go('/beranda');
-    await tester.pumpAndSettle();
 
     expect(find.text(_friendly), findsOneWidget);
     expect(

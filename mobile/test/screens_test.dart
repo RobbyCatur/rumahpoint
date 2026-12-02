@@ -3,18 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rumahpoint/core/failures.dart';
+import 'package:rumahpoint/features/auth/presentation/providers/auth_providers.dart';
 import 'package:rumahpoint/features/prediction/domain/entities/prediction.dart';
 import 'package:rumahpoint/features/prediction/domain/repositories/prediction_repository.dart';
 import 'package:rumahpoint/features/prediction/domain/usecases/get_prediction_history.dart';
 import 'package:rumahpoint/features/prediction/presentation/controllers/prediction_controller.dart';
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
-import 'package:rumahpoint/features/user/domain/entities/user.dart';
 import 'package:rumahpoint/features/user/domain/repositories/user_repository.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
 import 'package:rumahpoint/features/user/presentation/screens/personal_info_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/profile_screen.dart';
 import 'package:rumahpoint/screens/history_screen.dart';
 import 'package:rumahpoint/screens/result_screen.dart';
+
+import 'support/auth_fakes.dart';
 
 /// Repository palsu: tidak menyentuh Dio/SharedPreferences.
 class _FakeRepository implements PredictionRepository {
@@ -77,19 +79,10 @@ class _FakeController extends PredictionController {
 
 class _FakeUserRepository implements UserRepository {
   @override
-  Future<({User? user, Failure? failure})> getProfile() async => (
-        user: const User(
-          nama: 'Budi Santoso',
-          email: 'budi@rumahpoint.id',
-        ),
-        failure: null,
-      );
+  Future<String?> getProfilePhoto() async => null;
 
   @override
   Future<Failure?> updateProfilePhoto(String? avatarBase64) async => null;
-
-  @override
-  Future<Failure?> logout() async => null;
 }
 
 Widget _wrap(Widget child) {
@@ -207,6 +200,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository.masuk(
+              nama: 'Budi Santoso',
+              email: 'budi@rumahpoint.id',
+            ),
+          ),
           userRepositoryProvider.overrideWithValue(_FakeUserRepository()),
         ],
         child: const MaterialApp(home: ProfileScreen()),

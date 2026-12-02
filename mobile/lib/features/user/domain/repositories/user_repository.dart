@@ -1,17 +1,11 @@
 import '../../../../core/failures.dart';
-import '../entities/user.dart';
 
-/// Kontrak domain untuk data pengguna & sesi.
-///
-/// Implementasi (secure storage / API backend) ada di data layer. Titik ini
-/// yang nanti menjembatani auth JWT backend tanpa mengubah presentation.
+/// Kontrak data profil lokal. Identitas dan sesi login dikelola fitur auth;
+/// repository ini hanya menyimpan foto profil di perangkat.
 abstract class UserRepository {
-  /// Ambil profil pengguna yang sedang aktif (null bila belum login).
-  Future<({User? user, Failure? failure})> getProfile();
+  /// Foto profil terakhir (base64), atau null bila belum pernah diubah.
+  Future<String?> getProfilePhoto();
 
-  /// Simpan foto profil lokal dan kembalikan error bila penyimpanan gagal.
+  /// Simpan/hapus foto profil dan kembalikan error bila penyimpanan gagal.
   Future<Failure?> updateProfilePhoto(String? avatarBase64);
-
-  /// Hapus sesi/kredensial lokal (logout).
-  Future<Failure?> logout();
 }

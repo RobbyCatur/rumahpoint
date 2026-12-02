@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class LoginScreen extends StatefulWidget {
+import '../features/auth/presentation/providers/auth_providers.dart';
+
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -28,20 +31,40 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_isSubmitting) return;
 
     final isValid = _formKey.currentState?.validate() ?? false;
-    if (!isValid) {
-      setState(() => _errorMessage = 'Email atau Kata Sandi Salah');
-      return;
-    }
+    if (!isValid) return;
 
     setState(() {
       _errorMessage = null;
       _isSubmitting = true;
     });
-    context.go('/beranda');
+
+    final auth = ref.read(authControllerProvider.notifier);
+    final failure = _isLogin
+        ? await auth.masuk(
+            email: _email.text.trim(),
+            password: _password.text,
+          )
+        : await auth.daftar(
+            username: _name.text.trim(),
+            email: _email.text.trim(),
+            password: _password.text,
+          );
+
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() {
+        _errorMessage = failure.message;
+        _isSubmitting = false;
+      });
+      return;
+    }
+
+    // Sukses: router membaca AuthStatus.masuk dan memindahkan ke /beranda.
+    setState(() => _isSubmitting = false);
   }
 
   @override
@@ -188,15 +211,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (!_isLogin) ...[
                               TextFormField(
                                 controller: _name,
-                                textCapitalization: TextCapitalization.words,
+                                textCapitalization: TextCapitalization.none,
                                 decoration: const InputDecoration(
-                                  labelText: 'Nama lengkap',
+                                  labelText: 'Username',
+                                  helperText:
+                                      '3–30 karakter: huruf, angka, titik, '
+                                      'garis bawah, atau dasbor',
                                   prefixIcon: Icon(Icons.person_outline),
                                 ),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                    ? 'Masukkan nama lengkap'
-                                    : null,
+                                validator: (value) {
+                                  final username = value?.trim() ?? '';
+                                  if (!RegExp(r'^[A-Za-z0-9._-]{3,30}$')
+                                      .hasMatch(username)) {
+                                    return 'Gunakan 3–30 huruf, angka, titik, '
+                                        'garis bawah, atau dasbor';
+                                  }
+                                  return null;
+                                },
                               ),
                               const SizedBox(height: 14),
                             ],
@@ -234,8 +265,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               validator: (value) =>
-                                  value == null || value.length < 6
-                                  ? 'Kata sandi minimal 6 karakter'
+                                  value == null || value.length < 8
+                                  ? 'Kata sandi minimal 8 karakter'
                                   : null,
                             ),
                             if (!_isLogin) ...[

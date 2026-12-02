@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:rumahpoint/main.dart';
-import 'package:rumahpoint/router.dart';
+import 'package:rumahpoint/core/failures.dart';
+
+import 'support/auth_fakes.dart';
 
 /// Tutorial otomatis dimatikan agar test lama tidak tertutup popup panduan.
 const _tutorialSeen = <String, Object>{
@@ -25,32 +25,138 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
+  Future<void> bukaLogin(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Mulai Sekarang'));
+    await tester.tap(find.text('Mulai Sekarang'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('Onboarding menjelaskan RumahPoint dan menuju login',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester);
 
     expect(find.text('Selamat datang di RumahPoint'), findsOneWidget);
     expect(find.text('Prediksi harga properti'), findsOneWidget);
     expect(find.text('Mulai Sekarang'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Mulai Sekarang'));
-    await tester.tap(find.text('Mulai Sekarang'));
+    await bukaLogin(tester);
+    expect(find.text('Selamat Datang'), findsOneWidget);
+  });
+
+  testWidgets('Rute terproteksi tanpa sesi dialihkan ke Login',
+      (WidgetTester tester) async {
+    await pumpAplikasi(tester);
+
+    tester.appRouter.go('/riwayat');
     await tester.pumpAndSettle();
 
     expect(find.text('Selamat Datang'), findsOneWidget);
+    expect(find.text('Riwayat'), findsNothing);
+  });
+
+  testWidgets('Login mengirim kredensial ke backend dan membuka Beranda',
+      (WidgetTester tester) async {
+    useTallSurface(tester);
+    final fake = await pumpAplikasi(tester);
+    await bukaLogin(tester);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Alamat email'),
+      'budi@rumahpoint.id',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kata sandi'),
+      'rahasia123',
+    );
+    await tester.tap(find.text('Masuk Sekarang'));
+    await tester.pumpAndSettle();
+
+    expect(fake.loginCalls, 1);
+    expect(fake.lastEmail, 'budi@rumahpoint.id');
+    expect(fake.lastPassword, 'rahasia123');
+    expect(find.text('Selamat Datang'), findsNothing);
+    expect(find.text('Hitung Valuasi Sekarang'), findsOneWidget);
+  });
+
+  testWidgets('Login gagal menampilkan pesan dari server dan tetap di form',
+      (WidgetTester tester) async {
+    final fake = FakeAuthRepository(
+      loginFailure: const NetworkFailure('email atau kata sandi salah'),
+    );
+    await pumpAplikasi(tester, auth: fake);
+    await bukaLogin(tester);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Alamat email'),
+      'budi@rumahpoint.id',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kata sandi'),
+      'salahsekali',
+    );
+    await tester.tap(find.text('Masuk Sekarang'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('email atau kata sandi salah'), findsOneWidget);
+    expect(find.text('Selamat Datang'), findsOneWidget);
+  });
+
+  testWidgets('Daftar akun memakai username dan langsung membuka Beranda',
+      (WidgetTester tester) async {
+    useTallSurface(tester);
+    final fake = await pumpAplikasi(tester);
+    await bukaLogin(tester);
+
+    await tester.tap(find.text('Daftar Akun'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Username'),
+      'budi.santoso',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Alamat email'),
+      'budi@rumahpoint.id',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kata sandi'),
+      'rahasia123',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Konfirmasi kata sandi'),
+      'rahasia123',
+    );
+    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.pumpAndSettle();
+
+    expect(fake.registerCalls, 1);
+    expect(fake.lastUsername, 'budi.santoso');
+    expect(find.text('Hitung Valuasi Sekarang'), findsOneWidget);
+  });
+
+  testWidgets('Logout membersihkan sesi dan kembali ke onboarding',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(_tutorialSeen);
+    useTallSurface(tester);
+    final fake = await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+
+    tester.appRouter.go('/profil');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Keluar dari Akun'));
+    await tester.tap(find.text('Keluar dari Akun'));
+    await tester.pumpAndSettle();
+
+    expect(fake.logoutCalls, 1);
+    expect(find.text('Selamat datang di RumahPoint'), findsOneWidget);
+    expect(find.text('Keluar dari Akun'), findsNothing);
   });
 
   testWidgets('Beranda form-first: sapaan, form, dan bottom nav',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(_tutorialSeen);
     useTallSurface(tester);
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
-
-    // App kini mendarat di LoginScreen ('/') — navigasi dulu ke beranda.
-    router.go('/beranda');
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     expect(find.text('Berapa harga wajar rumahmu?'), findsOneWidget);
     expect(find.text('Hitung valuasi properti'), findsOneWidget);
@@ -65,15 +171,10 @@ void main() {
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(_tutorialSeen);
     useTallSurface(tester);
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
-
-    router.go('/beranda');
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     // Ubah input: ketik luas float (koma) & stepper manual.
-    await tester.enterText(
-        find.widgetWithText(TextField, '120'), '120,5');
+    await tester.enterText(find.widgetWithText(TextField, '120'), '120,5');
     await tester.enterText(find.widgetWithText(TextField, '3'), '4');
     await tester.pumpAndSettle();
 
@@ -84,8 +185,7 @@ void main() {
     expect(draft['kamar'], 4);
 
     // Simulasi restart app: widget tree dibangun ulang dari draft tersimpan.
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     expect(find.widgetWithText(TextField, '120,5'), findsOneWidget);
     expect(find.widgetWithText(TextField, '4'), findsOneWidget);
@@ -95,11 +195,7 @@ void main() {
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(_tutorialSeen);
     useTallSurface(tester);
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
-
-    router.go('/beranda');
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     // Luas di atas maksimum → clamp 500. Stepper di atas maksimum → clamp 10.
     await tester.enterText(find.widgetWithText(TextField, '120'), '9999');
@@ -117,11 +213,7 @@ void main() {
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(_tutorialSeen);
     useTallSurface(tester);
-    await tester.pumpWidget(const ProviderScope(child: RumahPointApp()));
-    await tester.pumpAndSettle();
-
-    router.go('/beranda');
-    await tester.pumpAndSettle();
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     // Buka bottom sheet pemilih wilayah.
     await tester.tap(find.text('Pilih kabupaten/kota'));
