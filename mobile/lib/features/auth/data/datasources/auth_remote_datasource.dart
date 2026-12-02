@@ -86,8 +86,11 @@ class AuthRemoteDatasource {
         e.type == DioExceptionType.receiveTimeout ||
         e.type == DioExceptionType.sendTimeout ||
         e.type == DioExceptionType.connectionError) {
-      return 'Tidak bisa menghubungi server. Periksa koneksi internetmu, '
-          'lalu coba lagi.';
+      // Alamat ikut ditampilkan: kasus paling sering di dev adalah salah
+      // alamat (lupa `--dart-define=API_URL` di emulator, atau port backend
+      // sudah dipakai layanan lain), bukan internet yang mati.
+      return 'Tidak bisa menghubungi server ${_dio.options.baseUrl}. '
+          'Periksa koneksi internetmu, lalu coba lagi.';
     }
     return 'Server sedang bermasalah. Coba lagi beberapa saat lagi.';
   }
