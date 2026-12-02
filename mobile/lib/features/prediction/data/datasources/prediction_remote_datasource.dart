@@ -1,15 +1,13 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/api_config.dart';
+
 /// Akses HTTP ke cloud ML (`POST /predict`). Hanya data layer yang boleh
 /// menyentuh Dio.
 class PredictionRemoteDatasource {
   PredictionRemoteDatasource({String? baseUrl})
       : _dio = Dio(BaseOptions(
-          baseUrl: baseUrl ??
-              const String.fromEnvironment(
-                'ML_URL',
-                defaultValue: 'http://127.0.0.1:8081',
-              ),
+          baseUrl: baseUrl ?? mlBaseUrl,
           connectTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 20),
           contentType: Headers.jsonContentType,

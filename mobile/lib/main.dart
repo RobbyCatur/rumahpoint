@@ -1,13 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/api_config.dart';
 import 'features/prediction/presentation/providers/prediction_providers.dart';
 import 'providers/theme_provider.dart';
 import 'router.dart';
 import 'theme.dart';
 
 void main() {
+  // Cetak sekali alamat backend yang dipakai build ini. Salah alamat adalah
+  // penyebab tersering "Tidak bisa menghubungi server" saat dev (emulator
+  // butuh 10.0.2.2, bukan 127.0.0.1).
+  if (kDebugMode) {
+    debugPrint('[RumahPoint] ${alamatBackendRingkas()}');
+  }
   runApp(const ProviderScope(child: RumahPointApp()));
 }
 
