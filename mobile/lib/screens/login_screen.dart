@@ -308,6 +308,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     : 'Daftar Sekarang',
                               ),
                             ),
+                            if (_isLogin) ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: () {},
+                                icon: const Text(
+                                  'G',
+                                  style: TextStyle(
+                                    color: Color(0xFF4285F4),
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                label: const Text('Sign in dengan Google'),
+                              ),
+                            ],
                             const SizedBox(height: 14),
                             Text(
                               _isLogin
