@@ -7,6 +7,8 @@ import '../core/format.dart';
 import '../features/prediction/domain/entities/wilayah.dart';
 import '../features/prediction/presentation/widgets/wilayah_field.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
+import '../features/tutorial/domain/tutorial_target.dart';
+import '../features/tutorial/presentation/tutorial_anchors.dart';
 import '../features/user/presentation/providers/user_providers.dart';
 import '../theme.dart';
 
@@ -143,6 +145,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(predictionControllerProvider);
     final tone = AppTone.of(context);
+    // Key stabil untuk panduan: dipakai `TutorialOverlay` mengukur posisi
+    // widget yang sedang dijelaskan.
+    final anchors = ref.read(tutorialAnchorsProvider);
 
     // Preferensi Profil → form Beranda. Setiap perubahan langsung diikuti,
     // kecuali lokasi GPS yang diprioritaskan (posisi perangkat yang menang).
@@ -183,12 +188,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         WilayahField(
+                          key: anchors.keyFor(TutorialTarget.formWilayah),
                           label: 'WILAYAH PROPERTI',
                           value: _wilayah,
                           onChanged: (v) => _update(() => _wilayah = v),
                         ),
                         const SizedBox(height: 20),
                         _SliderField(
+                          key: anchors.keyFor(TutorialTarget.luasTanah),
                           label: 'Luas Tanah (LT)',
                           value: _luasTanah,
                           min: 20,
@@ -267,6 +274,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                         const SizedBox(height: 20),
                         FilledButton.icon(
+                          key: anchors.keyFor(TutorialTarget.tombolHitung),
                           onPressed: state.loading ? null : _submit,
                           icon: state.loading
                               ? const SizedBox(
@@ -509,6 +517,7 @@ class _FormHeader extends StatelessWidget {
 /// keyboard = nilai presisi (mendukung float, mis. "120,5").
 class _SliderField extends StatefulWidget {
   const _SliderField({
+    super.key,
     required this.label,
     required this.value,
     required this.min,

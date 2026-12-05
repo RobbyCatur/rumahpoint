@@ -1,66 +1,78 @@
 import 'package:flutter/material.dart';
 
 import '../domain/tutorial_page.dart';
+import '../domain/tutorial_target.dart';
 
-/// Satu langkah panduan yang ditampilkan sebagai kartu popup.
+/// Satu langkah panduan. `target` menentukan widget mana yang disorot dan
+/// dijadikan patokan posisi kartu panduan.
 class TutorialStep {
   const TutorialStep({
     required this.icon,
     required this.title,
     required this.message,
+    required this.target,
   });
 
   final IconData icon;
   final String title;
   final String message;
+  final TutorialTarget target;
 }
 
 /// Panduan singkat untuk fitur utama tiap halaman.
+///
+/// Urutan langkah mengikuti urutan widget di layar (atas → bawah) supaya
+/// auto-scroll panduan bergerak searah, tidak melompat bolak-balik.
 const tutorialContent = <TutorialPage, List<TutorialStep>>{
   TutorialPage.beranda: [
-    TutorialStep(
-      icon: Icons.tune_rounded,
-      title: 'Isi detail properti',
-      message:
-          'Atur luas tanah, luas bangunan, jumlah kamar, dan kondisi rumah. '
-          'Kamu bisa menggeser atau mengetik angkanya langsung.',
-    ),
     TutorialStep(
       icon: Icons.location_on_outlined,
       title: 'Tentukan lokasi',
       message:
-          'Pilih provinsi dan kabupaten/kota, atau pakai tombol lokasi saat '
-          'ini agar Beranda langsung mengisi wilayahmu.',
+          'Pilih provinsi lalu kabupaten/kota, atau tekan “Gunakan Lokasi '
+          'Saat Ini” agar wilayahmu terisi otomatis dari GPS.',
+      target: TutorialTarget.formWilayah,
+    ),
+    TutorialStep(
+      icon: Icons.tune_rounded,
+      title: 'Isi detail properti',
+      message:
+          'Geser atau ketik langsung luas tanah, luas bangunan, jumlah kamar, '
+          'dan kondisi rumah. Semuanya bisa diubah kapan saja.',
+      target: TutorialTarget.luasTanah,
     ),
     TutorialStep(
       icon: Icons.calculate_outlined,
       title: 'Hitung valuasi',
       message:
-          'Tekan “Hitung Valuasi Sekarang” untuk melihat estimasi harga, '
-          'rentang, dan kategori Murah/Mahal.',
+          'Tekan tombol ini untuk melihat estimasi harga, rentang ±25%, dan '
+          'kategori Murah/Mahal.',
+      target: TutorialTarget.tombolHitung,
     ),
   ],
   TutorialPage.riwayat: [
     TutorialStep(
-      icon: Icons.history_rounded,
-      title: 'Riwayat tersimpan otomatis',
+      icon: Icons.search_rounded,
+      title: 'Cari lebih cepat',
       message:
-          'Setiap hasil prediksi masuk ke sini. Ketuk kartu untuk membuka '
-          'kembali detailnya kapan saja.',
+          'Ketik nama lokasi untuk menyaring riwayat tanpa menggulir daftar.',
+      target: TutorialTarget.riwayatCari,
     ),
     TutorialStep(
       icon: Icons.filter_alt_outlined,
       title: 'Saring dengan satu tombol',
       message:
-          'Tombol Filter membantumu menyaring berdasarkan kategori, lokasi '
-          'yang pernah dicari, dan rentang tanggal.',
+          'Tombol Filter menyaring berdasarkan kategori, lokasi yang pernah '
+          'dicari, dan rentang tanggal.',
+      target: TutorialTarget.riwayatFilter,
     ),
     TutorialStep(
-      icon: Icons.search_rounded,
-      title: 'Cari lebih cepat',
+      icon: Icons.history_rounded,
+      title: 'Buka lagi hasil lama',
       message:
-          'Gunakan kolom pencarian untuk menemukan riwayat lokasi tertentu '
-          'tanpa menggulir daftar.',
+          'Setiap prediksi tersimpan otomatis. Ketuk kartu untuk membuka '
+          'detailnya, atau ikon bagikan untuk mengirim gambarnya.',
+      target: TutorialTarget.riwayatKartu,
     ),
   ],
   TutorialPage.profil: [
@@ -68,22 +80,22 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
       icon: Icons.person_outline_rounded,
       title: 'Kelola akun',
       message:
-          'Buka Informasi Pribadi & Sandi untuk melihat data akun dan '
-          'mengatur keamananmu.',
+          'Di sini kamu bisa melihat data akun dan mengatur keamanan sandi.',
+      target: TutorialTarget.profilInfoPribadi,
     ),
     TutorialStep(
-      icon: Icons.location_city_rounded,
-      title: 'Atur wilayah default',
+      icon: Icons.tips_and_updates_outlined,
+      title: 'Putar ulang panduan',
       message:
-          'Preferensi Wilayah membuat Beranda langsung memakai lokasi '
-          'favoritmu setiap kali dibuka.',
+          'Panduan tiap halaman bisa diputar lagi kapan saja lewat menu ini.',
+      target: TutorialTarget.profilPanduan,
     ),
     TutorialStep(
       icon: Icons.help_outline_rounded,
-      title: 'Bantuan & panduan',
+      title: 'Bantuan & regulasi',
       message:
-          'Di Bantuan & Regulasi kamu bisa membaca panduan, dan memutar '
-          'ulang tutorial ini kapan saja lewat menu Panduan Aplikasi.',
+          'Baca FAQ, ketentuan layanan, dan penjelasan batas akurasi model.',
+      target: TutorialTarget.profilBantuan,
     ),
   ],
 };

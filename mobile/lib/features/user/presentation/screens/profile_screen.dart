@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../tutorial/domain/tutorial_target.dart';
+import '../../../tutorial/presentation/tutorial_anchors.dart';
 import '../../../tutorial/presentation/tutorial_picker.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
@@ -25,6 +27,9 @@ class ProfileScreen extends ConsumerWidget {
         isDark ? const Color(0xFF334155) : Colors.grey.shade200;
     final textColor = isDark ? Colors.white : Colors.black87;
     final subtitleColor = isDark ? const Color(0xFF94A3B8) : Colors.grey;
+    // Key stabil untuk panduan: `TutorialOverlay` mengukur posisi menu yang
+    // sedang dijelaskan lewat key ini.
+    final anchors = ref.read(tutorialAnchorsProvider);
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -157,6 +162,7 @@ class ProfileScreen extends ConsumerWidget {
                       children: [
                         _buildMenuItem(
                           context: context,
+                          key: anchors.keyFor(TutorialTarget.profilInfoPribadi),
                           icon: Icons.person_outline,
                           iconColor: const Color(0xFFF59E0B),
                           title: 'Informasi Pribadi & Sandi',
@@ -168,6 +174,7 @@ class ProfileScreen extends ConsumerWidget {
                         _buildMenuDivider(context),
                         _buildMenuItem(
                           context: context,
+                          key: anchors.keyFor(TutorialTarget.profilPanduan),
                           icon: Icons.tips_and_updates_outlined,
                           iconColor: const Color(0xFFF59E0B),
                           title: 'Panduan Aplikasi',
@@ -176,6 +183,7 @@ class ProfileScreen extends ConsumerWidget {
                         _buildMenuDivider(context),
                         _buildMenuItem(
                           context: context,
+                          key: anchors.keyFor(TutorialTarget.profilBantuan),
                           icon: Icons.help_outline,
                           iconColor: isDark
                               ? const Color(0xFF94A3B8)
@@ -308,6 +316,7 @@ class ProfileScreen extends ConsumerWidget {
 
   Widget _buildMenuItem({
     required BuildContext context,
+    Key? key,
     required IconData icon,
     required Color iconColor,
     required String title,
@@ -318,6 +327,7 @@ class ProfileScreen extends ConsumerWidget {
     final subtitleColor = isDark ? const Color(0xFF94A3B8) : Colors.grey;
 
     return ListTile(
+      key: key,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       leading: Container(
         padding: const EdgeInsets.all(8),
