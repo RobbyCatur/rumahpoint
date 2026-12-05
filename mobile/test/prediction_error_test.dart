@@ -72,9 +72,9 @@ class _ErrorController extends PredictionController {
 }
 
 const _tutorialSeen = <String, Object>{
-  'rp_tutorial_v1_beranda': true,
-  'rp_tutorial_v1_riwayat': true,
-  'rp_tutorial_v1_profil': true,
+  'rp_tutorial_v2_beranda': true,
+  'rp_tutorial_v2_riwayat': true,
+  'rp_tutorial_v2_profil': true,
 };
 
 const _friendly =

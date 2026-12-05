@@ -5,9 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/auth_fakes.dart';
 
 const _allSeen = <String, Object>{
-  'rp_tutorial_v1_beranda': true,
-  'rp_tutorial_v1_riwayat': true,
-  'rp_tutorial_v1_profil': true,
+  'rp_tutorial_v2_beranda': true,
+  'rp_tutorial_v2_riwayat': true,
+  'rp_tutorial_v2_profil': true,
 };
 
 void main() {
@@ -31,11 +31,11 @@ void main() {
     tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsOneWidget);
-    expect(find.text('Isi detail properti'), findsOneWidget);
+    expect(find.text('Tentukan lokasi'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Tentukan lokasi'), findsOneWidget);
+    expect(find.text('Isi detail properti'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
@@ -49,20 +49,91 @@ void main() {
     tester.appRouter.go('/riwayat');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Riwayat'), findsOneWidget);
-    expect(find.text('Riwayat tersimpan otomatis'), findsOneWidget);
+    expect(find.text('Cari lebih cepat'), findsOneWidget);
 
     await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
     expect(find.text('Panduan Riwayat'), findsNothing);
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('rp_tutorial_v1_beranda'), isTrue);
-    expect(prefs.getBool('rp_tutorial_v1_riwayat'), isTrue);
+    expect(prefs.getBool('rp_tutorial_v2_beranda'), isTrue);
+    expect(prefs.getBool('rp_tutorial_v2_riwayat'), isTrue);
 
     // Kembali ke Beranda: panduan tidak muncul lagi.
     tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsNothing);
+  });
+
+  testWidgets('Panduan tidak memblur layar dan kartu mengikuti fiturnya', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    useTallSurface(tester);
+
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+    tester.appRouter.go('/beranda');
+    await tester.pumpAndSettle();
+
+    // Regresi: latar tidak boleh di-blur lagi (dulu memakai BackdropFilter
+    // sehingga fitur di belakang panduan tidak terlihat).
+    expect(find.byType(BackdropFilter), findsNothing);
+
+    // Langkah 3 menyorot tombol hitung; kartu harus menempel di bawahnya,
+    // bukan di tengah layar.
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    final tombol = tester.getRect(
+      find.ancestor(
+        of: find.text('Hitung Valuasi Sekarang'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    final judulKartu = tester.getRect(find.text('Hitung valuasi'));
+
+    expect(
+      judulKartu.top,
+      greaterThan(tombol.bottom),
+      reason: 'kartu panduan harus berada di bawah tombol yang disorot',
+    );
+    expect(
+      judulKartu.top - tombol.bottom,
+      lessThan(140),
+      reason: 'kartu harus menempel dekat sorotan, bukan jauh di bawah',
+    );
+
+    // Kartu sejajar horizontal dengan targetnya (di-clamp ke padding layar).
+    expect(judulKartu.center.dx, closeTo(tombol.center.dx, 60));
+  });
+
+  testWidgets('Anchor yang tidak ada tetap menampilkan kartu di tengah', (
+    tester,
+  ) async {
+    // Hanya panduan Riwayat yang belum dilihat, supaya tidak ada dialog
+    // panduan Beranda yang menghalangi.
+    SharedPreferences.setMockInitialValues({
+      'rp_tutorial_v2_beranda': true,
+      'rp_tutorial_v2_profil': true,
+    });
+    useTallSurface(tester);
+
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+
+    // Riwayat kosong: tidak ada kartu riwayat untuk disorot, jadi langkah
+    // ketiga memakai fallback tanpa sorotan — panduan tidak boleh hilang.
+    tester.appRouter.go('/riwayat');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buka lagi hasil lama'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Panduan Profil tampil dan bisa diputar ulang dari menu', (
@@ -92,7 +163,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Panduan Riwayat'), findsOneWidget);
-    expect(find.text('Riwayat tersimpan otomatis'), findsOneWidget);
+    expect(find.text('Cari lebih cepat'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
@@ -101,5 +172,30 @@ void main() {
     await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
     expect(find.text('Panduan Riwayat'), findsNothing);
+  });
+
+  testWidgets('Memutar ulang panduan membuka halaman yang dijelaskan', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(_allSeen);
+    useTallSurface(tester);
+
+    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+
+    tester.appRouter.go('/profil');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Panduan Aplikasi'));
+    await tester.tap(find.text('Panduan Aplikasi'));
+    await tester.pumpAndSettle();
+
+    // Panduan Beranda diputar dari Profil: aplikasi harus pindah ke Beranda
+    // dulu supaya kartu bisa menempel pada widget yang disorot.
+    await tester.tap(find.text('Panduan Beranda'));
+    await tester.pumpAndSettle();
+
+    expect(tester.appRouter.state.uri.path, '/beranda');
+    expect(find.text('Tentukan lokasi'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
   });
 }

@@ -10,9 +10,9 @@ import 'support/auth_fakes.dart';
 
 /// Tutorial otomatis dimatikan agar test lama tidak tertutup popup panduan.
 const _tutorialSeen = <String, Object>{
-  'rp_tutorial_v1_beranda': true,
-  'rp_tutorial_v1_riwayat': true,
-  'rp_tutorial_v1_profil': true,
+  'rp_tutorial_v2_beranda': true,
+  'rp_tutorial_v2_riwayat': true,
+  'rp_tutorial_v2_profil': true,
 };
 
 void main() {
