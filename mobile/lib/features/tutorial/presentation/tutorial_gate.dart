@@ -20,9 +20,6 @@ class TutorialGate extends ConsumerStatefulWidget {
 }
 
 class _TutorialGateState extends ConsumerState<TutorialGate> {
-  /// Antrean agar dua halaman yang terbangun bersamaan tidak menumpuk dialog.
-  static Future<void> _tail = Future<void>.value();
-
   bool _scheduled = false;
 
   @override
@@ -34,8 +31,7 @@ class _TutorialGateState extends ConsumerState<TutorialGate> {
   void _schedule() {
     if (_scheduled) return;
     _scheduled = true;
-    final next = _tail.then((_) => _maybeShow());
-    _tail = next.catchError((_) {});
+    ref.read(tutorialQueueProvider).add(_maybeShow);
   }
 
   Future<void> _maybeShow() async {
