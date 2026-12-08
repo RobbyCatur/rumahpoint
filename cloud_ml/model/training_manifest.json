@@ -1,0 +1,1187 @@
+{
+  "dibuat": "2026-12-08T13:54:03+00:00",
+  "git": {
+    "commit": "76406d1940596f458cb7753593076af6853846af",
+    "kotor": true
+  },
+  "versi": {
+    "python": "3.14.8",
+    "platform": "Linux-6.18.55-2-cachyos-lts-x86_64-with-glibc2.44",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "scikit_learn": "1.9.0",
+    "joblib": "1.6.0"
+  },
+  "data": {
+    "baris_db": 64483,
+    "baris_bersih": 64483,
+    "kota_kanonik": 446,
+    "n_latih": 51586,
+    "n_uji": 12897,
+    "test_size": 0.2,
+    "random_state": 42,
+    "median": {
+      "median_luas_m2": 98.0,
+      "median_luas_bangunan": 63.0,
+      "median_jumlah_kamar": 2.0,
+      "median_jumlah_kamar_mandi": 2.0,
+      "median_usia_bangunan": 9.0
+    }
+  },
+  "hash": {
+    "database/properti.db": "6b5581e74bf72380b0a4246be5481bd4b35559a6762a3200d8d9792991641f40",
+    "cloud_ml/model/meta.json": "400b6a5a444aed5f22cb8518d4c69b1cb1095401371f26ba0d46764e4a0f4b06",
+    "cloud_ml/model/cakupan_wilayah.json": "29635e4ab109ef07635d42627e32962a2f611599c627e5fec20397259ec970c1",
+    "cloud_ml/model/price_regression.joblib": null,
+    "cloud_ml/model/kategori_classifier.joblib": null,
+    "ml/metrics.json": "ae79b4ea030977dc8ee3f498d431e74849bf789135dcd5c264c88ec3fb5cf1de"
+  },
+  "metrik": {
+    "regression_baseline_linreg": {
+      "rmse_log10": 0.6457,
+      "mae_log10": 0.3969,
+      "r2": -0.0001,
+      "mae_rupiah": 1420567715,
+      "rmse_rupiah": 5218306321
+    },
+    "regression_randomforest": {
+      "rmse_log10": 0.45,
+      "mae_log10": 0.1548,
+      "r2": 0.5142,
+      "mae_rupiah": 626083067,
+      "rmse_rupiah": 3318504230
+    },
+    "regression_by_city": {
+      "Bali": {
+        "n": 7,
+        "mae_rupiah": 2291182970,
+        "r2": 0.4739
+      },
+      "Balikpapan": {
+        "n": 102,
+        "mae_rupiah": 679358516,
+        "r2": 0.731
+      },
+      "Bandar Lampung": {
+        "n": 112,
+        "mae_rupiah": 994361116,
+        "r2": 0.6324
+      },
+      "Bandung": {
+        "n": 191,
+        "mae_rupiah": 1582067013,
+        "r2": 0.1539
+      },
+      "Banjar": {
+        "n": 9,
+        "mae_rupiah": 570587413,
+        "r2": 0.6412
+      },
+      "Banjar Baru": {
+        "n": 14,
+        "mae_rupiah": 361002760,
+        "r2": -0.8616
+      },
+      "Banjarbaru": {
+        "n": 24,
+        "mae_rupiah": 114761550,
+        "r2": 0.2987
+      },
+      "Banjarmasin": {
+        "n": 19,
+        "mae_rupiah": 1065783749,
+        "r2": 0.8747
+      },
+      "Banten": {
+        "n": 13,
+        "mae_rupiah": 1423267002,
+        "r2": 0.3767
+      },
+      "Banyuasin": {
+        "n": 7,
+        "mae_rupiah": 235806565,
+        "r2": 0.6191
+      },
+      "Batam": {
+        "n": 102,
+        "mae_rupiah": 666732775,
+        "r2": 0.6946
+      },
+      "Batu": {
+        "n": 46,
+        "mae_rupiah": 566669932,
+        "r2": 0.8388
+      },
+      "Bau Bau": {
+        "n": 5,
+        "mae_rupiah": 148770578,
+        "r2": -0.9108
+      },
+      "Bekasi": {
+        "n": 400,
+        "mae_rupiah": 280840059,
+        "r2": 0.6793
+      },
+      "Bengkulu": {
+        "n": 7,
+        "mae_rupiah": 179226167,
+        "r2": -5.8403
+      },
+      "Binjai": {
+        "n": 10,
+        "mae_rupiah": 509214087,
+        "r2": 0.2947
+      },
+      "Bitung": {
+        "n": 7,
+        "mae_rupiah": 29662470,
+        "r2": 0.8487
+      },
+      "Blitar": {
+        "n": 28,
+        "mae_rupiah": 660864642,
+        "r2": 0.9033
+      },
+      "Bogor": {
+        "n": 261,
+        "mae_rupiah": 429530389,
+        "r2": 0.3885
+      },
+      "Bontang": {
+        "n": 8,
+        "mae_rupiah": 643652836,
+        "r2": -14.046
+      },
+      "Cilegon": {
+        "n": 100,
+        "mae_rupiah": 356241045,
+        "r2": 0.682
+      },
+      "Cimahi": {
+        "n": 32,
+        "mae_rupiah": 548756806,
+        "r2": -0.2968
+      },
+      "Cirebon": {
+        "n": 88,
+        "mae_rupiah": 602267849,
+        "r2": 0.8694
+      },
+      "Daerah Istimewa Yogyakarta": {
+        "n": 6,
+        "mae_rupiah": 192589129,
+        "r2": 0.7471
+      },
+      "Denpasar": {
+        "n": 58,
+        "mae_rupiah": 1208681804,
+        "r2": 0.6157
+      },
+      "Depok": {
+        "n": 303,
+        "mae_rupiah": 272602222,
+        "r2": 0.6873
+      },
+      "Dki Jakarta": {
+        "n": 9,
+        "mae_rupiah": 5369784700,
+        "r2": -0.1794
+      },
+      "Dumai": {
+        "n": 5,
+        "mae_rupiah": 123060661,
+        "r2": 0.2029
+      },
+      "Gunung Kidul": {
+        "n": 8,
+        "mae_rupiah": 28929360,
+        "r2": 0.4841
+      },
+      "Jakarta Barat": {
+        "n": 109,
+        "mae_rupiah": 1057086296,
+        "r2": 0.7164
+      },
+      "Jakarta Pusat": {
+        "n": 56,
+        "mae_rupiah": 6359166963,
+        "r2": 0.5485
+      },
+      "Jakarta Selatan": {
+        "n": 142,
+        "mae_rupiah": 3308114608,
+        "r2": 0.649
+      },
+      "Jakarta Timur": {
+        "n": 115,
+        "mae_rupiah": 1041418125,
+        "r2": 0.5739
+      },
+      "Jakarta Utara": {
+        "n": 110,
+        "mae_rupiah": 1416783309,
+        "r2": 0.6506
+      },
+      "Jambi": {
+        "n": 46,
+        "mae_rupiah": 290212810,
+        "r2": 0.5413
+      },
+      "Jayapura": {
+        "n": 12,
+        "mae_rupiah": 1184765868,
+        "r2": 0.6058
+      },
+      "Kabupaten Aceh Barat Daya": {
+        "n": 6,
+        "mae_rupiah": 1499596941,
+        "r2": 0.6258
+      },
+      "Kabupaten Aceh Selatan": {
+        "n": 5,
+        "mae_rupiah": 4494480292,
+        "r2": -40.8488
+      },
+      "Kabupaten Aceh Timur": {
+        "n": 6,
+        "mae_rupiah": 387539485,
+        "r2": 0.8284
+      },
+      "Kabupaten Badung": {
+        "n": 67,
+        "mae_rupiah": 3355967921,
+        "r2": 0.1849
+      },
+      "Kabupaten Bandung": {
+        "n": 407,
+        "mae_rupiah": 141750690,
+        "r2": 0.738
+      },
+      "Kabupaten Bandung Barat": {
+        "n": 255,
+        "mae_rupiah": 243189061,
+        "r2": 0.604
+      },
+      "Kabupaten Bangka": {
+        "n": 13,
+        "mae_rupiah": 517053770,
+        "r2": -2.54
+      },
+      "Kabupaten Bangka Barat": {
+        "n": 5,
+        "mae_rupiah": 263597446,
+        "r2": 0.9197
+      },
+      "Kabupaten Bangka Tengah": {
+        "n": 13,
+        "mae_rupiah": 276848361,
+        "r2": 0.7971
+      },
+      "Kabupaten Bangkalan": {
+        "n": 24,
+        "mae_rupiah": 429246555,
+        "r2": 0.8957
+      },
+      "Kabupaten Bangli": {
+        "n": 5,
+        "mae_rupiah": 3612662910,
+        "r2": 0.3508
+      },
+      "Kabupaten Banjar": {
+        "n": 14,
+        "mae_rupiah": 199246084,
+        "r2": 0.7762
+      },
+      "Kabupaten Banjarnegara": {
+        "n": 6,
+        "mae_rupiah": 2558230999,
+        "r2": -0.1916
+      },
+      "Kabupaten Bantul": {
+        "n": 39,
+        "mae_rupiah": 535564452,
+        "r2": 0.8364
+      },
+      "Kabupaten Banyuasin": {
+        "n": 16,
+        "mae_rupiah": 154131116,
+        "r2": 0.605
+      },
+      "Kabupaten Banyumas": {
+        "n": 98,
+        "mae_rupiah": 140567072,
+        "r2": 0.8633
+      },
+      "Kabupaten Banyuwangi": {
+        "n": 27,
+        "mae_rupiah": 255884714,
+        "r2": 0.2747
+      },
+      "Kabupaten Batang": {
+        "n": 26,
+        "mae_rupiah": 176324206,
+        "r2": 0.9318
+      },
+      "Kabupaten Bekasi": {
+        "n": 385,
+        "mae_rupiah": 187973274,
+        "r2": 0.8042
+      },
+      "Kabupaten Belitung": {
+        "n": 8,
+        "mae_rupiah": 1656788697,
+        "r2": 0.9851
+      },
+      "Kabupaten Biak Numfor": {
+        "n": 5,
+        "mae_rupiah": 217222967,
+        "r2": -0.4
+      },
+      "Kabupaten Bintan": {
+        "n": 7,
+        "mae_rupiah": 208129030,
+        "r2": 0.9481
+      },
+      "Kabupaten Blora": {
+        "n": 14,
+        "mae_rupiah": 787922122,
+        "r2": 0.6423
+      },
+      "Kabupaten Bogor": {
+        "n": 412,
+        "mae_rupiah": 168129602,
+        "r2": 0.8442
+      },
+      "Kabupaten Bojonegoro": {
+        "n": 75,
+        "mae_rupiah": 177437244,
+        "r2": 0.6293
+      },
+      "Kabupaten Bondowoso": {
+        "n": 15,
+        "mae_rupiah": 140877102,
+        "r2": 0.8823
+      },
+      "Kabupaten Bone": {
+        "n": 5,
+        "mae_rupiah": 139816197,
+        "r2": -2.1497
+      },
+      "Kabupaten Boyolali": {
+        "n": 60,
+        "mae_rupiah": 415237730,
+        "r2": 0.8644
+      },
+      "Kabupaten Brebes": {
+        "n": 36,
+        "mae_rupiah": 234496438,
+        "r2": 0.5146
+      },
+      "Kabupaten Buleleng": {
+        "n": 53,
+        "mae_rupiah": 1476627974,
+        "r2": 0.3938
+      },
+      "Kabupaten Buton Selatan": {
+        "n": 5,
+        "mae_rupiah": 1229475064,
+        "r2": -0.5328
+      },
+      "Kabupaten Ciamis": {
+        "n": 35,
+        "mae_rupiah": 279834461,
+        "r2": 0.7231
+      },
+      "Kabupaten Cianjur": {
+        "n": 46,
+        "mae_rupiah": 528765652,
+        "r2": 0.8219
+      },
+      "Kabupaten Cilacap": {
+        "n": 34,
+        "mae_rupiah": 429671093,
+        "r2": 0.7991
+      },
+      "Kabupaten Cirebon": {
+        "n": 58,
+        "mae_rupiah": 184042948,
+        "r2": 0.7463
+      },
+      "Kabupaten Deli Serdang": {
+        "n": 117,
+        "mae_rupiah": 493177669,
+        "r2": 0.628
+      },
+      "Kabupaten Demak": {
+        "n": 37,
+        "mae_rupiah": 261940298,
+        "r2": 0.6698
+      },
+      "Kabupaten Garut": {
+        "n": 62,
+        "mae_rupiah": 365367134,
+        "r2": 0.2402
+      },
+      "Kabupaten Gianyar": {
+        "n": 11,
+        "mae_rupiah": 4324019542,
+        "r2": 0.5128
+      },
+      "Kabupaten Gowa": {
+        "n": 83,
+        "mae_rupiah": 234321476,
+        "r2": 0.8081
+      },
+      "Kabupaten Gresik": {
+        "n": 272,
+        "mae_rupiah": 191294929,
+        "r2": 0.6538
+      },
+      "Kabupaten Grobogan": {
+        "n": 19,
+        "mae_rupiah": 940983356,
+        "r2": 0.9358
+      },
+      "Kabupaten Gunungkidul": {
+        "n": 6,
+        "mae_rupiah": 55221227,
+        "r2": 0.2881
+      },
+      "Kabupaten Indramayu": {
+        "n": 22,
+        "mae_rupiah": 551302579,
+        "r2": 0.7772
+      },
+      "Kabupaten Jember": {
+        "n": 108,
+        "mae_rupiah": 212774452,
+        "r2": 0.4186
+      },
+      "Kabupaten Jembrana": {
+        "n": 9,
+        "mae_rupiah": 3659931981,
+        "r2": 0.8281
+      },
+      "Kabupaten Jepara": {
+        "n": 17,
+        "mae_rupiah": 316152872,
+        "r2": 0.9085
+      },
+      "Kabupaten Jombang": {
+        "n": 46,
+        "mae_rupiah": 377213690,
+        "r2": -1.7936
+      },
+      "Kabupaten Kampar": {
+        "n": 10,
+        "mae_rupiah": 202690096,
+        "r2": -4.8897
+      },
+      "Kabupaten Karanganyar": {
+        "n": 51,
+        "mae_rupiah": 283407749,
+        "r2": 0.2479
+      },
+      "Kabupaten Karangasem": {
+        "n": 15,
+        "mae_rupiah": 2990301002,
+        "r2": 0.507
+      },
+      "Kabupaten Karawang": {
+        "n": 201,
+        "mae_rupiah": 214878186,
+        "r2": 0.8601
+      },
+      "Kabupaten Karimun": {
+        "n": 18,
+        "mae_rupiah": 199078648,
+        "r2": -9.7961
+      },
+      "Kabupaten Kediri": {
+        "n": 69,
+        "mae_rupiah": 143174800,
+        "r2": 0.5187
+      },
+      "Kabupaten Kendal": {
+        "n": 30,
+        "mae_rupiah": 115245437,
+        "r2": 0.5847
+      },
+      "Kabupaten Kepahiang": {
+        "n": 7,
+        "mae_rupiah": 2035741349,
+        "r2": -1.2021
+      },
+      "Kabupaten Klaten": {
+        "n": 83,
+        "mae_rupiah": 397789273,
+        "r2": 0.4255
+      },
+      "Kabupaten Klungkung": {
+        "n": 7,
+        "mae_rupiah": 2308636396,
+        "r2": -0.0478
+      },
+      "Kabupaten Kotawaringin Barat": {
+        "n": 8,
+        "mae_rupiah": 483081008,
+        "r2": -0.1763
+      },
+      "Kabupaten Kubu Raya": {
+        "n": 72,
+        "mae_rupiah": 127506577,
+        "r2": 0.9001
+      },
+      "Kabupaten Kudus": {
+        "n": 18,
+        "mae_rupiah": 67421024,
+        "r2": 0.4426
+      },
+      "Kabupaten Kulon Progo": {
+        "n": 9,
+        "mae_rupiah": 615167779,
+        "r2": -2.1094
+      },
+      "Kabupaten Kuningan": {
+        "n": 27,
+        "mae_rupiah": 959917146,
+        "r2": 0.9462
+      },
+      "Kabupaten Kupang": {
+        "n": 6,
+        "mae_rupiah": 377059051,
+        "r2": 0.697
+      },
+      "Kabupaten Kutai Kartanegara": {
+        "n": 5,
+        "mae_rupiah": 39933760,
+        "r2": -0.1721
+      },
+      "Kabupaten Lamongan": {
+        "n": 20,
+        "mae_rupiah": 109804398,
+        "r2": 0.8798
+      },
+      "Kabupaten Lampung Selatan": {
+        "n": 32,
+        "mae_rupiah": 1098550231,
+        "r2": 0.2419
+      },
+      "Kabupaten Lebak": {
+        "n": 127,
+        "mae_rupiah": 59211411,
+        "r2": 0.9716
+      },
+      "Kabupaten Lombok Barat": {
+        "n": 41,
+        "mae_rupiah": 574157457,
+        "r2": 0.7171
+      },
+      "Kabupaten Lombok Tengah": {
+        "n": 8,
+        "mae_rupiah": 13327173811,
+        "r2": -0.1456
+      },
+      "Kabupaten Lombok Utara": {
+        "n": 6,
+        "mae_rupiah": 3443518351,
+        "r2": -0.0324
+      },
+      "Kabupaten Lumajang": {
+        "n": 25,
+        "mae_rupiah": 164081836,
+        "r2": 0.4758
+      },
+      "Kabupaten Madiun": {
+        "n": 12,
+        "mae_rupiah": 90737824,
+        "r2": -1.6131
+      },
+      "Kabupaten Magelang": {
+        "n": 46,
+        "mae_rupiah": 69341103,
+        "r2": 0.703
+      },
+      "Kabupaten Magetan": {
+        "n": 30,
+        "mae_rupiah": 101847403,
+        "r2": 0.7012
+      },
+      "Kabupaten Majalengka": {
+        "n": 42,
+        "mae_rupiah": 2689902488,
+        "r2": 0.194
+      },
+      "Kabupaten Malang": {
+        "n": 138,
+        "mae_rupiah": 188133975,
+        "r2": 0.7641
+      },
+      "Kabupaten Manggarai Barat": {
+        "n": 6,
+        "mae_rupiah": 1292305538,
+        "r2": 0.4651
+      },
+      "Kabupaten Maros": {
+        "n": 72,
+        "mae_rupiah": 105213327,
+        "r2": 0.3467
+      },
+      "Kabupaten Minahasa": {
+        "n": 19,
+        "mae_rupiah": 263323881,
+        "r2": 0.036
+      },
+      "Kabupaten Minahasa Utara": {
+        "n": 16,
+        "mae_rupiah": 323906323,
+        "r2": -0.5351
+      },
+      "Kabupaten Mojokerto": {
+        "n": 28,
+        "mae_rupiah": 193595749,
+        "r2": -1.3614
+      },
+      "Kabupaten Morowali": {
+        "n": 5,
+        "mae_rupiah": 128505666,
+        "r2": 0.9139
+      },
+      "Kabupaten Muara Enim": {
+        "n": 6,
+        "mae_rupiah": 40881417,
+        "r2": 0.8782
+      },
+      "Kabupaten Muaro Jambi": {
+        "n": 20,
+        "mae_rupiah": 113136164,
+        "r2": 0.767
+      },
+      "Kabupaten Nganjuk": {
+        "n": 44,
+        "mae_rupiah": 179841796,
+        "r2": 0.7877
+      },
+      "Kabupaten Ngawi": {
+        "n": 14,
+        "mae_rupiah": 162074743,
+        "r2": 0.8389
+      },
+      "Kabupaten Ogan Ilir": {
+        "n": 5,
+        "mae_rupiah": 38015800,
+        "r2": 0.9885
+      },
+      "Kabupaten Padang Pariaman": {
+        "n": 9,
+        "mae_rupiah": 62048281,
+        "r2": -0.1874
+      },
+      "Kabupaten Pamekasan": {
+        "n": 5,
+        "mae_rupiah": 1137177947,
+        "r2": -0.0706
+      },
+      "Kabupaten Pandeglang": {
+        "n": 13,
+        "mae_rupiah": 275791182,
+        "r2": 0.9379
+      },
+      "Kabupaten Pangandaran": {
+        "n": 6,
+        "mae_rupiah": 381508088,
+        "r2": 0.8072
+      },
+      "Kabupaten Pasuruan": {
+        "n": 36,
+        "mae_rupiah": 161534364,
+        "r2": 0.7931
+      },
+      "Kabupaten Pati": {
+        "n": 40,
+        "mae_rupiah": 293925294,
+        "r2": 0.8617
+      },
+      "Kabupaten Pekalongan": {
+        "n": 14,
+        "mae_rupiah": 63752344,
+        "r2": -0.4192
+      },
+      "Kabupaten Pemalang": {
+        "n": 26,
+        "mae_rupiah": 529361292,
+        "r2": 0.3888
+      },
+      "Kabupaten Pesawaran": {
+        "n": 13,
+        "mae_rupiah": 4631542771,
+        "r2": -0.1149
+      },
+      "Kabupaten Pinrang": {
+        "n": 6,
+        "mae_rupiah": 176082160,
+        "r2": 0.5186
+      },
+      "Kabupaten Ponorogo": {
+        "n": 24,
+        "mae_rupiah": 504074705,
+        "r2": 0.8606
+      },
+      "Kabupaten Probolinggo": {
+        "n": 14,
+        "mae_rupiah": 115390187,
+        "r2": 0.7887
+      },
+      "Kabupaten Purbalingga": {
+        "n": 21,
+        "mae_rupiah": 413374655,
+        "r2": 0.5588
+      },
+      "Kabupaten Purwakarta": {
+        "n": 49,
+        "mae_rupiah": 471230700,
+        "r2": 0.8905
+      },
+      "Kabupaten Purworejo": {
+        "n": 8,
+        "mae_rupiah": 137246111,
+        "r2": 0.736
+      },
+      "Kabupaten Rembang": {
+        "n": 5,
+        "mae_rupiah": 91043113,
+        "r2": 0.9732
+      },
+      "Kabupaten Semarang": {
+        "n": 28,
+        "mae_rupiah": 284240799,
+        "r2": 0.7541
+      },
+      "Kabupaten Serang": {
+        "n": 105,
+        "mae_rupiah": 104799613,
+        "r2": 0.6955
+      },
+      "Kabupaten Sidoarjo": {
+        "n": 485,
+        "mae_rupiah": 190858470,
+        "r2": 0.6595
+      },
+      "Kabupaten Situbondo": {
+        "n": 13,
+        "mae_rupiah": 396618813,
+        "r2": 0.8567
+      },
+      "Kabupaten Sleman": {
+        "n": 62,
+        "mae_rupiah": 362332507,
+        "r2": 0.2564
+      },
+      "Kabupaten Sragen": {
+        "n": 52,
+        "mae_rupiah": 222805245,
+        "r2": 0.7736
+      },
+      "Kabupaten Subang": {
+        "n": 47,
+        "mae_rupiah": 424165487,
+        "r2": 0.5294
+      },
+      "Kabupaten Sukabumi": {
+        "n": 20,
+        "mae_rupiah": 46945713,
+        "r2": 0.8635
+      },
+      "Kabupaten Sukoharjo": {
+        "n": 95,
+        "mae_rupiah": 1325314294,
+        "r2": -98.6698
+      },
+      "Kabupaten Sumedang": {
+        "n": 51,
+        "mae_rupiah": 751314822,
+        "r2": 0.6994
+      },
+      "Kabupaten Tabanan": {
+        "n": 60,
+        "mae_rupiah": 4428306716,
+        "r2": 0.6997
+      },
+      "Kabupaten Takalar": {
+        "n": 7,
+        "mae_rupiah": 69921703,
+        "r2": 0.4202
+      },
+      "Kabupaten Tangerang": {
+        "n": 383,
+        "mae_rupiah": 239914655,
+        "r2": 0.8976
+      },
+      "Kabupaten Tanggamus": {
+        "n": 6,
+        "mae_rupiah": 1344000831,
+        "r2": 0.676
+      },
+      "Kabupaten Tasikmalaya": {
+        "n": 18,
+        "mae_rupiah": 87966982,
+        "r2": 0.4891
+      },
+      "Kabupaten Tegal": {
+        "n": 15,
+        "mae_rupiah": 48013712,
+        "r2": 0.6924
+      },
+      "Kabupaten Temanggung": {
+        "n": 22,
+        "mae_rupiah": 338575679,
+        "r2": 0.9756
+      },
+      "Kabupaten Tuban": {
+        "n": 22,
+        "mae_rupiah": 854090150,
+        "r2": 0.8808
+      },
+      "Kabupaten Tulungagung": {
+        "n": 39,
+        "mae_rupiah": 923424998,
+        "r2": 0.4063
+      },
+      "Kabupaten Wajo": {
+        "n": 5,
+        "mae_rupiah": 43884494,
+        "r2": 0.9247
+      },
+      "Kabupaten Wonogiri": {
+        "n": 18,
+        "mae_rupiah": 312967809,
+        "r2": 0.7667
+      },
+      "Kabupaten Wonosobo": {
+        "n": 14,
+        "mae_rupiah": 129928191,
+        "r2": 0.9673
+      },
+      "Kalimantan Barat": {
+        "n": 7,
+        "mae_rupiah": 269228958,
+        "r2": 0.3713
+      },
+      "Kalimantan Selatan": {
+        "n": 13,
+        "mae_rupiah": 518931862,
+        "r2": -2.0097
+      },
+      "Kalimantan Timur": {
+        "n": 9,
+        "mae_rupiah": 458877487,
+        "r2": 0.1182
+      },
+      "Kediri": {
+        "n": 38,
+        "mae_rupiah": 594235277,
+        "r2": 0.4346
+      },
+      "Kendari": {
+        "n": 20,
+        "mae_rupiah": 229261731,
+        "r2": 0.9518
+      },
+      "Kepulauan Riau": {
+        "n": 14,
+        "mae_rupiah": 404063306,
+        "r2": 0.7013
+      },
+      "Kota Waringin Timur": {
+        "n": 6,
+        "mae_rupiah": 90463353,
+        "r2": -1.2926
+      },
+      "Kupang": {
+        "n": 45,
+        "mae_rupiah": 242213307,
+        "r2": 0.8031
+      },
+      "Lampung": {
+        "n": 10,
+        "mae_rupiah": 144034884,
+        "r2": 0.8932
+      },
+      "Lampung Timur": {
+        "n": 9,
+        "mae_rupiah": 356757695,
+        "r2": 0.8723
+      },
+      "Langsa": {
+        "n": 5,
+        "mae_rupiah": 120173946,
+        "r2": 0.9706
+      },
+      "Lhokseumawe": {
+        "n": 7,
+        "mae_rupiah": 811789227,
+        "r2": -1.0306
+      },
+      "Madiun": {
+        "n": 35,
+        "mae_rupiah": 234516762,
+        "r2": 0.8943
+      },
+      "Magelang": {
+        "n": 34,
+        "mae_rupiah": 673978824,
+        "r2": 0.6371
+      },
+      "Makassar": {
+        "n": 237,
+        "mae_rupiah": 444003719,
+        "r2": 0.6555
+      },
+      "Malang": {
+        "n": 200,
+        "mae_rupiah": 791267616,
+        "r2": 0.3659
+      },
+      "Manado": {
+        "n": 57,
+        "mae_rupiah": 1511789948,
+        "r2": 0.6137
+      },
+      "Mataram": {
+        "n": 23,
+        "mae_rupiah": 319553170,
+        "r2": 0.8958
+      },
+      "Medan": {
+        "n": 140,
+        "mae_rupiah": 1401334622,
+        "r2": 0.3265
+      },
+      "Metro": {
+        "n": 15,
+        "mae_rupiah": 846154343,
+        "r2": 0.7782
+      },
+      "Mojokerto": {
+        "n": 36,
+        "mae_rupiah": 947463564,
+        "r2": 0.4659
+      },
+      "Nusa Tenggara Barat": {
+        "n": 7,
+        "mae_rupiah": 430389223,
+        "r2": 0.5939
+      },
+      "Nusa Tenggara Timur": {
+        "n": 5,
+        "mae_rupiah": 2164403763,
+        "r2": -11.4059
+      },
+      "Padang": {
+        "n": 41,
+        "mae_rupiah": 315716938,
+        "r2": 0.48
+      },
+      "Palangkaraya": {
+        "n": 9,
+        "mae_rupiah": 79571124,
+        "r2": 0.8089
+      },
+      "Palembang": {
+        "n": 202,
+        "mae_rupiah": 483770598,
+        "r2": 0.5108
+      },
+      "Palopo": {
+        "n": 8,
+        "mae_rupiah": 197181106,
+        "r2": 0.9008
+      },
+      "Palu": {
+        "n": 13,
+        "mae_rupiah": 313356501,
+        "r2": 0.8535
+      },
+      "Pangkal Pinang": {
+        "n": 25,
+        "mae_rupiah": 1056476416,
+        "r2": 0.6991
+      },
+      "Pasuruan": {
+        "n": 43,
+        "mae_rupiah": 1396715952,
+        "r2": -1.4947
+      },
+      "Pekalongan": {
+        "n": 48,
+        "mae_rupiah": 281028458,
+        "r2": 0.9621
+      },
+      "Pekanbaru": {
+        "n": 66,
+        "mae_rupiah": 603833720,
+        "r2": 0.2452
+      },
+      "Pematang Siantar": {
+        "n": 7,
+        "mae_rupiah": 105937652,
+        "r2": 0.9708
+      },
+      "Pontianak": {
+        "n": 44,
+        "mae_rupiah": 1096612815,
+        "r2": 0.6534
+      },
+      "Probolinggo": {
+        "n": 21,
+        "mae_rupiah": 1443673341,
+        "r2": 0.947
+      },
+      "Riau": {
+        "n": 9,
+        "mae_rupiah": 327050565,
+        "r2": 0.8758
+      },
+      "Salatiga": {
+        "n": 44,
+        "mae_rupiah": 1585496358,
+        "r2": 0.4774
+      },
+      "Samarinda": {
+        "n": 66,
+        "mae_rupiah": 725903295,
+        "r2": 0.5884
+      },
+      "Semarang": {
+        "n": 335,
+        "mae_rupiah": 441330817,
+        "r2": 0.6479
+      },
+      "Serang": {
+        "n": 249,
+        "mae_rupiah": 341959009,
+        "r2": 0.5508
+      },
+      "Singkawang": {
+        "n": 16,
+        "mae_rupiah": 171670788,
+        "r2": 0.95
+      },
+      "Solo": {
+        "n": 9,
+        "mae_rupiah": 505655589,
+        "r2": 0.9652
+      },
+      "Sukabumi": {
+        "n": 75,
+        "mae_rupiah": 1145211707,
+        "r2": 0.3827
+      },
+      "Sulawesi Selatan": {
+        "n": 7,
+        "mae_rupiah": 467891726,
+        "r2": 0.8813
+      },
+      "Sulawesi Tenggara": {
+        "n": 7,
+        "mae_rupiah": 425127989,
+        "r2": 0.9746
+      },
+      "Sulawesi Utara": {
+        "n": 8,
+        "mae_rupiah": 480085069,
+        "r2": 0.7394
+      },
+      "Sumatera Barat": {
+        "n": 10,
+        "mae_rupiah": 716462156,
+        "r2": 0.9744
+      },
+      "Sumatera Selatan": {
+        "n": 7,
+        "mae_rupiah": 4695861468,
+        "r2": 0.2024
+      },
+      "Sumatera Utara": {
+        "n": 10,
+        "mae_rupiah": 275829324,
+        "r2": 0.877
+      },
+      "Surabaya": {
+        "n": 392,
+        "mae_rupiah": 1236751220,
+        "r2": 0.7197
+      },
+      "Surakarta": {
+        "n": 57,
+        "mae_rupiah": 2675680806,
+        "r2": 0.5636
+      },
+      "Tangerang": {
+        "n": 302,
+        "mae_rupiah": 462516036,
+        "r2": 0.667
+      },
+      "Tangerang Selatan": {
+        "n": 387,
+        "mae_rupiah": 423735936,
+        "r2": 0.5625
+      },
+      "Tanjung Pinang": {
+        "n": 42,
+        "mae_rupiah": 164974139,
+        "r2": 0.7836
+      },
+      "Tarakan": {
+        "n": 7,
+        "mae_rupiah": 286296201,
+        "r2": 0.9909
+      },
+      "Tasikmalaya": {
+        "n": 49,
+        "mae_rupiah": 475590615,
+        "r2": 0.6206
+      },
+      "Tebing Tinggi": {
+        "n": 5,
+        "mae_rupiah": 263892224,
+        "r2": 0.9057
+      },
+      "Tegal": {
+        "n": 53,
+        "mae_rupiah": 1075373722,
+        "r2": 0.5482
+      },
+      "Tomohon": {
+        "n": 9,
+        "mae_rupiah": 457774484,
+        "r2": 0.9671
+      },
+      "Yogyakarta": {
+        "n": 65,
+        "mae_rupiah": 1896826807,
+        "r2": 0.1898
+      }
+    },
+    "classification_kategori": {
+      "accuracy": 0.8663,
+      "precision": 0.8663,
+      "recall": 0.8663,
+      "f1": 0.8663,
+      "confusion_matrix": [
+        [
+          5687,
+          855
+        ],
+        [
+          869,
+          5486
+        ]
+      ],
+      "labels": [
+        "Mahal",
+        "Murah"
+      ]
+    }
+  }
+}
