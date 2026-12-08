@@ -1,0 +1,212 @@
+{% extends "admin_base.html" %}
+{% block title %}Dashboard Admin | Rumah Point{% endblock %}
+{% block page_crumb %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-accent" href="/admin/properti?aksi=tambah">+ Tambah Data Properti</a>
+<a class="button button-secondary" href="/admin/pengguna">Kelola Pengguna</a>
+{% endblock %}
+
+{% block content %}
+<section
+  class="freshness-banner {% if kesegaran.tersedia and kesegaran.sinkron %}freshness-banner--sync{% elif kesegaran.tersedia %}freshness-banner--stale{% else %}freshness-banner--neutral{% endif %}"
+  aria-label="Status kesegaran dataset terhadap model">
+  <div class="freshness-copy">
+    <div class="freshness-head">
+      {% if kesegaran.tersedia and kesegaran.sinkron %}
+      <span class="badge badge--success">Sinkron</span>
+      <strong>Dataset sinkron dengan model produksi</strong>
+      {% elif kesegaran.tersedia %}
+      <span class="badge badge--amber">Perlu Tinjauan</span>
+      <strong>Dataset berbeda {{ kesegaran.selisih|abs|angka }} baris dari model terakhir</strong>
+      {% else %}
+      <span class="badge badge--neutral">Belum Ada Metadata</span>
+      <strong>Dokumentasi model belum tersedia</strong>
+      {% endif %}
+    </div>
+    <p class="freshness-desc">
+      {% if kesegaran.tersedia and kesegaran.sinkron %}
+      Total dataset di SQLite ({{ dataset.total|angka }} baris) sama dengan jumlah data latih pada pelatihan terakhir
+      ({{ kesegaran.dibuat_pada|tanggal }}).
+      {% elif kesegaran.tersedia %}
+      SQLite saat ini memuat {{ dataset.total|angka }} baris, sedangkan model terakhir dilatih dengan
+      {{ kesegaran.baris_dilatih|angka }} baris ({{ kesegaran.dibuat_pada|tanggal }}, selisih
+      {{ '+' if kesegaran.selisih > 0 else '' }}{{ kesegaran.selisih|angka }} baris).
+      {% else %}
+      Berkas <code>dokumentasi.json</code> tidak ditemukan sehingga perbandingan jumlah baris latih belum dapat dihitung.
+      {% endif %}
+    </p>
+  </div>
+  <div class="freshness-action">
+    <a class="button button-secondary button-sm" href="/admin/model">Status Model &rarr;</a>
+  </div>
+</section>
+
+<section class="kpi-grid" aria-label="Ringkasan metrik utama">
+  <article class="kpi-card">
+    <p class="kpi-label">Data Properti</p>
+    <p class="kpi-value">{{ dataset.total|angka }}</p>
+    <p class="kpi-meta">{{ dataset.manual_web|angka }} manual-web &middot; {{ dataset.murah|angka }} Murah / {{ dataset.mahal|angka }} Mahal</p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Pengguna Terdaftar</p>
+    <p class="kpi-value">{{ akun.total|angka }}</p>
+    <p class="kpi-meta">{{ akun.aktif|angka }} aktif &middot; {{ akun.nonaktif|angka }} nonaktif &middot; {{ akun.admin|angka }} admin</p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Prediksi Tersimpan</p>
+    <p class="kpi-value">{{ prediksi.total|angka }}</p>
+    <p class="kpi-meta">
+      {{ prediksi.pengguna|angka }} pengguna unik &middot; {{ sesi.sesi_aktif|angka }} sesi aktif
+      {% if sesi.sesi_sinyal_berubah %}
+      &middot; {{ sesi.sesi_sinyal_berubah|angka }} sinyal berubah
+      {% endif %}
+    </p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Cakupan Kota</p>
+    <p class="kpi-value">{{ dataset.kota|angka }}</p>
+    <p class="kpi-meta">{{ dataset.kota_aktif|angka }} kota aktif terdaftar</p>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Aktivitas terbaru">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Prediksi Terbaru</h2>
+        <p class="panel-sub">
+          5 riwayat terakhir
+          {% if prediksi.terakhir %}&middot; terakhir {{ prediksi.terakhir|tanggal }}{% endif %}
+        </p>
+      </div>
+      <a class="panel-link" href="/admin/riwayat">Lihat semua &rarr;</a>
+    </div>
+
+    {% if prediksi_terbaru %}
+    <div class="table-wrap">
+      <table class="data-table data-table--compact">
+        <thead>
+          <tr>
+            <th>Pengguna</th>
+            <th>Lokasi</th>
+            <th class="num">Estimasi</th>
+            <th>Kategori</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in prediksi_terbaru %}
+          <tr>
+            <td>
+              <strong>{{ r.username or 'Pengguna' }}</strong>
+              <span class="cell-sub">{{ r.email or '—' }}</span>
+            </td>
+            <td>
+              {{ r.lokasi }}
+              <span class="cell-sub">{{ r.luas_m2|desimal(1) }} m&sup2; &middot; {{ r.created_at|tanggal }}</span>
+            </td>
+            <td class="num">
+              <strong>{{ r.estimasi_harga|rupiah_pendek }}</strong>
+              {% if r.confidence is not none %}
+              <span class="cell-sub">Keyakinan {{ r.confidence|persen(0) }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.kategori_harga == 'Murah' %}
+              <span class="badge badge--success">Murah</span>
+              {% elif r.kategori_harga == 'Mahal' %}
+              <span class="badge badge--amber">Mahal</span>
+              {% else %}
+              <span class="badge badge--neutral">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v5l3 2"></path>
+        </svg>
+      </div>
+      <h3>Belum ada riwayat prediksi</h3>
+      <p>Riwayat prediksi yang dikirim oleh pengguna aplikasi akan muncul di sini.</p>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Pengguna Terbaru</h2>
+        <p class="panel-sub">5 akun terakhir yang terdaftar</p>
+      </div>
+      <a class="panel-link" href="/admin/pengguna">Lihat semua &rarr;</a>
+    </div>
+
+    {% if pengguna_terbaru %}
+    <div class="table-wrap">
+      <table class="data-table data-table--compact">
+        <thead>
+          <tr>
+            <th>Akun</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Terdaftar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in pengguna_terbaru %}
+          <tr>
+            <td>
+              <strong>{{ u.username }}</strong>
+              <span class="cell-sub">{{ u.email }}</span>
+            </td>
+            <td>
+              {% if u.role == 'admin' %}
+              <span class="badge badge--amber">Admin</span>
+              {% else %}
+              <span class="badge badge--neutral">User</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if u.is_active %}
+              <span class="badge badge--success">Aktif</span>
+              {% else %}
+              <span class="badge badge--danger">Nonaktif</span>
+              {% endif %}
+            </td>
+            <td>
+              <span>{{ u.created_at|tanggal }}</span>
+              {% if u.last_login_at %}
+              <span class="cell-sub">Login: {{ u.last_login_at|tanggal }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      <h3>Belum ada akun terdaftar</h3>
+      <p>Daftar akun baru akan muncul di panel ini.</p>
+    </div>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

@@ -18,7 +18,7 @@ for jalur in (BASE, AKAR):
     if jalur not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
         sys.path.insert(0, jalur)
 
-from admin_panel import create_admin_blueprint  # noqa: E402
+from admin_panel import create_admin_blueprint, render_dashboard  # noqa: E402
 from database.auth import (BATAS_DAFTAR_IP, BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP,  # noqa: E402
                            BATAS_REFRESH_IP, STATUS_DAUR_ULANG, STATUS_NONAKTIF,
                            STATUS_OK, STATUS_PENGGUNAAN_ULTANG, ambil_user,
@@ -794,15 +794,7 @@ def logout():
 @app.get("/admin")
 @login_required
 def index():
-    con = db()
-    rows = con.execute(
-        "SELECT * FROM properti ORDER BY id DESC LIMIT 100").fetchall()
-    stats = ringkasan_dataset(con)
-    count = stats["total"]
-    cities = city_options(con)
-    con.close()
-    return render_template("admin.html", rows=rows, cities=cities, count=count,
-                           stats=stats)
+    return render_dashboard(ADMIN_DEPS)
 
 
 @app.post("/properti")
@@ -1259,7 +1251,7 @@ def stats():
     })
 
 
-app.register_blueprint(create_admin_blueprint({
+ADMIN_DEPS = {
     "db": db,
     "login_required": login_required,
     "admin_required": admin_required,
@@ -1270,7 +1262,8 @@ app.register_blueprint(create_admin_blueprint({
     "ringkasan_dataset": ringkasan_dataset,
     "load_dokumentasi": load_dok,
     "ROOT": AKAR,
-}))
+}
+app.register_blueprint(create_admin_blueprint(ADMIN_DEPS))
 
 
 if __name__ == "__main__":
