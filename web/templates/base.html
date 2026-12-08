@@ -31,8 +31,6 @@
         {% if session.get('admin') %}
           <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} class="is-active" aria-current="page"{% endif %}>Dashboard</a>
           <a class="nav-cta" href="{{ url_for('logout') }}">Keluar</a>
-        {% else %}
-          <a class="nav-cta" href="{{ url_for('login') }}">Masuk admin</a>
         {% endif %}
       </nav>
     </div>
@@ -51,8 +49,6 @@
         <a href="{{ url_for('landing') }}#cara-kerja">Cara kerja</a>
         {% if session.get('admin') %}
         <a href="{{ url_for('index') }}">Dashboard dataset</a>
-        {% else %}
-        <a href="{{ url_for('login') }}">Masuk admin</a>
         {% endif %}
       </span>
     </div>

@@ -21,11 +21,11 @@
     </nav>
     <p class="kicker">Dokumentasi model</p>
     <h1>Cara Rumah Point menghitung perkiraan harga.</h1>
-    <p class="lead">Halaman ini menjelaskan dengan bahasa sederhana: data apa yang dipakai, bagaimana model bekerja, seberapa akurat hasilnya, dan kapan hasilnya perlu dibaca dengan hati-hati. Detail teknis disediakan di bagian akhir.</p>
+    <p class="lead">Pelajari data yang digunakan, cara kerja model, hasil pengujian, serta batasan yang perlu dipertimbangkan. Ringkasan ditujukan untuk semua pembaca; catatan teknis tersedia di bagian akhir.</p>
     <div class="meta-row">
       <span class="chip">Diperbarui {{ dibuat_pada }}</span>
       <span class="chip">Random Forest</span>
-      <span class="chip">{{ dok.evaluasi_jujur.uji_bersih|angka }} data pengujian</span>
+      <span class="chip">{{ dok.evaluasi_jujur.uji_bersih|angka }} data uji</span>
     </div>
 
     {% if segar is sameas false %}
@@ -58,7 +58,7 @@
         <dd>{{ cakupan.aman_n_ge_100 }} dari {{ cakupan.entitas_asset }}</dd>
       </div>
     </dl>
-    <p class="stat-note">Angka kategori dan selisih diukur pada data pengujian yang tidak dipakai saat pelatihan.</p>
+    <p class="stat-note">Semua angka kategori dan selisih harga diukur pada data uji yang tidak digunakan saat pelatihan.</p>
   </div>
 </header>
 
@@ -86,7 +86,7 @@
 
         <div class="callout callout--neutral">
           <strong>Singkatnya.</strong>
-          Model memakai {{ baris_latih|angka }} data rumah di {{ dok.ringkasan.nama_lokasi }} kota. Pada data pengujian, sekitar {{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }} tebakan kategori benar. Separuh perkiraan harga berbeda paling banyak {{ galat.p50|desimal(2) }} kali dari harga asli. Hasilnya tetap perkiraan, bukan harga pasti.
+          Model menggunakan {{ baris_latih|angka }} data rumah dari {{ dok.ringkasan.nama_lokasi }} kota. Pada data uji, {{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }} kategori diprediksi dengan benar. Untuk separuh data uji, perkiraan harga berjarak paling banyak {{ galat.p50|desimal(2) }} kali dari harga aktual. Hasil ini tetap perkiraan, bukan harga pasti.
         </div>
 
         <div class="summary-answers">
@@ -108,12 +108,12 @@
       <section class="doc-section" id="mengapa-rf">
         <p class="section-label">02 / Model</p>
         <h2>Kenapa memilih Random Forest?</h2>
-        <p>Random Forest adalah kumpulan banyak pohon keputusan. Setiap pohon melihat kombinasi data yang sedikit berbeda, lalu hasilnya digabungkan. Cara ini membuat perkiraan lebih stabil daripada hanya memakai satu pohon.</p>
+        <p>Random Forest menggabungkan hasil dari banyak pohon keputusan. Setiap pohon mempelajari bagian data yang berbeda, lalu hasilnya dirangkum untuk membuat perkiraan atau menentukan kategori.</p>
         <ul class="reason-list">
-          <li>Bisa membaca angka dan nama wilayah sekaligus.</li>
-          <li>Tidak mudah goyah oleh nilai yang ekstrem.</li>
-          <li>Cukup cepat dilatih di komputer biasa.</li>
-          <li>Bisa menunjukkan data mana yang paling memengaruhi hasil.</li>
+          <li>Dapat mempelajari hubungan yang kompleks antara fitur rumah dan harga.</li>
+          <li>Dapat digunakan untuk memperkirakan angka maupun menentukan kategori.</li>
+          <li>Hasilnya dapat dibandingkan dengan beberapa algoritma lain melalui pengujian yang sama.</li>
+          <li>Kontribusi fitur dapat diringkas untuk membantu menjelaskan model.</li>
         </ul>
 
         <div class="callout callout--neutral">
@@ -141,7 +141,7 @@
       <section class="doc-section" id="data">
         <p class="section-label">03 / Data</p>
         <h2>Data yang dipakai.</h2>
-        <p>Model belajar dari data properti yang dikumpulkan dari enam sumber. Setelah dibersihkan, data yang dipakai berisi {{ baris_latih|angka }} rumah dari {{ dok.ringkasan.nama_lokasi }} kota.</p>
+        <p>Model dilatih menggunakan data properti dari enam sumber. Setelah dibersihkan, data yang digunakan mencakup {{ baris_latih|angka }} rumah dari {{ dok.ringkasan.nama_lokasi }} kota.</p>
 
         <div class="source-grid">
           <div>
@@ -194,10 +194,10 @@
         <p>Sebelum dipakai, data melewati beberapa tahap agar lebih konsisten.</p>
         <ol class="workflow">
           <li><span class="workflow-number">1</span><span>Menggabungkan data dari enam sumber.</span></li>
-          <li><span class="workflow-number">2</span><span>Membersihkan data yang tidak masuk akal, seperti luas terlalu kecil atau harga tidak wajar, lalu mengisi nilai yang kosong dengan nilai tengah.</span></li>
-          <li><span class="workflow-number">3</span><span>Membagi data menjadi 80% untuk belajar dan 20% untuk diuji.</span></li>
+          <li><span class="workflow-number">2</span><span>Menyaring data yang tidak masuk akal, seperti luas terlalu kecil atau harga tidak wajar, lalu menangani nilai kosong sesuai aturan pemrosesan.</span></li>
+          <li><span class="workflow-number">3</span><span>Membagi data: 80% untuk pelatihan dan 20% untuk pengujian.</span></li>
         </ol>
-        <p>Pembagian 80/20 membuat model diuji pada data yang belum pernah dilihat saat belajar. Ini cara kami mengukur apakah model benar-benar bisa memperkirakan, bukan hanya menghafal data.</p>
+        <p>Dengan pembagian ini, model diuji pada data yang belum pernah dilihat selama pelatihan. Hasil pengujian memberi gambaran kemampuan model pada data baru, bukan hanya pada data yang sudah dipelajari.</p>
 
         <div class="callout">
           <strong>Mengapa batasnya 100 rumah?</strong>
@@ -255,7 +255,7 @@
 
         <div class="callout callout--danger">
           <strong>Cara membaca angka ini.</strong>
-          Semakin kecil angka pengali, semakin dekat perkiraan dengan harga asli. Untuk mencakup 90% data pengujian, selisihnya bisa mencapai sekitar {{ galat.p90|desimal(2) }}&times;. Rentang &plusmn;25% di aplikasi hanya mencakup {{ galat.pita_25_persen_tertutup|desimal(2) }}% harga asli, jadi gunakan hasil sebagai gambaran awal, bukan patokan transaksi.
+          Angka pengali menunjukkan jarak perkiraan dari harga aktual; semakin dekat ke 1&times;, semakin dekat hasilnya. Pada 9 dari 10 data uji, jaraknya paling banyak sekitar {{ galat.p90|desimal(2) }}&times;. Rentang &plusmn;25% yang ditampilkan aplikasi mencakup {{ galat.pita_25_persen_tertutup|desimal(2) }}% harga aktual pada pengujian ini. Gunakan hasil sebagai gambaran awal, bukan patokan transaksi.
         </div>
 
         <p>Untuk pertanyaan Murah atau Mahal, sekitar {{ dok.ringkasan.klasifikasi_bersih.accuracy|persen(2) }} tebakan benar pada data pengujian.</p>

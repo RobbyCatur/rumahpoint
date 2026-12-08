@@ -20,6 +20,7 @@ tmp/
 core.*
 journal/
 node_modules/
+/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 
 # Model terlatih: ±1,5 GB di disk, tidak pernah cocok dengan blob git.
 # Hanya hidup di server + cadangan terpisah (lihat docs/DEPLOY-VPS.md).
