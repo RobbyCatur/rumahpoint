@@ -31,8 +31,7 @@ class _FakeRepository implements PredictionRepository {
     required String lokasi,
     required String provinsi,
     required bool lokasiDidukung,
-  }) async =>
-      (prediction: null, failure: null);
+  }) async => (prediction: null, failure: null);
 
   @override
   Future<({List<Prediction> history, Failure? failure})> getHistory() async =>
@@ -72,7 +71,7 @@ final _fake = Prediction(
 
 class _FakeController extends PredictionController {
   _FakeController(PredictionState seed)
-      : super(_FakeRepository(), GetPredictionHistory(_FakeRepository())) {
+    : super(_FakeRepository(), GetPredictionHistory(_FakeRepository())) {
     state = seed;
   }
 }
@@ -89,7 +88,8 @@ Widget _wrap(Widget child) {
   return ProviderScope(
     overrides: [
       predictionControllerProvider.overrideWith(
-        (ref) => _FakeController(PredictionState(current: _fake, history: [_fake])),
+        (ref) =>
+            _FakeController(PredictionState(current: _fake, history: [_fake])),
       ),
     ],
     child: MaterialApp(home: child),
@@ -97,34 +97,41 @@ Widget _wrap(Widget child) {
 }
 
 void main() {
-  testWidgets('ResultScreen menampilkan harga, rentang, dan keyakinan',
-      (tester) async {
+  testWidgets('ResultScreen menampilkan harga, rentang, dan keyakinan', (
+    tester,
+  ) async {
     await tester.pumpWidget(_wrap(const ResultScreen()));
     await tester.pumpAndSettle();
 
     expect(find.text('Rp 1.520.000.000'), findsOneWidget);
-    expect(find.textContaining('Rentang:'), findsOneWidget);
-    expect(find.text('95,2%'), findsOneWidget);
-    expect(find.text('Jakarta Selatan'), findsWidgets);
+    expect(
+      find.text('Rentang Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
+      findsOneWidget,
+    );
+    expect(find.text('Tinggi · 95,2%'), findsOneWidget);
+    expect(find.text('Di atas median'), findsOneWidget);
+    expect(find.text('Jakarta Selatan, DKI Jakarta'), findsOneWidget);
   });
 
-  testWidgets('HistoryScreen menampilkan kartu riwayat dan filter',
-      (tester) async {
+  testWidgets('HistoryScreen menampilkan kartu riwayat dan filter', (
+    tester,
+  ) async {
     await tester.pumpWidget(_wrap(const HistoryScreen()));
     await tester.pumpAndSettle();
 
     expect(find.text('Jakarta Selatan, DKI Jakarta'), findsOneWidget);
-    expect(find.text('Rp 1,52 Miliar'), findsOneWidget);
-    expect(find.text('1 hasil'), findsOneWidget);
+    expect(find.text('Rp 1.520.000.000'), findsOneWidget);
+    expect(find.text('1 dari 1 estimasi'), findsOneWidget);
     expect(find.text('Filter'), findsOneWidget);
-    expect(find.text('12 Sep 2025'), findsOneWidget);
-    // Badge kategori & header bulan.
-    expect(find.byIcon(Icons.trending_up_rounded), findsOneWidget);
+    expect(find.text('120 m² · 3 KT · 2 KM'), findsOneWidget);
+    expect(find.text('Mahal'), findsOneWidget);
+    expect(find.byTooltip('Bagikan hasil'), findsOneWidget);
     expect(find.text('September 2025'), findsOneWidget);
   });
 
-  testWidgets('HistoryScreen mengelompokkan per bulan dan filter kategori',
-      (tester) async {
+  testWidgets('HistoryScreen mengelompokkan per bulan dan filter kategori', (
+    tester,
+  ) async {
     final murahLama = Prediction(
       luasM2: 60,
       luasBangunan: 45,
@@ -158,16 +165,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Dua grup bulan tampil, badge Murah pakai ikon turun.
+    // Dua grup bulan tampil beserta kategori masing-masing estimasi.
     expect(find.text('September 2025'), findsOneWidget);
     expect(find.text('Agustus 2025'), findsOneWidget);
-    expect(find.text('2 hasil'), findsOneWidget);
-    expect(find.byIcon(Icons.trending_down_rounded), findsOneWidget);
+    expect(find.text('2 dari 2 estimasi'), findsOneWidget);
+    expect(find.text('Murah'), findsOneWidget);
+    expect(find.text('Mahal'), findsOneWidget);
 
     // Filter kategori Murah: hanya item Bekasi yang tampil.
     await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
-    expect(find.text('Filter Riwayat'), findsOneWidget);
+    expect(find.text('Filter riwayat'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Murah'));
     await tester.pumpAndSettle();
@@ -175,6 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Filter (1)'), findsOneWidget);
+    expect(find.text('1 dari 2 estimasi'), findsOneWidget);
     expect(find.text('Bekasi, Jawa Barat'), findsOneWidget);
     expect(find.text('Jakarta Selatan, DKI Jakarta'), findsNothing);
     expect(find.text('September 2025'), findsNothing);
@@ -189,49 +198,61 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Filter'), findsOneWidget);
-    expect(find.text('2 hasil'), findsOneWidget);
+    expect(find.text('2 dari 2 estimasi'), findsOneWidget);
     expect(find.text('September 2025'), findsOneWidget);
     expect(find.text('Agustus 2025'), findsOneWidget);
   });
 
   testWidgets(
-      'ProfileScreen: Card User statis (tidak navigasi) dan menu Informasi Pribadi & Sandi membuka PersonalInfoScreen',
-      (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(
-            FakeAuthRepository.masuk(
-              nama: 'Budi Santoso',
-              email: 'budi@rumahpoint.id',
+    'ProfileScreen membuka informasi pribadi dari kartu akun dan menu',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(
+              FakeAuthRepository.masuk(
+                nama: 'Budi Santoso',
+                email: 'budi@rumahpoint.id',
+              ),
             ),
-          ),
-          userRepositoryProvider.overrideWithValue(_FakeUserRepository()),
-        ],
-        child: const MaterialApp(home: ProfileScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+            userRepositoryProvider.overrideWithValue(_FakeUserRepository()),
+          ],
+          child: const MaterialApp(home: ProfileScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Budi Santoso'), findsOneWidget);
-    expect(find.text('budi@rumahpoint.id'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('budi@rumahpoint.id'), findsOneWidget);
 
-    // Mengetuk nama maupun email pada Card User tidak membuka PersonalInfoScreen.
-    await tester.tap(find.text('Budi Santoso'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PersonalInfoScreen), findsNothing);
-    expect(find.byType(ProfileScreen), findsOneWidget);
+      // Seluruh kartu akun membuka informasi pribadi, termasuk nama dan email.
+      await tester.tap(find.text('Budi Santoso'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+      expect(find.text('Nama'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('budi@rumahpoint.id'), findsOneWidget);
 
-    await tester.tap(find.text('budi@rumahpoint.id'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PersonalInfoScreen), findsNothing);
-    expect(find.byType(ProfileScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
-    // Mengetuk menu 'Informasi Pribadi & Sandi' membuka PersonalInfoScreen.
-    await tester.ensureVisible(find.text('Informasi Pribadi & Sandi'));
-    await tester.tap(find.text('Informasi Pribadi & Sandi'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PersonalInfoScreen), findsOneWidget);
-    expect(find.text('Ringkasan Informasi'), findsOneWidget);
-  });
+      await tester.tap(find.text('budi@rumahpoint.id'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Informasi pribadi'));
+      await tester.tap(find.text('Informasi pribadi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('budi@rumahpoint.id'), findsOneWidget);
+      expect(find.text('Ganti sandi'), findsOneWidget);
+    },
+  );
 }

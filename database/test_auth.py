@@ -1,4 +1,4 @@
-"""Uji skema auth (migrasi 008-010) + helper database/auth.py.
+"""Uji skema auth (migrasi 008-012) + helper database/auth.py.
 
 Jalankan: pytest database/test_auth.py -q
 DB dibuat sementara (tmp_path), properti.db sungguhan tidak disentuh.
@@ -296,6 +296,14 @@ def test_bersihkan_percobaan_lama(con):
     con.execute("UPDATE percobaan_auth SET mulai=mulai-86400*2")
     con.commit()
     assert auth.bersihkan_percobaan(con) == 1
+
+
+def test_bersihkan_kode_email_lama(con):
+    auth.buat_kode_email(con, "kode@example.com", auth.PURPOSE_DAFTAR)
+    assert auth.bersihkan_kode_email(con) == 0  # kode baru masih dipakai
+    con.execute("UPDATE kode_email SET created_at=datetime('now','-3 days')")
+    con.commit()
+    assert auth.bersihkan_kode_email(con) == 1
 
 
 def test_sesi_menyimpan_sinyal_pertama_dan_terakhir(con):

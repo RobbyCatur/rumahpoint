@@ -46,7 +46,7 @@ class AuthController extends StateNotifier<AuthState> {
     return null;
   }
 
-  Future<Failure?> daftar({
+  Future<({Failure? failure, String? emailVerifikasi})> daftar({
     required String username,
     required String email,
     required String password,
@@ -56,10 +56,77 @@ class AuthController extends StateNotifier<AuthState> {
       email: email,
       password: password,
     );
+    if (!mounted) {
+      return (failure: hasil.failure, emailVerifikasi: null);
+    }
+    if (hasil.session != null) {
+      state = AuthState.masuk(hasil.session!.user);
+    }
+    return (
+      failure: hasil.failure,
+      emailVerifikasi: hasil.emailVerifikasi,
+    );
+  }
+
+  Future<Failure?> verifikasiEmail({
+    required String email,
+    required String code,
+  }) async {
+    final hasil = await _repository.verifyEmail(email: email, code: code);
     if (!mounted) return hasil.failure;
-    if (hasil.session == null) return hasil.failure;
-    state = AuthState.masuk(hasil.session!.user);
-    return null;
+    if (hasil.session != null) {
+      state = AuthState.masuk(hasil.session!.user);
+      return null;
+    }
+    return hasil.failure;
+  }
+
+  Future<Failure?> kirimUlangKode({
+    required String email,
+    String purpose = 'daftar',
+  }) {
+    return _repository.resendCode(email: email, purpose: purpose);
+  }
+
+  Future<Failure?> mintaResetSandi({required String email}) {
+    return _repository.requestPasswordReset(email: email);
+  }
+
+  Future<Failure?> resetSandi({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    return _repository.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+    );
+  }
+
+  /// Ganti sandi akun aktif. Berhasil berarti semua sesi dicabut server,
+  /// termasuk sesi di perangkat ini.
+  Future<Failure?> gantiSandi({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final failure = await _repository.changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+    );
+    if (!mounted) return failure;
+    if (failure == null) state = const AuthState.keluar();
+    return failure;
+  }
+
+  Future<Failure?> masukGoogle() async {
+    final hasil = await _repository.loginWithGoogle();
+    if (!mounted) return hasil.failure;
+    if (hasil.session != null) {
+      state = AuthState.masuk(hasil.session!.user);
+      return null;
+    }
+    return hasil.failure;
   }
 
   Future<void> keluar() async {

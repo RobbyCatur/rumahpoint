@@ -144,18 +144,23 @@ void main() {
     await tester.tap(find.text('Terapkan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada hasil'), findsOneWidget);
+    expect(find.text('Tidak ada yang cocok'), findsOneWidget);
     expect(
-      find.text('Tidak ada riwayat yang cocok dengan filter atau pencarianmu.'),
+      find.text(
+        'Tidak ada riwayat yang sesuai dengan pencarian atau filter aktif.',
+      ),
       findsOneWidget,
     );
+    expect(find.text('0 dari 1 estimasi'), findsOneWidget);
+    expect(find.text('Filter (1)'), findsOneWidget);
     expect(find.text('Jakarta Selatan, DKI Jakarta'), findsNothing);
 
     await tester.tap(find.text('Atur ulang filter'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada hasil'), findsNothing);
+    expect(find.text('Tidak ada yang cocok'), findsNothing);
     expect(find.text('Jakarta Selatan, DKI Jakarta'), findsOneWidget);
+    expect(find.text('1 dari 1 estimasi'), findsOneWidget);
     expect(find.text('Filter'), findsOneWidget);
   });
 
@@ -174,7 +179,7 @@ void main() {
 
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(find.text('Filter Riwayat'), findsOneWidget);
+    expect(find.text('Filter riwayat'), findsOneWidget);
     expect(find.text('Semua tanggal'), findsOneWidget);
   });
 }

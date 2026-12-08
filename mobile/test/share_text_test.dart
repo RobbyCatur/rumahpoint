@@ -41,7 +41,10 @@ void main() {
     });
 
     test('hanya lokasi bila provinsi kosong', () {
-      expect(predictionLocationLabel(_prediction(provinsi: '')), 'Jakarta Selatan');
+      expect(
+        predictionLocationLabel(_prediction(provinsi: '')),
+        'Jakarta Selatan',
+      );
     });
   });
 
@@ -49,10 +52,16 @@ void main() {
     test('memuat harga, rentang, kategori, dan keyakinan', () {
       final teks = shareCaption(_prediction());
 
-      expect(teks, contains('Estimasi RumahPoint — Jakarta Selatan, DKI Jakarta'));
-      expect(teks, contains('Harga wajar: Rp 1.520.000.000'));
-      expect(teks, contains('Rentang ±25%: Rp 1,14 Miliar – Rp 1,90 Miliar'));
-      expect(teks, contains('Kategori: Mahal (keyakinan 95,2%)'));
+      expect(
+        teks,
+        contains('Estimasi RumahPoint: Jakarta Selatan, DKI Jakarta'),
+      );
+      expect(teks, contains('Perkiraan harga: Rp 1.520.000.000'));
+      expect(
+        teks,
+        contains('Rentang ±25%: Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
+      );
+      expect(teks, contains('Kategori: Mahal (keyakinan model 95,2%)'));
       expect(teks, contains('Luas tanah 120 m² · Bangunan 98 m²'));
       expect(teks, contains('3 kamar tidur · 2 kamar mandi · Bekas'));
       expect(teks, contains('bukan penilaian resmi'));
@@ -60,12 +69,10 @@ void main() {
     });
 
     test('tidak mencantumkan baris rentang bila datanya kosong', () {
-      final teks = shareCaption(
-        _prediction(rentangBawah: '', rentangAtas: ''),
-      );
+      final teks = shareCaption(_prediction(rentangBawah: '', rentangAtas: ''));
 
       expect(teks, isNot(contains('Rentang')));
-      expect(teks, contains('Harga wajar: Rp 1.520.000.000'));
+      expect(teks, contains('Perkiraan harga: Rp 1.520.000.000'));
     });
 
     test('subjek menyebut lokasi', () {

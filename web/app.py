@@ -20,13 +20,26 @@ for jalur in (BASE, AKAR):
         sys.path.insert(0, jalur)
 
 from admin_panel import create_admin_blueprint, render_dashboard  # noqa: E402
-from database.auth import (BATAS_DAFTAR_IP, BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP,  # noqa: E402
-                           BATAS_REFRESH_IP, STATUS_DAUR_ULANG, STATUS_NONAKTIF,
-                           STATUS_OK, STATUS_PENGGUNAAN_ULTANG, ambil_user,
-                           baca_access_token, batas_percobaan, buat_user, cabut_sesi,
-                           cabut_sesi_id, cabut_sesi_lain, daftar_sesi, ganti_sandi,
-                           hapus_percobaan, kedaluarsa_refresh, masuk, pastikan_admin,
-                           sandi_benar, tukar_refresh_token, verifikasi)
+from database.auth import (BATAS_DAFTAR_IP, BATAS_GOOGLE_IP,  # noqa: E402
+                           BATAS_KIRIM_KODE_EMAIL, BATAS_KIRIM_KODE_IP,
+                           BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP, BATAS_LUPA_EMAIL,
+                           BATAS_LUPA_IP, BATAS_REFRESH_IP,
+                           BATAS_VERIFIKASI_EMAIL, BATAS_VERIFIKASI_IP,
+                           KODE_KEDALUARSA, KODE_OK, KODE_SALAH,
+                           KODE_TERLALU_BANYAK, KODE_TIDAK_ADA,
+                           PURPOSE_DAFTAR, PURPOSE_KODE, PURPOSE_LUPA_SANDI,
+                           RE_EMAIL, STATUS_BELUM_VERIFIKASI, STATUS_DAUR_ULANG,
+                           STATUS_NONAKTIF, STATUS_OK, STATUS_PENGGUNAAN_ULTANG,
+                           ambil_user, baca_access_token, batas_percobaan,
+                           buat_kode_email, buat_user, buat_user_google, buka_sesi,
+                           cabut_sesi, cabut_sesi_id, cabut_sesi_lain,
+                           cari_user_google, cek_kode_email, daftar_sesi,
+                           ganti_sandi, hapus_percobaan, kedaluarsa_refresh, masuk,
+                           pastikan_admin, sandi_benar, tandai_email_terverifikasi,
+                           tautkan_google, tukar_refresh_token, verifikasi)
+from google_auth import (GoogleAuthConfigError, GoogleAuthError,  # noqa: E402
+                         verifikasi_id_token)
+from mailer import MailError, kirim_kode_email  # noqa: E402
 
 DB = os.getenv("RP_DB", os.path.join(BASE, "..", "database", "properti.db"))
 DOK_JSON = os.path.join(BASE, "static", "dokumentasi", "dokumentasi.json")
@@ -1095,11 +1108,13 @@ def users_reset_password(uid):
 
 
 # ------------------------------------------------- API auth JWT hybrid (Fase 2)
-# Kontrak: docs/RENCANA-EKSEKUSI.md §4. Di luar kontrak: /auth/register langsung
-# membuka sesi, supaya mobile tidak perlu login dua kali setelah mendaftar.
+# Kontrak: docs/RENCANA-EKSEKUSI.md §4. Register tidak langsung membuka sesi:
+# kode 6 digit dikirim ke email, lalu /auth/verify-email menerbitkan token.
 
 @app.post("/auth/register")
 def auth_register():
+    """Daftar akun + kirim kode verifikasi. Belum membuka sesi sampai email
+    dikonfirmasi lewat /auth/verify-email."""
     p = payload()
     sandi = p.get("password", "")
     con = db()
@@ -1109,13 +1124,224 @@ def auth_register():
         con.close()
         return batas
     try:
-        user = buat_user(con, p.get("username"), p.get("email"), sandi)
+        user = buat_user(con, p.get("username"), p.get("email"), sandi,
+                         email_verified=False)
     except ValueError as e:
         con.close()
         return jsonify({"error": str(e)}), 400
-    _, data = masuk(con, user["email"], sandi, *sinyal_perangkat())
+    try:
+        kode = buat_kode_email(con, user["email"], PURPOSE_DAFTAR, ip_klien())
+        kirim_kode_email(user["email"], kode, PURPOSE_DAFTAR)
+    except MailError:
+        # Jangan tinggalkan akun setengah jadi yang menghalangi percobaan ulang.
+        con.execute("DELETE FROM users WHERE id=? AND email_verified_at IS NULL",
+                    (user["id"],))
+        con.execute("DELETE FROM kode_email WHERE email=? AND purpose=?",
+                    (user["email"], PURPOSE_DAFTAR))
+        con.commit()
+        con.close()
+        return jsonify({"error": "Email verifikasi gagal dikirim. "
+                                 "Periksa konfigurasi email server."}), 503
     con.close()
-    return jsonify(data), 201
+    return jsonify({
+        "status": "verifikasi_dikirim",
+        "email": user["email"],
+        "pesan": "Kode verifikasi sudah dikirim ke email Anda.",
+    }), 201
+
+
+@app.post("/auth/verify-email")
+def auth_verify_email():
+    """Verifikasi kode pendaftaran lalu buka sesi."""
+    p = payload()
+    email = (p.get("email") or "").strip().lower()
+    kode = (p.get("kode") or "").strip()
+    con = db()
+    batas = (kena_batas(con, f"verif-email:{email}", BATAS_VERIFIKASI_EMAIL,
+                        "terlalu banyak percobaan verifikasi; coba lagi nanti")
+             or kena_batas(con, f"verif-ip:{ip_klien()}", BATAS_VERIFIKASI_IP,
+                           "terlalu banyak percobaan verifikasi dari jaringan ini"))
+    if batas:
+        con.close()
+        return batas
+    user = ambil_user(con, email=email) if email else None
+    if user is None:
+        con.close()
+        return jsonify({"error": "kode verifikasi tidak sah"}), 400
+    if user["email_verified_at"]:
+        con.close()
+        return jsonify({"error": "email sudah terverifikasi; silakan masuk"}), 400
+    status, sisa = cek_kode_email(con, email, PURPOSE_DAFTAR, kode)
+    if status != KODE_OK:
+        con.close()
+        pesan = {
+            KODE_TERLALU_BANYAK: "terlalu banyak percobaan; minta kode baru",
+            KODE_KEDALUARSA: "kode sudah kedaluwarsa; minta kode baru",
+            KODE_SALAH: f"kode salah; sisa {sisa} percobaan",
+            KODE_TIDAK_ADA: "kode tidak ditemukan; minta kode baru",
+        }.get(status, "kode verifikasi tidak sah")
+        return jsonify({"error": pesan}), 400
+    if not user["is_active"]:
+        con.close()
+        return jsonify({"error": "akun dinonaktifkan"}), 403
+    user = tandai_email_terverifikasi(con, user["id"])
+    data = buka_sesi(con, user, *sinyal_perangkat())
+    con.close()
+    return jsonify(data)
+
+
+def _validasi_email(email):
+    return bool(email and RE_EMAIL.fullmatch(email))
+
+
+@app.post("/auth/resend-code")
+def auth_resend_code():
+    """Kirim ulang kode verifikasi pendaftaran atau reset sandi.
+
+    Respons selalu generik agar tidak membocorkan email mana yang terdaftar.
+    """
+    p = payload()
+    email = (p.get("email") or "").strip().lower()
+    purpose = (p.get("purpose") or PURPOSE_DAFTAR).strip()
+    if purpose not in PURPOSE_KODE:
+        return jsonify({"error": "purpose tidak dikenal"}), 400
+    if not _validasi_email(email):
+        return jsonify({"error": "format email tidak sah"}), 400
+    con = db()
+    batas = (kena_batas(con, f"kirim-kode:{email}", BATAS_KIRIM_KODE_EMAIL,
+                        "terlalu banyak permintaan kode; coba lagi nanti")
+             or kena_batas(con, f"kirim-kode-ip:{ip_klien()}", BATAS_KIRIM_KODE_IP,
+                           "terlalu banyak permintaan kode dari jaringan ini")
+             or kena_batas(con, f"jeda-kirim:{email}:{purpose}", (1, 60),
+                           "tunggu sebentar sebelum meminta kode lagi"))
+    if batas:
+        con.close()
+        return batas
+    user = ambil_user(con, email=email)
+    boleh = user is not None and (
+        (purpose == PURPOSE_DAFTAR and not user["email_verified_at"])
+        or (purpose == PURPOSE_LUPA_SANDI and user["email_verified_at"]))
+    if boleh:
+        try:
+            kode = buat_kode_email(con, email, purpose, ip_klien())
+            kirim_kode_email(email, kode, purpose)
+        except MailError:
+            app.logger.warning("Pengiriman kode email gagal untuk %s", email)
+    con.close()
+    return jsonify({"status": "dikirim_jika_terdaftar"})
+
+
+@app.post("/auth/forgot-password")
+def auth_forgot_password():
+    """Minta kode reset. Selalu 200 generik, baik email terdaftar maupun tidak."""
+    p = payload()
+    email = (p.get("email") or "").strip().lower()
+    if not _validasi_email(email):
+        return jsonify({"error": "format email tidak sah"}), 400
+    con = db()
+    batas = (kena_batas(con, f"lupa:{email}", BATAS_LUPA_EMAIL,
+                        "terlalu banyak permintaan reset; coba lagi nanti")
+             or kena_batas(con, f"lupa-ip:{ip_klien()}", BATAS_LUPA_IP,
+                           "terlalu banyak permintaan reset dari jaringan ini")
+             or kena_batas(con, f"jeda-lupa:{email}", (1, 60),
+                           "tunggu sebentar sebelum meminta kode lagi"))
+    if batas:
+        con.close()
+        return batas
+    user = ambil_user(con, email=email)
+    if user is not None and user["email_verified_at"] and user["is_active"]:
+        try:
+            kode = buat_kode_email(con, email, PURPOSE_LUPA_SANDI, ip_klien())
+            kirim_kode_email(email, kode, PURPOSE_LUPA_SANDI)
+        except MailError:
+            app.logger.warning("Pengiriman kode reset gagal untuk %s", email)
+    con.close()
+    return jsonify({"status": "dikirim_jika_terdaftar",
+                    "pesan": "Jika email terdaftar, kode reset sudah dikirim."})
+
+
+@app.post("/auth/reset-password")
+def auth_reset_password():
+    """Reset sandi dengan kode email. Semua sesi perangkat dicabut."""
+    p = payload()
+    email = (p.get("email") or "").strip().lower()
+    kode = (p.get("kode") or "").strip()
+    sandi_baru = p.get("password_baru", "")
+    if not _validasi_email(email):
+        return jsonify({"error": "format email tidak sah"}), 400
+    con = db()
+    batas = (kena_batas(con, f"reset:{email}", BATAS_VERIFIKASI_EMAIL,
+                        "terlalu banyak percobaan reset; coba lagi nanti")
+             or kena_batas(con, f"reset-ip:{ip_klien()}", BATAS_VERIFIKASI_IP,
+                           "terlalu banyak percobaan reset dari jaringan ini"))
+    if batas:
+        con.close()
+        return batas
+    status, sisa = cek_kode_email(con, email, PURPOSE_LUPA_SANDI, kode)
+    if status != KODE_OK:
+        con.close()
+        pesan = {
+            KODE_TERLALU_BANYAK: "terlalu banyak percobaan; minta kode baru",
+            KODE_KEDALUARSA: "kode sudah kedaluwarsa; minta kode baru",
+            KODE_SALAH: f"kode salah; sisa {sisa} percobaan",
+            KODE_TIDAK_ADA: "kode tidak sah atau sudah dipakai",
+        }.get(status, "kode tidak sah")
+        return jsonify({"error": pesan}), 400
+    try:
+        ganti_sandi(con, email, sandi_baru)
+    except ValueError as e:
+        con.close()
+        return jsonify({"error": str(e)}), 400
+    con.close()
+    return jsonify({"status": "ok",
+                    "catatan": "sandi diganti; semua sesi perangkat dicabut"})
+
+
+@app.post("/auth/google")
+def auth_google():
+    """Tukar Google ID token menjadi sesi RumahPoint."""
+    con = db()
+    batas = kena_batas(con, f"google-ip:{ip_klien()}", BATAS_GOOGLE_IP,
+                       "terlalu banyak percobaan masuk Google")
+    if batas:
+        con.close()
+        return batas
+    try:
+        info = verifikasi_id_token((payload().get("id_token") or "").strip())
+    except GoogleAuthConfigError as e:
+        con.close()
+        return jsonify({"error": str(e)}), 503
+    except GoogleAuthError as e:
+        con.close()
+        return jsonify({"error": str(e)}), 401
+    email = info["email"].strip().lower()
+    sub = info["sub"]
+    user = cari_user_google(con, sub)
+    if user is None:
+        user = ambil_user(con, email=email)
+        if user is not None:
+            if user["role"] == "admin":
+                con.close()
+                return jsonify({"error": "akun admin harus masuk dengan sandi"}), 409
+            if user["google_sub"] and user["google_sub"] != sub:
+                con.close()
+                return jsonify({"error": "email sudah terhubung ke akun Google lain"}), 409
+            user = tautkan_google(con, user["id"], sub)
+            if not user["email_verified_at"]:
+                user = tandai_email_terverifikasi(con, user["id"])
+        else:
+            try:
+                user = buat_user_google(
+                    con, sub, email, info.get("name") or info.get("given_name"))
+            except ValueError as e:
+                con.close()
+                return jsonify({"error": str(e)}), 400
+    if not user["is_active"]:
+        con.close()
+        return jsonify({"error": "akun dinonaktifkan"}), 403
+    data = buka_sesi(con, user, *sinyal_perangkat())
+    con.close()
+    return jsonify(data)
 
 
 @app.post("/auth/login")
@@ -1136,6 +1362,10 @@ def auth_login():
     con.close()
     if status == STATUS_OK:
         return jsonify(data)
+    if status == STATUS_BELUM_VERIFIKASI:
+        return jsonify({"error": "email belum diverifikasi",
+                        "code": "email_belum_diverifikasi",
+                        "email": email}), 403
     if status == STATUS_NONAKTIF:
         return jsonify({"error": "akun dinonaktifkan"}), 403
     return jsonify({"error": "email atau kata sandi salah"}), 401

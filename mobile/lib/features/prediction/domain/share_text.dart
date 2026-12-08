@@ -21,12 +21,12 @@ String shareSubject(Prediction p) =>
 /// sebagai ringkasan saat gambar tidak dirender.
 String shareCaption(Prediction p) {
   final baris = <String>[
-    'Estimasi RumahPoint — ${predictionLocationLabel(p)}',
+    'Estimasi RumahPoint: ${predictionLocationLabel(p)}',
     '',
-    'Harga wajar: ${formatRupiah(p.estimasiHarga)}',
+    'Perkiraan harga: ${formatRupiah(p.estimasiHarga)}',
     if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty)
-      'Rentang ±25%: ${p.rentangBawah} – ${p.rentangAtas}',
-    'Kategori: ${p.kategori} (keyakinan ${formatPersen(p.confidence)})',
+      'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
+    'Kategori: ${p.kategori} (keyakinan model ${formatPersen(p.confidence)})',
     '',
     'Luas tanah ${formatLuas(p.luasM2)} m² · '
         'Bangunan ${formatLuas(p.luasBangunan)} m²',

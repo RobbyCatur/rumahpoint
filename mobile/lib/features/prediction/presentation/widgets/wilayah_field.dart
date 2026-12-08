@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_widgets.dart';
 import '../../../../theme.dart';
 import '../../data/services/wilayah_service.dart';
 import '../../domain/entities/wilayah.dart';
@@ -24,7 +25,7 @@ class WilayahField extends ConsumerStatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    this.label = 'WILAYAH PROPERTI',
+    this.label = 'Lokasi properti',
     this.showGpsButton = true,
     this.enabled = true,
     this.placeholder = 'Pilih kabupaten/kota',
@@ -52,11 +53,11 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
     if (!mounted) return;
     setState(() => _mencariLokasi = false);
     if (hasil == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Lokasi tidak dapat diambil. Aktifkan GPS/izin lokasi atau pilih manual.'),
-        ),
+      showAppSnackBar(
+        context,
+        'Lokasi tidak dapat diambil. Aktifkan GPS dan izin lokasi, atau '
+        'pilih wilayah secara manual.',
+        danger: true,
       );
       return;
     }
@@ -82,77 +83,74 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
           children: [
-            if (widget.label.isEmpty)
-              const Spacer()
-            else
-              Expanded(child: _SectionLabel(widget.label)),
-            if (widget.showGpsButton) ...[
-              _mencariLokasi
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: SizedBox(
+            Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: tone.textMuted,
+              ),
+            ),
+            if (widget.showGpsButton)
+              TextButton.icon(
+                onPressed: _mencariLokasi ? null : _detect,
+                style: TextButton.styleFrom(
+                  foregroundColor: tone.link,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(44, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: _mencariLokasi
+                    ? SizedBox(
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: tone.link,
                         ),
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 4, bottom: 2),
-                      child: InkWell(
-                        onTap: _detect,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 4),
-                          child: Row(
-                            children: [
-                              Icon(Icons.my_location_rounded,
-                                  size: 15, color: tone.link),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Gunakan Lokasi Saat Ini',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: tone.link,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-            ],
+                      )
+                    : const Icon(Icons.my_location_rounded, size: 16),
+                label: const Text(
+                  'Lokasi saat ini',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
           ],
         ),
+        const SizedBox(height: 4),
         Opacity(
           opacity: widget.enabled ? 1 : 0.6,
           child: InkWell(
             onTap: widget.enabled ? _openPicker : null,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.field),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: tone.surface,
-                border: Border.all(color: tone.border),
-                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: tone.borderStrong),
+                borderRadius: BorderRadius.circular(AppRadius.field),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.location_on_outlined,
-                      size: 20, color: tone.textMuted),
+                  Icon(
+                    Icons.location_on_outlined,
+                    size: 20,
+                    color: tone.textMuted,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      w == null ? widget.placeholder : '${w.nama}, ${w.provinsi}',
+                      w == null
+                          ? widget.placeholder
+                          : '${w.nama}, ${w.provinsi}',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 14.5,
                         fontWeight: w == null
                             ? FontWeight.w400
                             : FontWeight.w600,
@@ -161,8 +159,10 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
                     ),
                   ),
                   if (widget.enabled)
-                    Icon(Icons.keyboard_arrow_down_rounded,
-                        color: tone.textMuted),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: tone.textMuted,
+                    ),
                 ],
               ),
             ),
@@ -170,7 +170,12 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
         ),
         if (w != null && !w.didukung) ...[
           const SizedBox(height: 10),
-          const _AccuracyNote(),
+          const AppNote(
+            message:
+                'Data latih untuk wilayah ini masih terbatas, jadi '
+                'estimasi bisa kurang akurat.',
+            tone: AppNoteTone.warning,
+          ),
         ],
       ],
     );
@@ -209,13 +214,13 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
     final step2 = _provinsi != null;
     final items = step2
         ? widget.data
-            .firstWhere((p) => p.nama == _provinsi!.nama)
-            .kabupatenKota
-            .where((k) => k.nama.toLowerCase().contains(_query.toLowerCase()))
-            .toList()
+              .firstWhere((p) => p.nama == _provinsi!.nama)
+              .kabupatenKota
+              .where((k) => k.nama.toLowerCase().contains(_query.toLowerCase()))
+              .toList()
         : widget.data
-            .where((p) => p.nama.toLowerCase().contains(_query.toLowerCase()))
-            .toList();
+              .where((p) => p.nama.toLowerCase().contains(_query.toLowerCase()))
+              .toList();
 
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
@@ -225,7 +230,9 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
         final tone = AppTone.of(context);
         return Material(
           color: tone.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
@@ -234,12 +241,12 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: tone.border,
+                  color: tone.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                padding: const EdgeInsets.fromLTRB(12, 10, 20, 0),
                 child: Row(
                   children: [
                     if (step2)
@@ -251,14 +258,16 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                         }),
                         color: tone.textMuted,
                         icon: const Icon(Icons.arrow_back_rounded),
-                        tooltip: 'Kembali ke provinsi',
-                      ),
+                        tooltip: 'Kembali ke daftar provinsi',
+                      )
+                    else
+                      const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        step2 ? _provinsi!.nama : 'Pilih Provinsi',
+                        step2 ? _provinsi!.nama : 'Pilih provinsi',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                           color: tone.text,
                         ),
                       ),
@@ -267,35 +276,36 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                 child: TextField(
                   controller: _searchCtrl,
                   style: TextStyle(color: tone.text, fontSize: 14),
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: step2
-                        ? 'Cari kabupaten/kota...'
-                        : 'Cari provinsi...',
-                    hintStyle:
-                        TextStyle(color: tone.textMuted, fontSize: 14),
-                    prefixIcon:
-                        Icon(Icons.search_rounded, size: 20, color: tone.textMuted),
+                    hintText: step2 ? 'Cari kabupaten/kota' : 'Cari provinsi',
+                    hintStyle: TextStyle(color: tone.textMuted, fontSize: 14),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: tone.textMuted,
+                    ),
                     filled: true,
-                    fillColor: tone.border,
+                    fillColor: tone.surfaceAlt,
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.field),
                       borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadius.field),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          BorderSide(color: AppColors.amber, width: 1.6),
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                      borderSide: BorderSide(color: tone.accent, width: 1.6),
                     ),
                   ),
                 ),
@@ -303,8 +313,10 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
               Expanded(
                 child: items.isEmpty
                     ? Center(
-                        child: Text('Tidak ditemukan.',
-                            style: TextStyle(color: tone.textMuted)),
+                        child: Text(
+                          'Tidak ada wilayah yang cocok',
+                          style: TextStyle(color: tone.textMuted),
+                        ),
                       )
                     : ListView.builder(
                         controller: scrollCtrl,
@@ -323,16 +335,21 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                                   title: Text(
                                     p.nama,
                                     style: TextStyle(
-                                        color: tone.text, fontSize: 15),
+                                      color: tone.text,
+                                      fontSize: 15,
+                                    ),
                                   ),
                                   subtitle: Text(
                                     '${p.kabupatenKota.length} kab/kota',
                                     style: TextStyle(
-                                        fontSize: 11, color: tone.textMuted),
+                                      fontSize: 11,
+                                      color: tone.textMuted,
+                                    ),
                                   ),
                                   trailing: Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: tone.textMuted),
+                                    Icons.chevron_right_rounded,
+                                    color: tone.textMuted,
+                                  ),
                                   onTap: () => setState(() {
                                     _provinsi = p;
                                     _query = '';
@@ -344,7 +361,8 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                             );
                           }
                           final k = items[i] as KabupatenKota;
-                          final aktif = widget.selected?.nama == k.nama &&
+                          final aktif =
+                              widget.selected?.nama == k.nama &&
                               widget.selected?.provinsi == k.provinsi;
                           return Column(
                             children: [
@@ -360,14 +378,22 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                                         : FontWeight.w500,
                                   ),
                                 ),
-                                trailing: k.didukung
+                                trailing: aktif
+                                    ? Icon(
+                                        Icons.check_rounded,
+                                        size: 20,
+                                        color: tone.accent,
+                                      )
+                                    : k.didukung
                                     ? null
                                     : Tooltip(
-                                        message: 'Data wilayah ini belum cukup',
+                                        message:
+                                            'Data latih wilayah ini masih terbatas',
                                         child: Icon(
-                                            Icons.info_outline_rounded,
-                                            size: 16,
-                                            color: tone.accent),
+                                          Icons.info_outline_rounded,
+                                          size: 17,
+                                          color: tone.textMuted,
+                                        ),
                                       ),
                                 onTap: () => Navigator.pop(context, k),
                               ),
@@ -381,59 +407,6 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Catatan akurasi bila cakupan data latih wilayah belum cukup.
-class _AccuracyNote extends StatelessWidget {
-  const _AccuracyNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: tone.tintBg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: tone.tintText),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Model belum punya cukup data untuk wilayah ini — '
-              'estimasi bisa kurang akurat.',
-              style: TextStyle(fontSize: 12, color: tone.tintText),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1,
-          color: AppTone.of(context).textMuted,
-        ),
-      ),
     );
   }
 }

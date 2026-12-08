@@ -17,5 +17,8 @@ class LocalFailure extends Failure {
 
 /// Kegagalan jaringan / server cloud.
 class NetworkFailure extends Failure {
-  const NetworkFailure(super.message);
+  const NetworkFailure(super.message, {this.code});
+
+  /// Kode mesin dari backend, mis. `email_belum_diverifikasi`.
+  final String? code;
 }

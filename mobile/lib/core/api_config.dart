@@ -22,6 +22,19 @@ const String mlBaseUrl = String.fromEnvironment(
   defaultValue: 'https://ml.soraven.web.id',
 );
 
+/// Client ID Web OAuth Google. Di Android nilai ini dipakai sebagai
+/// `serverClientId` supaya Google mengembalikan ID token yang bisa diverifikasi
+/// backend. Di Flutter Web nilai ini dipakai sebagai `clientId`.
+const String googleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue: '',
+);
+
+const String googleWebClientId = String.fromEnvironment(
+  'GOOGLE_WEB_CLIENT_ID',
+  defaultValue: '',
+);
+
 /// Ringkasan alamat yang benar-benar dipakai build ini.
 ///
 /// Dicetak sekali saat debug supaya salah-alamat (mis. lupa `--dart-define`

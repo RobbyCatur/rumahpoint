@@ -21,8 +21,10 @@ class _LokasiPalsu extends LocationService {
 /// `batas.json` (±2 MB) tidak pernah selesai dimuat di dalam zona
 /// fake-async `testWidgets`, jadi dibaca lewat `runAsync` lalu disuntik
 /// ke provider; logika poligonnya tetap yang asli.
-Future<List<Override>> _siapkanWilayah(WidgetTester tester,
-    {required bool gps}) async {
+Future<List<Override>> _siapkanWilayah(
+  WidgetTester tester, {
+  required bool gps,
+}) async {
   final batas = await tester.runAsync(WilayahService.loadBatas);
   return [
     gpsPriorityProvider.overrideWith((ref) => gps),
@@ -32,8 +34,9 @@ Future<List<Override>> _siapkanWilayah(WidgetTester tester,
 }
 
 void main() {
-  testWidgets('SettingsScreen dapat mengubah gpsPriorityProvider',
-      (tester) async {
+  testWidgets('SettingsScreen dapat mengubah gpsPriorityProvider', (
+    tester,
+  ) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -47,8 +50,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final gpsToggle =
-        find.widgetWithText(SwitchListTile, 'Prioritaskan Lokasi GPS');
+    final gpsToggle = find.byType(Switch);
     expect(gpsToggle, findsOneWidget);
 
     await tester.tap(gpsToggle);
@@ -58,82 +60,83 @@ void main() {
   });
 
   testWidgets(
-      'GPS aktif → wilayah terisi hasil poligon GPS dan pilihan manual dikunci',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: await _siapkanWilayah(tester, gps: true),
-        child: const MaterialApp(home: RegionPreferenceScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+    'GPS aktif → wilayah terisi hasil poligon GPS dan pilihan manual dikunci',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: await _siapkanWilayah(tester, gps: true),
+          child: const MaterialApp(home: RegionPreferenceScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Malang, Jawa Timur'), findsWidgets);
-    // Saat terkunci, panah dropdown dan tombol GPS tidak dirender.
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
-    expect(find.text('Gunakan Lokasi Saat Ini'), findsNothing);
-  });
-
-  testWidgets(
-      'GPS nonaktif → placeholder tampil dan bottom sheet provinsi→kab/kota bisa dipakai',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          gpsPriorityProvider.overrideWith((ref) => false),
-        ],
-        child: const MaterialApp(home: RegionPreferenceScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Pilih wilayah'), findsOneWidget);
-
-    await tester.tap(find.text('Pilih wilayah'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih Provinsi'), findsOneWidget);
-
-    // Langkah 2: provinsi → kab/kota (sama seperti form di Beranda).
-    await tester.tap(find.text('Jawa Timur').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Kabupaten Malang'), findsOneWidget);
-
-    await tester.tap(find.text('Kabupaten Malang'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kabupaten Malang, Jawa Timur'), findsOneWidget);
-  });
+      expect(find.text('Malang, Jawa Timur'), findsWidgets);
+      // Saat terkunci, panah dropdown dan tombol GPS tidak dirender.
+      expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
+      expect(find.text('Gunakan Lokasi Saat Ini'), findsNothing);
+    },
+  );
 
   testWidgets(
-      'RegionPreferenceScreen bereaksi saat gpsPriorityProvider berubah secara dinamis',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final container = ProviderContainer(
-      overrides: await _siapkanWilayah(tester, gps: false),
-    );
-    addTearDown(container.dispose);
+    'GPS nonaktif → placeholder tampil dan bottom sheet provinsi→kab/kota bisa dipakai',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: RegionPreferenceScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+          child: const MaterialApp(home: RegionPreferenceScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Pilih wilayah'), findsOneWidget);
+      expect(find.text('Pilih kabupaten/kota'), findsOneWidget);
 
-    container.read(gpsPriorityProvider.notifier).state = true;
-    await tester.pumpAndSettle();
-    expect(find.text('Malang, Jawa Timur'), findsWidgets);
+      await tester.tap(find.text('Pilih kabupaten/kota'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih provinsi'), findsOneWidget);
 
-    container.read(gpsPriorityProvider.notifier).state = false;
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih wilayah'), findsOneWidget);
-  });
+      // Langkah 2: provinsi → kab/kota (sama seperti form di Beranda).
+      await tester.tap(find.text('Jawa Timur').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Kabupaten Malang'), findsOneWidget);
+
+      await tester.tap(find.text('Kabupaten Malang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kabupaten Malang, Jawa Timur'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RegionPreferenceScreen bereaksi saat gpsPriorityProvider berubah secara dinamis',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer(
+        overrides: await _siapkanWilayah(tester, gps: false),
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: RegionPreferenceScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pilih kabupaten/kota'), findsOneWidget);
+
+      container.read(gpsPriorityProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Malang, Jawa Timur'), findsWidgets);
+
+      container.read(gpsPriorityProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih kabupaten/kota'), findsOneWidget);
+    },
+  );
 }

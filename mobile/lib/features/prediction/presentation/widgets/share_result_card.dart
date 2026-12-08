@@ -51,7 +51,7 @@ class ShareResultCard extends StatelessWidget {
                   children: [
                     const Expanded(
                       child: Text(
-                        'HARGA WAJAR (FAIR MARKET)',
+                        'PERKIRAAN HARGA',
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -79,7 +79,7 @@ class ShareResultCard extends StatelessWidget {
                 ),                if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(
-                    'Rentang ±25%: ${p.rentangBawah} – ${p.rentangAtas}',
+                    'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppColors.muted,
@@ -315,7 +315,8 @@ class _WarningNote extends StatelessWidget {
           SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Data latih wilayah ini masih sedikit — estimasi bisa kurang akurat.',
+              'Data latih wilayah ini masih sedikit, jadi estimasi bisa '
+              'kurang akurat.',
               style: TextStyle(
                 fontSize: 10,
                 height: 1.35,

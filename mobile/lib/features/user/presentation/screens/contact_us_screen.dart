@@ -1,333 +1,126 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/ui/app_widgets.dart';
+import '../../../../theme.dart';
+import '../../../../screens/report_issue_screen.dart';
 
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({super.key});
 
+  static const _repo = 'github.com/RobbyCatur/rumahpoint';
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDark ? const Color(0xFF0F172A) : const Color(0xFFF9FAFB);
-    final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF334155) : Colors.grey.shade200;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : Colors.black54;
-
+    final tone = AppTone.of(context);
     return Scaffold(
-      backgroundColor: backgroundColor,
-      appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-        elevation: 0,
-        iconTheme: IconThemeData(color: textColor),
-        title: Text(
-          'Hubungi Kami',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            color: isDark ? Colors.white12 : Colors.grey.withValues(alpha: 0.15),
-            height: 1,
-          ),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      appBar: AppBar(title: const Text('Tentang dan kontak')),
+      body: AppPage(
         children: [
-          // Banner Pengantar
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [const Color(0xFFFEF3C7), const Color(0xFFFFFBEB)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFFDE68A),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.support_agent_rounded,
-                    color: Color(0xFFF59E0B),
-                    size: 32,
-                  ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: tone.tintBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: tone.tintBorder),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pusat Layanan Bantuan',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Punya pertanyaan atau kendala seputar RumahPoint? Tim kami siap mendampingi Anda.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: subtitleColor,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  Icons.groups_outlined,
+                  color: tone.tintText,
+                  size: 26,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Proyek PBL mahasiswa',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(color: tone.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Teknologi Informasi, Politeknik Negeri Malang',
+                      style: TextStyle(fontSize: 12.5, color: tone.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 24),
-
+          const SizedBox(height: 16),
+          const AppNote(
+            message:
+                'RumahPoint dikembangkan sebagai proyek pembelajaran, '
+                'bukan layanan komersial. Belum ada tim dukungan penuh waktu '
+                'di luar kanal proyek.',
+            tone: AppNoteTone.info,
+          ),
+          const SizedBox(height: 22),
+          AppMenuGroup(
+            title: 'Kanal resmi',
+            children: [
+              AppMenuRow(
+                icon: Icons.code_rounded,
+                label: 'Repositori proyek',
+                description: _repo,
+                onTap: () => _salin(context),
+              ),
+              const AppMenuRow(
+                icon: Icons.school_outlined,
+                label: 'Kampus',
+                description:
+                    'Politeknik Negeri Malang, Jl. Soekarno Hatta '
+                    'No. 9, Lowokwaru, Kota Malang',
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
           Text(
-            'Saluran Komunikasi',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: subtitleColor,
-              letterSpacing: 0.5,
+            'Melaporkan masalah',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: tone.text),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Buka repositori proyek dan buat issue baru. Tuliskan langkah yang '
+            'kamu lakukan, hasil yang diharapkan, dan hasil yang terjadi. '
+            'Sertakan versi aplikasi serta jenis perangkat.',
+            style: TextStyle(fontSize: 13, height: 1.6, color: tone.textMuted),
+          ),
+          const SizedBox(height: 14),
+          AppButton(
+            label: 'Siapkan laporan masalah',
+            icon: Icons.bug_report_outlined,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ReportIssueScreen()),
             ),
           ),
-          const SizedBox(height: 12),
-
-          // Card 1: Email Dukungan
-          _buildContactCard(
-            context: context,
-            icon: Icons.email_outlined,
-            iconColor: const Color(0xFFF59E0B),
-            title: 'Email Dukungan',
-            value: 'support@rumahpoint.com',
-            description: 'Respon cepat dalam 1x24 jam kerja.',
-            actionLabel: 'Kirim Email',
-            cardColor: cardColor,
-            borderColor: borderColor,
-            textColor: textColor,
-            subtitleColor: subtitleColor,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Alamat email disalin ke clipboard.'),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 12),
-
-          // Card 2: WhatsApp Layanan Pelanggan
-          _buildContactCard(
-            context: context,
-            icon: Icons.chat_outlined,
-            iconColor: const Color(0xFF10B981),
-            title: 'WhatsApp Layanan',
-            value: '+62 812-3456-7890',
-            description: 'Konsultasi interaktif langsung bersama admin.',
-            actionLabel: 'Chat Sekarang',
-            cardColor: cardColor,
-            borderColor: borderColor,
-            textColor: textColor,
-            subtitleColor: subtitleColor,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Membuka percakapan WhatsApp...'),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 12),
-
-          // Card 3: Alamat Kantor Operasional
-          _buildContactCard(
-            context: context,
-            icon: Icons.location_on_outlined,
-            iconColor: const Color(0xFFEF4444),
-            title: 'Kantor Operasional',
-            value: 'Politeknik Negeri Malang',
-            description:
-                'Gedung Jurusan Teknologi Informasi, Jl. Soekarno Hatta No. 9, Jatimulyo, Lowokwaru, Kota Malang, Jawa Timur 65141',
-            actionLabel: 'Lihat Peta',
-            cardColor: cardColor,
-            borderColor: borderColor,
-            textColor: textColor,
-            subtitleColor: subtitleColor,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Membuka lokasi kantor di peta...'),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 12),
-
-          // Card 4: Jam Operasional
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : Colors.blue.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.access_time_rounded,
-                    color: Colors.blueAccent,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Jam Operasional Layanan',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Senin – Jumat: 08.00 – 17.00 WIB\nSabtu, Minggu & Hari Libur Nasional: Tutup',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: subtitleColor,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: 'Salin alamat repositori',
+            icon: Icons.copy_rounded,
+            variant: AppButtonVariant.outline,
+            onPressed: () => _salin(context),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildContactCard({
-    required BuildContext context,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String value,
-    required String description,
-    required String actionLabel,
-    required Color cardColor,
-    required Color borderColor,
-    required Color textColor,
-    required Color subtitleColor,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: iconColor, size: 22),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: subtitleColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        value,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        description,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: subtitleColor,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: subtitleColor,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  Future<void> _salin(BuildContext context) async {
+    await Clipboard.setData(const ClipboardData(text: _repo));
+    if (context.mounted) {
+      showAppSnackBar(context, 'Alamat repositori disalin.');
+    }
   }
 }

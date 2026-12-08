@@ -148,6 +148,9 @@ void main() {
       ],
     );
 
+    tester.appRouter.push('/prediksi');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_friendly));
     expect(find.text(_friendly), findsOneWidget);
     expect(
       find.text('Gagal memprediksi. Pastikan server cloud aktif.'),

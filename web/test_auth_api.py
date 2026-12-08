@@ -34,19 +34,40 @@ def client(tmp_path, monkeypatch):
     con = auth.koneksi(db)
     auth.pastikan_admin(con)  # DB terpasang selalu punya satu akun admin (bootstrap env)
     con.close()
+    terkirim = []
+
+    def kirim_palsu(email, kode, purpose):
+        terkirim.append({"email": email, "kode": kode, "purpose": purpose})
+
+    monkeypatch.setattr(webapp, "kirim_kode_email", kirim_palsu)
     webapp.app.config.update(TESTING=True)
-    return webapp.app.test_client()
+    c = webapp.app.test_client()
+    c.terkirim = terkirim
+    return c
 
 
 def registrasi(client, **akun):
     return client.post("/auth/register", json={**AKUN, **akun})
 
 
-def sesi(client):
-    """Login akun uji -> pasangan token."""
-    registrasi(client)
-    r = client.post("/auth/login", json={"email": AKUN["email"],
-                                         "password": AKUN["password"]})
+def kode_terakhir(client, email):
+    for item in reversed(client.terkirim):
+        if item["email"] == email.lower():
+            return item["kode"]
+    raise AssertionError(f"tidak ada kode email untuk {email}")
+
+
+def verifikasi_email(client, email=AKUN["email"]):
+    return client.post("/auth/verify-email", json={
+        "email": email, "kode": kode_terakhir(client, email)})
+
+
+def sesi(client, **akun):
+    """Daftar + verifikasi akun uji -> pasangan token."""
+    email = (akun.get("email") or AKUN["email"]).lower()
+    registrasi(client, **akun)
+    r = verifikasi_email(client, email)
+    assert r.status_code == 200, r.get_json()
     return r.get_json()
 
 
@@ -56,24 +77,146 @@ def bearer(client, token):
 
 # ------------------------------------------------------------------ register/login
 
-def test_register_mengembalikan_token_dan_profil(client):
+def test_register_mengirim_kode_tanpa_sesi(client):
     r = registrasi(client)
     assert r.status_code == 201
     data = r.get_json()
-    assert data["user"]["email"] == AKUN["email"] and data["user"]["role"] == "user"
-    assert data["access_token"].count(".") == 2 and data["refresh_token"]
+    assert data["status"] == "verifikasi_dikirim"
+    assert data["email"] == AKUN["email"]
+    assert "access_token" not in data
+    assert client.terkirim[-1]["purpose"] == "daftar"
+    assert len(client.terkirim[-1]["kode"]) == 6
+
+    # akun belum boleh login sebelum kode diverifikasi
+    belum = client.post("/auth/login", json={"email": AKUN["email"],
+                                             "password": AKUN["password"]})
+    assert belum.status_code == 403
+    assert belum.get_json()["code"] == "email_belum_diverifikasi"
+
+    verif = verifikasi_email(client)
+    assert verif.status_code == 200
+    sesi_data = verif.get_json()
+    assert sesi_data["user"]["email"] == AKUN["email"]
+    assert sesi_data["user"]["role"] == "user"
+    assert sesi_data["access_token"].count(".") == 2 and sesi_data["refresh_token"]
     # kontrak interceptor mobile: expires_in = detik sisa, bukan epoch
-    assert data["token_type"] == "Bearer"
-    assert abs(data["expires_in"] - auth.TTL_AKSES_DETIK) <= 2  # pembulatan detik
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", data["access_kedaluarsa"])
+    assert sesi_data["token_type"] == "Bearer"
+    assert abs(sesi_data["expires_in"] - auth.TTL_AKSES_DETIK) <= 2
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
+                        sesi_data["access_kedaluarsa"])
+
+
+def test_register_kode_salah_dan_kedaluwarsa(client):
+    assert registrasi(client).status_code == 201
+    kode = kode_terakhir(client, AKUN["email"])
+    salah = client.post("/auth/verify-email", json={
+        "email": AKUN["email"], "kode": "000000" if kode != "000000" else "111111"})
+    assert salah.status_code == 400 and "kode salah" in salah.get_json()["error"]
+    benar = verifikasi_email(client)
+    assert benar.status_code == 200
+    # kode sekali pakai
+    ulang = client.post("/auth/verify-email", json={
+        "email": AKUN["email"], "kode": kode})
+    assert ulang.status_code == 400
 
 
 def test_register_ditolak(client):
     assert registrasi(client, email="bukan-email").status_code == 400
     assert registrasi(client, password="pendek").status_code == 400
-    registrasi(client)
+    assert registrasi(client).status_code == 201
     dup = registrasi(client)
     assert dup.status_code == 400 and "sudah terdaftar" in dup.get_json()["error"]
+
+
+def test_kirim_ulang_kode_membatalkan_kode_lama(client):
+    assert registrasi(client).status_code == 201
+    lama = kode_terakhir(client, AKUN["email"])
+    r = client.post("/auth/resend-code", json={"email": AKUN["email"],
+                                               "purpose": "daftar"})
+    assert r.status_code == 200
+    baru = kode_terakhir(client, AKUN["email"])
+    assert baru != lama
+    salah = client.post("/auth/verify-email", json={"email": AKUN["email"],
+                                                    "kode": lama})
+    assert salah.status_code == 400
+    assert verifikasi_email(client).status_code == 200
+
+
+def test_lupa_sandi_dan_reset_mencabut_sesi(client):
+    s = sesi(client)
+    r = client.post("/auth/forgot-password", json={"email": AKUN["email"]})
+    assert r.status_code == 200
+    assert client.terkirim[-1]["purpose"] == "lupa_sandi"
+    kode = kode_terakhir(client, AKUN["email"])
+    reset = client.post("/auth/reset-password", json={
+        "email": AKUN["email"], "kode": kode, "password_baru": "sandi-baru-99"})
+    assert reset.status_code == 200
+    # semua sesi perangkat dicabut
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s["refresh_token"]}).status_code == 401
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": AKUN["password"]}).status_code == 401
+    assert client.post("/auth/login", json={
+        "email": AKUN["email"], "password": "sandi-baru-99"}).status_code == 200
+
+
+def test_lupa_sandi_email_tak_dikenal_tetap_generik(client):
+    r = client.post("/auth/forgot-password", json={"email": "tidak-ada@uji.local"})
+    assert r.status_code == 200
+    assert r.get_json()["status"] == "dikirim_jika_terdaftar"
+    assert client.terkirim == []
+
+
+def test_register_gagal_kirim_email_tidak_tinggalkan_akun(client, monkeypatch):
+    def gagal(*args, **kwargs):
+        raise webapp.MailError("smtp mati")
+
+    monkeypatch.setattr(webapp, "kirim_kode_email", gagal)
+    r = registrasi(client)
+    assert r.status_code == 503
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM users WHERE email=?",
+                       (AKUN["email"],)).fetchone()[0] == 0
+    con.close()
+
+
+def test_google_membuat_akun_dan_menautkan_email(client, monkeypatch):
+    monkeypatch.setattr(webapp, "verifikasi_id_token", lambda token: {
+        "sub": "google-sub-1", "email": "baru@uji.local",
+        "email_verified": True, "name": "Nama Baru"})
+    r = client.post("/auth/google", json={"id_token": "token-uji"})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["user"]["email"] == "baru@uji.local"
+    assert data["user"]["email_verified"] is True
+    assert data["access_token"] and data["refresh_token"]
+
+    # login kedua memakai sub yang sama, bukan membuat akun baru
+    r2 = client.post("/auth/google", json={"id_token": "token-uji"})
+    assert r2.status_code == 200
+    assert r2.get_json()["user"]["id"] == data["user"]["id"]
+
+    # email lokal yang sudah terverifikasi ditautkan, bukan diduplikasi
+    monkeypatch.setattr(webapp, "verifikasi_id_token", lambda token: {
+        "sub": "google-sub-2", "email": AKUN["email"],
+        "email_verified": True, "name": "Ratna"})
+    lokal = sesi(client)
+    r3 = client.post("/auth/google", json={"id_token": "token-uji"})
+    assert r3.status_code == 200
+    assert r3.get_json()["user"]["id"] == lokal["user"]["id"]
+
+
+def test_google_menolak_token_salah_dan_admin(client, monkeypatch):
+    monkeypatch.setattr(webapp, "verifikasi_id_token", lambda token: {
+        "sub": "google-admin", "email": "admin@uji.local",
+        "email_verified": True, "name": "Admin"})
+    assert client.post("/auth/google", json={"id_token": "x"}).status_code == 409
+
+    def tolak(token):
+        raise webapp.GoogleAuthError("token palsu")
+
+    monkeypatch.setattr(webapp, "verifikasi_id_token", tolak)
+    assert client.post("/auth/google", json={"id_token": "x"}).status_code == 401
 
 
 def test_sandi_tersimpan_hasil_bukan_teks_polos(client):
@@ -86,6 +229,7 @@ def test_sandi_tersimpan_hasil_bukan_teks_polos(client):
 
 def test_login_salah_dan_benar(client):
     registrasi(client)
+    verifikasi_email(client)
     assert client.post("/auth/login", json={"email": AKUN["email"],
                                             "password": "salah"}).status_code == 401
     r = client.post("/auth/login", json={"email": AKUN["email"],
@@ -95,6 +239,7 @@ def test_login_salah_dan_benar(client):
 
 def test_login_email_tidak_peka_huruf_besar(client):
     registrasi(client)
+    verifikasi_email(client)
     r = client.post("/auth/login", json={"email": "RATNA@Example.com",
                                          "password": AKUN["password"]})
     assert r.status_code == 200
@@ -164,6 +309,7 @@ def test_history_menyimpan_dan_membaca_milik_sendiri(client):
 def test_history_terisolasi_antar_user(client):
     token_a = sesi(client)["access_token"]
     registrasi(client, username="budi", email="budi@example.com")
+    verifikasi_email(client, "budi@example.com")
     token_b = client.post("/auth/login", json={"email": "budi@example.com",
                                                "password": AKUN["password"]}
                           ).get_json()["access_token"]
@@ -242,6 +388,7 @@ def test_panel_admin_menolak_sandi_salah(client):
 
 def test_akun_user_tidak_bisa_masuk_panel_admin(client):
     registrasi(client)
+    verifikasi_email(client)
     r = client.post("/admin/login", data={"email": AKUN["email"],
                                           "password": AKUN["password"]})
     assert r.status_code == 401
@@ -339,13 +486,12 @@ def test_daftar_dan_cabut_sesi_perangkat(client):
                    query_string={"family_id": s["family_id"]})
     assert r.status_code == 200
     items = r.get_json()["items"]
-    # register sudah membuka sesi, login di helper sesi() menambah satu, login
-    # kedua di test ini menambah satu lagi.
-    assert len(items) == 3
+    # verifikasi email membuka satu sesi, login di test ini menambah satu lagi.
+    assert len(items) == 2
     assert sum(1 for i in items if i["sesi_ini"]) == 1
     target = next(i for i in items if i["family_id"] == s2["family_id"])
     assert client.delete(f"/auth/sessions/{target['id']}", headers=h).status_code == 204
-    assert len(client.get("/auth/sessions", headers=h).get_json()["items"]) == 2
+    assert len(client.get("/auth/sessions", headers=h).get_json()["items"]) == 1
     assert client.post("/auth/refresh", json={
         "refresh_token": s2["refresh_token"]}).status_code == 401
 
@@ -357,7 +503,7 @@ def test_cabut_sesi_lain_menetapkan_sesi_aktif(client):
     h = bearer(client, s["access_token"])
     r = client.delete("/auth/sessions", headers=h,
                       query_string={"kecuali_family": s["family_id"]})
-    assert r.get_json()["dicabut"] == 2
+    assert r.get_json()["dicabut"] == 1
     items = client.get("/auth/sessions", headers=h).get_json()["items"]
     assert len(items) == 1 and items[0]["family_id"] == s["family_id"]
 
@@ -366,6 +512,7 @@ def test_sesi_user_lain_tidak_bisa_dicabut(client):
     s = sesi(client)
     client.post("/auth/register", json={
         "username": "lain", "email": "lain@uji.local", "password": "sandi-kuat-8"})
+    verifikasi_email(client, "lain@uji.local")
     lain = client.post("/auth/login", json={
         "email": "lain@uji.local", "password": "sandi-kuat-8"}).get_json()
     id_sesi = client.get("/auth/sessions", headers=bearer(

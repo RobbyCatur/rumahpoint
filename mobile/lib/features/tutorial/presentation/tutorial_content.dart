@@ -19,25 +19,26 @@ class TutorialStep {
 const tutorialContent = <TutorialPage, List<TutorialStep>>{
   TutorialPage.beranda: [
     TutorialStep(
-      icon: Icons.tune_rounded,
-      title: 'Isi detail properti',
+      icon: Icons.account_balance_wallet_outlined,
+      title: 'Cari sesuai budget',
       message:
-          'Atur luas tanah, luas bangunan, jumlah kamar, dan kondisi rumah. '
-          'Kamu bisa menggeser atau mengetik angkanya langsung.',
-    ),
-    TutorialStep(
-      icon: Icons.location_on_outlined,
-      title: 'Tentukan lokasi',
-      message:
-          'Pilih provinsi dan kabupaten/kota, atau pakai tombol lokasi saat '
-          'ini agar Beranda langsung mengisi wilayahmu.',
+          'Buka kartu Cari sesuai budget, lalu isi budget dan lokasi. '
+          'Tambahkan luas atau jumlah kamar jika sudah punya spesifikasi '
+          'rumah yang diinginkan.',
     ),
     TutorialStep(
       icon: Icons.calculate_outlined,
-      title: 'Hitung valuasi',
+      title: 'Prediksi harga properti',
       message:
-          'Tekan “Hitung Valuasi Sekarang” untuk melihat estimasi harga, '
-          'rentang, dan kategori Murah/Mahal.',
+          'Buka kartu Prediksi harga untuk menghitung estimasi berdasarkan '
+          'luas tanah, luas bangunan, kamar, kondisi, dan lokasi rumah.',
+    ),
+    TutorialStep(
+      icon: Icons.history_rounded,
+      title: 'Buka hasil sebelumnya',
+      message:
+          'Beranda menampilkan prediksi harga terakhir. Buka halaman Riwayat '
+          'untuk mencari hasil sebelumnya dan membagikan detailnya.',
     ),
   ],
   TutorialPage.riwayat: [
@@ -68,22 +69,22 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
       icon: Icons.person_outline_rounded,
       title: 'Kelola akun',
       message:
-          'Buka Informasi Pribadi & Sandi untuk melihat data akun dan '
-          'mengatur keamananmu.',
+          'Buka Informasi pribadi untuk melihat data akun, mengganti foto, '
+          'dan memperbarui sandi.',
     ),
     TutorialStep(
       icon: Icons.location_city_rounded,
       title: 'Atur wilayah default',
       message:
-          'Preferensi Wilayah membuat Beranda langsung memakai lokasi '
-          'favoritmu setiap kali dibuka.',
+          'Preferensi wilayah mengisi lokasi awal pada form prediksi dan '
+          'budget. Pilih wilayah yang paling sering kamu gunakan.',
     ),
     TutorialStep(
       icon: Icons.help_outline_rounded,
-      title: 'Bantuan & panduan',
+      title: 'Bantuan dan panduan',
       message:
-          'Di Bantuan & Regulasi kamu bisa membaca panduan, dan memutar '
-          'ulang tutorial ini kapan saja lewat menu Panduan Aplikasi.',
+          'Buka Bantuan dan ketentuan untuk membaca pertanyaan umum dan '
+          'kebijakan aplikasi. Putar ulang tutorial lewat Panduan aplikasi.',
     ),
   ],
 };

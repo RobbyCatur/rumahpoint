@@ -3,357 +3,296 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/ui/app_widgets.dart';
+import '../../../../theme.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../prediction/presentation/providers/prediction_providers.dart';
 import '../../../tutorial/presentation/tutorial_picker.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
-import 'settings_screen.dart';
-import 'personal_info_screen.dart';
 import 'help_regulation_screen.dart';
+import 'personal_info_screen.dart';
+import 'region_preference_screen.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tone = AppTone.of(context);
     final userState = ref.watch(userProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDark ? const Color(0xFF0F172A) : const Color(0xFFF9FAFB);
-    final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF334155) : Colors.grey.shade200;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : Colors.grey;
+    final wilayah = ref.watch(wilayahPreferenceProvider);
 
     return Scaffold(
-      backgroundColor: backgroundColor,
       appBar: AppBar(
-        backgroundColor: backgroundColor,
-        elevation: 0,
-        title: Text(
-          'Profil Saya',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: false,
+        title: const Text('Profil'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 20.0),
-            child: GestureDetector(
-              onTap: () {
-                // Mengarah ke halaman Pengaturan Utama (Menu Roda Gigi)
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SettingsScreen()),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade200,
-                  shape: BoxShape.circle,
-                  border: isDark ? Border.all(color: const Color(0xFF334155)) : null,
-                ),
-                child: Icon(Icons.settings_outlined, color: textColor, size: 22),
-              ),
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
-          )
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Pengaturan aplikasi',
+          ),
         ],
       ),
       body: userState.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: Color(0xFFF59E0B)),
-        ),
-        error: (err, stack) => Center(
-          child: Text(
-            'Error: $err',
-            style: TextStyle(color: textColor),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => AppEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Profil gagal dimuat',
+          message: 'Coba buka halaman ini sekali lagi. Kalau masih gagal, '
+              'keluar lalu masuk kembali.',
+          action: AppButton(
+            label: 'Keluar dari akun',
+            variant: AppButtonVariant.outline,
+            onPressed: () =>
+                ref.read(authControllerProvider.notifier).keluar(),
           ),
         ),
         data: (user) {
           if (user == null) {
-            return Center(
-              child: Text(
-                'Data pengguna tidak ditemukan.',
-                style: TextStyle(color: textColor),
-              ),
+            return const AppEmptyState(
+              icon: Icons.person_off_outlined,
+              title: 'Sesi tidak ditemukan',
+              message: 'Masuk kembali untuk membuka profil dan riwayat.',
             );
           }
 
-          return SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              child: Column(
+          return AppPage(
+            children: [
+              const SizedBox(height: 4),
+              _ProfileHeader(
+                user: user,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PersonalInfoScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              AppMenuGroup(
+                title: 'Akun',
                 children: [
-                  const SizedBox(height: 16),
-
-                  // Card Profil — header identitas statis (navigasi
-                  // ke PersonalInfoScreen hanya lewat menu di bawah).
-                  Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF59E0B),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: _buildProfileAvatar(user),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.nama,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: textColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  user.email,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: subtitleColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Daftar Menu
-                  Material(
-                    color: cardColor,
-                    clipBehavior: Clip.antiAlias,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: borderColor),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildMenuItem(
-                          context: context,
-                          icon: Icons.person_outline,
-                          iconColor: const Color(0xFFF59E0B),
-                          title: 'Informasi Pribadi & Sandi',
-                          onTap: () => _navigateToSettings(
-                            context,
-                            'Informasi Pribadi & Sandi',
-                          ),
-                        ),
-                        _buildMenuDivider(context),
-                        _buildMenuItem(
-                          context: context,
-                          icon: Icons.tips_and_updates_outlined,
-                          iconColor: const Color(0xFFF59E0B),
-                          title: 'Panduan Aplikasi',
-                          onTap: () => showTutorialPicker(context),
-                        ),
-                        _buildMenuDivider(context),
-                        _buildMenuItem(
-                          context: context,
-                          icon: Icons.help_outline,
-                          iconColor: isDark
-                              ? const Color(0xFF94A3B8)
-                              : Colors.grey.shade600,
-                          title: 'Bantuan & Regulasi',
-                          onTap: () => _navigateToSettings(
-                            context,
-                            'Bantuan & Regulasi',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Tombol Logout
-                  InkWell(
-                    // Router memindahkan ke halaman publik begitu status sesi
-                    // berubah; layar ini tidak perlu menavigasi sendiri.
-                    onTap: () async {
-                      await ref.read(authControllerProvider.notifier).keluar();
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF450A0A).withValues(alpha: 0.4)
-                            : Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF991B1B).withValues(alpha: 0.5)
-                              : Colors.red.shade100,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.logout,
-                            color: isDark
-                                ? const Color(0xFFF87171)
-                                : Colors.red,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Keluar dari Akun',
-                            style: TextStyle(
-                              color: isDark
-                                  ? const Color(0xFFF87171)
-                                  : Colors.red,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+                  AppMenuRow(
+                    icon: Icons.person_outline_rounded,
+                    label: 'Informasi pribadi',
+                    description: 'Nama, foto, email, dan sandi',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PersonalInfoScreen(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 40),
+                  AppMenuRow(
+                    icon: Icons.location_on_outlined,
+                    label: 'Preferensi wilayah',
+                    description: wilayah == null
+                        ? 'Belum diatur'
+                        : '${wilayah.nama}, ${wilayah.provinsi}',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegionPreferenceScreen(),
+                      ),
+                    ),
+                  ),
+                  AppMenuRow(
+                    icon: Icons.settings_outlined,
+                    label: 'Pengaturan aplikasi',
+                    description: 'Tema, lokasi GPS, dan mode gelap',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    ),
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 20),
+              AppMenuGroup(
+                title: 'Bantuan',
+                children: [
+                  AppMenuRow(
+                    icon: Icons.menu_book_outlined,
+                    label: 'Panduan aplikasi',
+                    description: 'Cara memakai prediksi dan rekomendasi',
+                    onTap: () => showTutorialPicker(context),
+                  ),
+                  AppMenuRow(
+                    icon: Icons.help_outline_rounded,
+                    label: 'Bantuan dan ketentuan',
+                    description: 'FAQ, privasi, dan disclaimer',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const HelpRegulationScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: () => _konfirmasiKeluar(context, ref),
+                icon: Icon(Icons.logout_rounded, size: 18, color: tone.negative),
+                label: Text(
+                  'Keluar dari akun',
+                  style: TextStyle(color: tone.negative),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  side: BorderSide(
+                    color: tone.negative.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Center(
+                child: Text(
+                  'RumahPoint 1.0.0',
+                  style: TextStyle(fontSize: 11.5, color: tone.textMuted),
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  // Logika navigasi ke file yang telah dipecah
-  void _navigateToSettings(BuildContext context, String title) {
-    Widget destination;
-
-    if (title == 'Informasi Pribadi & Sandi') {
-      destination = const PersonalInfoScreen();
-    } else {
-      destination = const HelpRegulationScreen();
-    }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => destination),
-    );
-  }
-
-  String _getInitials(String name) {
-    List<String> names = name.split(" ");
-    String initials = "";
-    int numWords = names.length > 2 ? 2 : names.length;
-    for (int i = 0; i < numWords; i++) {
-      if (names[i].isNotEmpty) {
-        initials += names[i][0].toUpperCase();
-      }
-    }
-    return initials;
-  }
-
-  Widget _buildProfileAvatar(User user) {
-    final avatarBase64 = user.avatarBase64;
-    if (avatarBase64 != null) {
-      try {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.memory(
-            base64Decode(avatarBase64),
-            width: 64,
-            height: 64,
-            fit: BoxFit.cover,
+  Future<void> _konfirmasiKeluar(BuildContext context, WidgetRef ref) async {
+    final tone = AppTone.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Riwayat di perangkat tetap tersimpan. Kamu perlu masuk lagi untuk '
+          'membuka prediksi dan riwayat.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
           ),
-        );
-      } catch (_) {
-        // Foto lokal yang korup ditampilkan sebagai inisial.
-      }
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: tone.negative),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(authControllerProvider.notifier).keluar();
     }
-    return Center(
-      child: Text(
-        _getInitials(user.nama),
-        style: const TextStyle(
-          color: Colors.black87,
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
   }
+}
 
-  Widget _buildMenuItem({
-    required BuildContext context,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : Colors.grey;
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user, required this.onTap});
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: iconColor, size: 22),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: textColor,
-        ),
-      ),
-      trailing: Icon(
-        Icons.chevron_right,
-        color: subtitleColor,
-        size: 20,
-      ),
+  final User user;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return AppCard(
       onTap: onTap,
+      semanticLabel: 'Buka informasi pribadi',
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          _Avatar(user: user),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: tone.text,
+                      ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  user.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: tone.textMuted),
+                ),
+                const SizedBox(height: 8),
+                const StatusBadge(
+                  label: 'Akun aktif',
+                  tone: StatusBadgeTone.positive,
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 20, color: tone.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.user});
+
+  final User user;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    final image = _foto(user.avatarBase64);
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        color: tone.tintBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tone.tintBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: image == null
+          ? Center(
+              child: Text(
+                _inisial(user.nama),
+                style: TextStyle(
+                  color: tone.tintText,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : Image(image: image, fit: BoxFit.cover),
     );
   }
 
-  Widget _buildMenuDivider(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Divider(
-        height: 1,
-        color: isDark
-            ? const Color(0xFF334155)
-            : Colors.grey.withValues(alpha: 0.15),
-      ),
-    );
+  ImageProvider<Object>? _foto(String? base64) {
+    if (base64 == null) return null;
+    try {
+      return MemoryImage(base64Decode(base64));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _inisial(String nama) {
+    final parts = nama.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 }
