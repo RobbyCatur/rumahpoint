@@ -45,6 +45,14 @@ PERBANDINGAN_BERKAS = {
     "classification_results_cv.csv": "output",
 }
 
+# Batas kewarasan data latih, sengaja sama dengan MAKS_HARGA_PER_M2 / MIN_LUAS_TANAH di
+# ml/train.py dan database/seed.py. Baris di luar batas ini dibuang saat latih, jadi
+# menolaknya di pintu masuk lebih jujur daripada menyimpan data yang nanti hilang diam-diam.
+MIN_LUAS_TANAH = 10
+MAKS_HARGA_PER_M2 = 1e8
+MAKS_LUAS_BANGUNAN = 100_000
+MAKS_JUMLAH_KAMAR = 50
+
 # Daftar kota dibaca dari tabel `cities` (sumber kebenaran tunggal).
 # Fallback ke DISTINCT lokasi bila DB belum dimigrasi (era string lama).
 def city_options(con):
@@ -639,6 +647,66 @@ def required_fields(payload):
     return [k for k in req if payload.get(k) in (None, "")]
 
 
+def _bulat(nilai, nama, maks=None):
+    """Angka bulat >= 0; None bila kosong. ValueError berisi pesan siap dikirim 400."""
+    if nilai is None:
+        return None
+    if nilai != int(nilai):
+        raise ValueError(f"{nama} harus bilangan bulat")
+    nilai = int(nilai)
+    if nilai < 0:
+        raise ValueError(f"{nama} tidak boleh negatif")
+    if maks is not None and nilai > maks:
+        raise ValueError(f"{nama} maksimal {maks}")
+    return nilai
+
+
+def validasi_latih(payload):
+    """Cast + validasi angka data latih dari panel admin. Kembalikan (nilai, galat).
+
+    `galat` berupa pesan siap dikirim sebagai 400. Batasnya sengaja sama dengan
+    ml/train.py dan database/seed.py: baris di luar batas itu dibuang saat latih,
+    sehingga menyimpannya di DB hanya menciptakan data yang hilang tanpa jejak nanti.
+
+    Catatan penting: formulir admin memakai `<input type="number">`, jadi browser sudah
+    menormalkan "1.600" menjadi "1.6" sebelum dikirim. Niat asli pengguna tidak bisa
+    dipulihkan dari string itu; karena itu yang menangkap kesalahan ketik adalah
+    pemeriksaan rentang di sini (1,6 m2 < MIN_LUAS_TANAH), bukan parser angka.
+    """
+    try:
+        luas_m2 = num(payload, "luas_m2")
+        harga = num(payload, "harga")
+        luas_bangunan = num(payload, "luas_bangunan")
+        kamar = _bulat(num(payload, "jumlah_kamar"), "jumlah_kamar", MAKS_JUMLAH_KAMAR)
+        kamar_mandi = _bulat(num(payload, "jumlah_kamar_mandi"),
+                             "jumlah_kamar_mandi", MAKS_JUMLAH_KAMAR)
+        usia = _bulat(num(payload, "usia_bangunan"), "usia_bangunan")
+    except ValueError as galat:
+        return None, str(galat)
+
+    if luas_m2 is None or luas_m2 < MIN_LUAS_TANAH:
+        return None, (f"luas_m2 minimal {MIN_LUAS_TANAH} m2 "
+                      f"(batas yang sama dengan data latih)")
+    if harga is None or harga <= 0:
+        return None, "harga harus lebih besar dari 0"
+    if harga / luas_m2 > MAKS_HARGA_PER_M2:
+        return None, (f"harga per m2 melebihi Rp {MAKS_HARGA_PER_M2:,.0f} "
+                      f"(batas yang sama dengan data latih)")
+    if luas_bangunan is not None:
+        if luas_bangunan <= 0:
+            luas_bangunan = None  # 0 berarti "tidak diketahui", bukan luas nol
+        elif luas_bangunan > MAKS_LUAS_BANGUNAN:
+            return None, f"luas_bangunan maksimal {MAKS_LUAS_BANGUNAN:,} m2"
+    return {
+        "luas_m2": luas_m2,
+        "harga": harga,
+        "luas_bangunan": luas_bangunan,
+        "jumlah_kamar": kamar,
+        "jumlah_kamar_mandi": kamar_mandi,
+        "usia_bangunan": usia,
+    }, None
+
+
 @app.get("/")
 def landing():
     fakta = landing_fakta(load_dok())
@@ -730,33 +798,56 @@ def logout():
     return redirect(url_for("landing"))
 
 
-@app.get("/admin")
-@login_required
-def index():
+def render_admin(error=None, isian=None, status=200):
+    """Halaman panel admin. Dipakai GET /admin dan juga saat formulir ditolak.
+
+    `isian` mengembalikan nilai yang tadi diketik supaya admin tidak perlu mengetik
+    ulang tujuh kolom hanya karena satu angka salah.
+    """
     con = db()
     rows = con.execute(
         "SELECT * FROM properti ORDER BY id DESC LIMIT 100").fetchall()
     stats = ringkasan_dataset(con)
-    count = stats["total"]
     cities = city_options(con)
     con.close()
-    return render_template("admin.html", rows=rows, cities=cities, count=count,
-                           stats=stats)
+    return render_template("admin.html", rows=rows, cities=cities,
+                           count=stats["total"], stats=stats,
+                           error=error, isian=isian or {}), status
+
+
+@app.get("/admin")
+@login_required
+def index():
+    return render_admin()
 
 
 @app.post("/properti")
 @login_required
 def create():
-    data = request.form.to_dict() or (request.get_json(silent=True) or {})
+    # Dua pemakai: formulir panel (form-encoded) dan pemanggil API (JSON). Penolakan
+    # harus berbeda bentuk: manusia perlu halaman dengan banner, program perlu JSON.
+    dari_form = bool(request.form)
+    data = request.form.to_dict() if dari_form else (request.get_json(silent=True) or {})
+
+    def gagal(pesan, status=400):
+        if dari_form:
+            return render_admin(error=pesan, isian=data, status=status)
+        return jsonify({"error": pesan}), status
+
     miss = required_fields(data)
     if miss:
-        return jsonify({"error": "field hilang", "missing": miss}), 400
-    harga = float(data["harga"])
-    lb = data.get("luas_bangunan")
-    lb = float(lb) if lb not in (None, "") else None
+        return gagal(f"Kolom wajib belum diisi: {', '.join(miss)}.")
+    nilai, galat = validasi_latih(data)
+    if galat:
+        return gagal(galat)
+    harga = nilai["harga"]
     con = db()
     cid = city_id_for(con, data["lokasi"])
     if cid is None:
+        if dari_form:
+            con.close()
+            return gagal(f"Kota \"{data.get('lokasi')}\" tidak didukung. "
+                         f"Pilih salah satu dari daftar.")
         supported = ", ".join(city_options(con))
         con.close()
         return jsonify({"error": "kota tidak didukung", "didukung": supported}), 400
@@ -777,9 +868,9 @@ def create():
     con.execute(
         "INSERT INTO properti (sumber, lokasi, city_id, luas_m2, luas_bangunan, jumlah_kamar,"
         " jumlah_kamar_mandi, usia_bangunan, harga, kategori_harga) VALUES (?,?,?,?,?,?,?,?,?,?)",
-        ("manual-web", nama_kota, cid, float(data["luas_m2"]), lb,
-         int(data["jumlah_kamar"]), int(data["jumlah_kamar_mandi"]),
-         int(data["usia_bangunan"]), harga, kategori))
+        ("manual-web", nama_kota, cid, nilai["luas_m2"], nilai["luas_bangunan"],
+         nilai["jumlah_kamar"], nilai["jumlah_kamar_mandi"], nilai["usia_bangunan"],
+         harga, kategori))
     con.commit()
     con.close()
     return redirect(url_for("index"))
@@ -789,25 +880,40 @@ def create():
 @login_required
 def update(pid):
     data = request.get_json(silent=True) or {}
-    fields = [k for k in ("lokasi", "luas_m2", "jumlah_kamar",
-              "jumlah_kamar_mandi", "usia_bangunan", "harga", "kategori_harga") if k in data]
+    fields = [k for k in ("lokasi", "luas_m2", "luas_bangunan", "jumlah_kamar",
+              "jumlah_kamar_mandi", "usia_bangunan", "harga", "kategori_harga")
+              if k in data]
     if not fields:
         return jsonify({"error": "tidak ada field"}), 400
+    con = db()
+    baris = con.execute("SELECT * FROM properti WHERE id=?", (pid,)).fetchone()
+    if baris is None:
+        con.close()
+        return jsonify({"error": "data tidak ditemukan"}), 404
+    # Validasi keadaan akhir: kolom yang tidak dikirim diisi nilai lama, supaya batas
+    # antar-kolom (harga per m2) tetap diperiksa dan baris tidak pernah masuk keadaan
+    # tidak sah. Tanpa ini string mentah dari klien bisa masuk kolom REAL.
+    nilai, galat = validasi_latih({**dict(baris), **data})
+    if galat:
+        con.close()
+        return jsonify({"error": galat}), 400
     if "lokasi" in data:
-        con = db()
         cid = city_id_for(con, data["lokasi"])
         kota = con.execute(
             "SELECT nama FROM cities WHERE id=?", (cid,)).fetchone() if cid else None
-        con.close()
         if cid is None or kota is None:
+            con.close()
             return jsonify({"error": "kota tidak didukung"}), 400
         data["lokasi"] = kota["nama"]
         data["city_id"] = cid
         if "city_id" not in fields:
             fields.append("city_id")
+    for k in ("luas_m2", "luas_bangunan", "harga", "jumlah_kamar",
+              "jumlah_kamar_mandi", "usia_bangunan"):
+        if k in fields:
+            data[k] = nilai[k]
     sets = ", ".join(f"{f}=?" for f in fields)
     vals = [data[f] for f in fields] + [pid]
-    con = db()
     con.execute(f"UPDATE properti SET {sets} WHERE id=?", vals)
     con.commit()
     con.close()
