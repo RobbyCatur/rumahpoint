@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import re
@@ -107,6 +108,52 @@ def header_keamanan(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     return resp
+
+
+def csrf_token():
+    """Token CSRF per sesi panel admin; dibuat saat pertama dibutuhkan."""
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.context_processor
+def inject_csrf():
+    return {"csrf_token": csrf_token}
+
+
+@app.before_request
+def cek_csrf_panel():
+    """Proteksi CSRF khusus request tulis yang memakai cookie sesi panel admin."""
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+    if not session.get("admin"):
+        return None
+    if request.headers.get("Authorization", "").startswith("Bearer "):
+        return None
+    if request.path == "/admin/login":
+        return None
+
+    harapan = session.get("_csrf_token") or ""
+    dikirim = (
+        request.form.get("_csrf_token")
+        or request.headers.get("X-CSRF-Token")
+        or ""
+    )
+    if harapan and dikirim and hmac.compare_digest(str(harapan), str(dikirim)):
+        return None
+
+    pesan = "token keamanan tidak valid, muat ulang halaman"
+    wants_json = (
+        request.path.startswith("/api/")
+        or request.is_json
+        or "application/json" in request.headers.get("Accept", "")
+    )
+    if wants_json:
+        return jsonify({"error": pesan}), 403
+    return make_response(pesan, 403)
 
 BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember")

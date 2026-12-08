@@ -40,6 +40,7 @@
     <h2 id="form-title">Tambah data latih</h2>
     <p>Isi angka dalam satuan meter dan Rupiah. Kolom luas bangunan boleh dikosongkan bila datanya tidak tersedia.</p>
     <form method="post" action="{{ url_for('create') }}" class="form-grid">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label for="lokasi">Kabupaten/kota</label>
         <select class="input" id="lokasi" name="lokasi" required>
@@ -111,6 +112,7 @@
             </td>
             <td class="row-actions">
               <form method="post" action="{{ url_for('delete_form', pid=r['id']) }}" onsubmit="return confirm('Hapus data ini? Tindakan ini tidak bisa dibatalkan.')">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <button class="button button-danger" type="submit">Hapus</button>
               </form>
             </td>
