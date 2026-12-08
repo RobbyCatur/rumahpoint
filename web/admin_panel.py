@@ -414,6 +414,17 @@ def _daftar_halaman_ringkas(halaman_aktif: int, total_pages: int):
     return hasil
 
 
+_SQLITE_INT_MAX = 9_223_372_036_854_775_807
+
+
+def _parse_query_id(q: str):
+    """Urai query angka ASCII menjadi int 64-bit SQLite yang aman; None bila melampaui batas."""
+    if not q or not q.isascii() or not q.isdigit():
+        return None
+    val = int(q)
+    return val if val <= _SQLITE_INT_MAX else None
+
+
 def _escape_like(text: str) -> str:
     """Escape karakter wildcard SQL LIKE agar pencarian substring tetap literal."""
     escaped = (
@@ -503,12 +514,13 @@ def _kumpulkan_data_properti(deps: dict, args):
 
     if f["q"]:
         like_pat = _escape_like(f["q"])
-        if f["q"].isdigit():
+        qid = _parse_query_id(f["q"])
+        if qid is not None:
             where.append(
                 "(p.id = ? OR LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
                 " OR LOWER(COALESCE(c.nama, '')) LIKE ? ESCAPE '\\')"
             )
-            params.extend([int(f["q"]), like_pat, like_pat])
+            params.extend([qid, like_pat, like_pat])
         else:
             where.append(
                 "(LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
@@ -701,6 +713,8 @@ def _parse_int_wajib(form, key: str, label: str, *, min_val: int = 0) -> int:
         raise ValueError(f"{label} harus berupa bilangan bulat.") from exc
     if val < min_val:
         raise ValueError(f"{label} minimal {min_val}.")
+    if val > _SQLITE_INT_MAX:
+        raise ValueError(f"{label} melebihi batas bilangan yang didukung.")
     return val
 
 
@@ -780,13 +794,14 @@ def _kumpulkan_data_riwayat(deps: dict, args):
 
     if f["q"]:
         like_pat = _escape_like(f["q"])
-        if f["q"].isdigit():
+        qid = _parse_query_id(f["q"])
+        if qid is not None:
             where.append(
                 "(h.id = ? OR LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
                 " OR LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'"
                 " OR LOWER(h.lokasi) LIKE ? ESCAPE '\\')"
             )
-            params.extend([int(f["q"]), like_pat, like_pat, like_pat])
+            params.extend([qid, like_pat, like_pat, like_pat])
         else:
             where.append(
                 "(LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
@@ -935,12 +950,13 @@ def _kumpulkan_data_pengguna(deps: dict, args):
 
     if f["q"]:
         like_pat = _escape_like(f["q"])
-        if f["q"].isdigit():
+        qid = _parse_query_id(f["q"])
+        if qid is not None:
             where.append(
                 "(u.id = ? OR LOWER(u.username) LIKE ? ESCAPE '\\'"
                 " OR LOWER(u.email) LIKE ? ESCAPE '\\')"
             )
-            params.extend([int(f["q"]), like_pat, like_pat])
+            params.extend([qid, like_pat, like_pat])
         else:
             where.append(
                 "(LOWER(u.username) LIKE ? ESCAPE '\\'"

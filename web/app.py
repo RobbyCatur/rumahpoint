@@ -11,6 +11,7 @@ from functools import wraps
 from flask import (Flask, abort, g, jsonify, make_response, redirect,
                    render_template, request, send_from_directory, session, url_for)
 from flask_cors import CORS
+from jinja2 import Undefined
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 AKAR = os.path.dirname(BASE)
@@ -147,7 +148,11 @@ def cek_csrf_panel():
         return None
     if request.headers.get("Authorization", "").startswith("Bearer "):
         return None
-    if request.path == "/admin/login":
+    if (
+        request.path == "/admin/login"
+        or request.path == "/history"
+        or request.path.startswith(("/auth/", "/history/"))
+    ):
         return None
 
     harapan = session.get("_csrf_token") or ""
@@ -173,8 +178,12 @@ BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember")
 
 
+def _kosong(value):
+    return value is None or isinstance(value, Undefined)
+
+
 def angka(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = int(round(float(value)))
@@ -184,7 +193,7 @@ def angka(value):
 
 
 def desimal(value, digits=4):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -195,7 +204,7 @@ def desimal(value, digits=4):
 
 
 def desimal_bertanda(value, digits=4):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -206,7 +215,7 @@ def desimal_bertanda(value, digits=4):
 
 
 def rupiah(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         return "Rp " + angka(value)
@@ -215,7 +224,7 @@ def rupiah(value):
 
 
 def rupiah_pendek(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -231,7 +240,7 @@ def rupiah_pendek(value):
 
 
 def rupiah_pendek_bertanda(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -242,7 +251,7 @@ def rupiah_pendek_bertanda(value):
 
 
 def persen(value, digits=2):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         return f"{desimal(float(value) * 100, digits)}%"
@@ -251,7 +260,7 @@ def persen(value, digits=2):
 
 
 def tanggal(value):
-    if not value:
+    if _kosong(value) or not value:
         return "—"
     try:
         dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
