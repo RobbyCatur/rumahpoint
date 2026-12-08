@@ -1,0 +1,1048 @@
+"""Uji komprehensif seluruh halaman dan aksi Panel Admin Rumah Point.
+
+Jalankan: pytest web/test_admin_panel.py -q
+Seluruh pengujian menggunakan SQLite sementara (`tmp_path`) dan monkeypatch
+`webapp.DB`; `database/properti.db` asli tidak pernah disentuh.
+"""
+from html.parser import HTMLParser
+import os
+import re
+import sqlite3
+import sys
+from urllib.parse import urlparse
+
+import pytest
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+AKAR = os.path.dirname(BASE)
+for jalur in (BASE, AKAR):
+    if jalur not in sys.path:
+        sys.path.insert(0, jalur)
+
+import app as webapp  # noqa: E402
+from database import auth  # noqa: E402
+from database.migrate import apply as apply_migrations  # noqa: E402
+
+ADMIN_EMAIL = "admin@uji.local"
+ADMIN_PASS = "sandi-admin-uji"
+JWT_SECRET_UJI = "rahasia-uji"
+
+ADMIN_ROUTES = (
+    "/admin",
+    "/admin/properti",
+    "/admin/riwayat",
+    "/admin/pengguna",
+    "/admin/model",
+    "/admin/pengaturan",
+)
+
+
+class _TableParser(HTMLParser):
+    """Ekstrak baris `<tbody>` seluruh tabel ber-class `data-table`."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_target_table = False
+        self.table_depth = 0
+        self.in_tbody = False
+        self.in_row = False
+        self.in_cell = False
+        self.current_row = []
+        self.current_cell = []
+        self.current_table = []
+        self.tables = []
+
+    def handle_starttag(self, tag, attrs):
+        attr_map = dict(attrs)
+        if tag == "table":
+            classes = (attr_map.get("class") or "").split()
+            if not self.in_target_table and "data-table" in classes:
+                self.in_target_table = True
+                self.table_depth = 1
+                self.current_table = []
+                return
+            if self.in_target_table:
+                self.table_depth += 1
+        if not self.in_target_table:
+            return
+        if tag == "tbody":
+            self.in_tbody = True
+        elif tag == "tr" and self.in_tbody:
+            self.in_row = True
+            self.current_row = []
+        elif tag in ("td", "th") and self.in_row:
+            self.in_cell = True
+            self.current_cell = []
+
+    def handle_endtag(self, tag):
+        if not self.in_target_table:
+            return
+        if tag == "table":
+            self.table_depth -= 1
+            if self.table_depth == 0:
+                self.in_target_table = False
+                self.in_tbody = False
+                self.tables.append(self.current_table)
+        elif tag == "tbody":
+            self.in_tbody = False
+        elif tag == "tr" and self.in_row:
+            self.in_row = False
+            if self.current_row:
+                self.current_table.append(self.current_row)
+        elif tag in ("td", "th") and self.in_cell:
+            self.in_cell = False
+            teks = " ".join("".join(self.current_cell).split())
+            self.current_row.append(teks)
+
+    def handle_data(self, data):
+        if self.in_cell:
+            self.current_cell.append(data)
+
+
+def parse_data_table_rows(html: str, table_index: int = 0) -> list[list[str]]:
+    parser = _TableParser()
+    parser.feed(html)
+    if (
+        not parser.tables
+        or table_index >= len(parser.tables)
+        or table_index < -len(parser.tables)
+    ):
+        return []
+    return parser.tables[table_index]
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    db = str(tmp_path / "admin_panel.db")
+    apply_migrations(db, verbose=False)
+    monkeypatch.setattr(webapp, "DB", db)
+    monkeypatch.setenv("JWT_SECRET", JWT_SECRET_UJI)
+    monkeypatch.setenv("ADMIN_EMAIL", ADMIN_EMAIL)
+    monkeypatch.setenv("ADMIN_PASSWORD", ADMIN_PASS)
+    con = auth.koneksi(db)
+    auth.pastikan_admin(con)
+    con.close()
+    webapp.app.config.update(TESTING=True)
+    return webapp.app.test_client()
+
+
+def login_admin(client, email=ADMIN_EMAIL, password=ADMIN_PASS):
+    return client.post(
+        "/admin/login",
+        data={"email": email, "password": password},
+        follow_redirects=False,
+    )
+
+
+def ambil_csrf(client, path="/admin"):
+    r = client.get(path)
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    m = re.search(r'<meta\s+name="csrf-token"\s+content="([^"]+)"', html)
+    assert m is not None, f"Meta csrf-token tidak ditemukan di {path}"
+    return m.group(1)
+
+
+def tambah_properti_db(
+    db_path: str,
+    *,
+    kota: str,
+    harga: float,
+    luas_m2: float = 100.0,
+    luas_bangunan: float | None = 80.0,
+    jumlah_kamar: int = 3,
+    jumlah_kamar_mandi: int = 2,
+    usia_bangunan: int = 5,
+    kategori_harga: str | None = "Murah",
+    sumber: str = "99.co",
+) -> int:
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+    row = con.execute(
+        "SELECT id, nama FROM cities WHERE nama = ? AND status = 'aktif'", (kota,)
+    ).fetchone()
+    assert row is not None, f"Kota uji {kota} tidak ditemukan di tabel cities"
+    cur = con.execute(
+        "INSERT INTO properti (sumber, lokasi, city_id, luas_m2, luas_bangunan,"
+        " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, harga, kategori_harga)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (
+            sumber,
+            row["nama"],
+            row["id"],
+            luas_m2,
+            luas_bangunan,
+            jumlah_kamar,
+            jumlah_kamar_mandi,
+            usia_bangunan,
+            harga,
+            kategori_harga,
+        ),
+    )
+    con.commit()
+    pid = cur.lastrowid
+    con.close()
+    return pid
+
+
+def tambah_history_db(
+    db_path: str,
+    *,
+    user_id: int,
+    lokasi: str,
+    estimasi_harga: float,
+    kategori_harga: str | None = "Murah",
+    luas_m2: float = 100.0,
+    luas_bangunan: float | None = 75.0,
+    jumlah_kamar: int = 3,
+    jumlah_kamar_mandi: int = 2,
+    usia_bangunan: int = 0,
+    confidence: float | None = 0.8,
+    created_at: str = "2026-12-01 10:00:00",
+) -> int:
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+    row = con.execute(
+        "SELECT id FROM cities WHERE nama = ? AND status = 'aktif'", (lokasi,)
+    ).fetchone()
+    cid = row["id"] if row else None
+    cur = con.execute(
+        "INSERT INTO history (user_id, city_id, lokasi, luas_m2, luas_bangunan,"
+        " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, estimasi_harga,"
+        " rentang_bawah, rentang_atas, kategori_harga, confidence, created_at)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            user_id,
+            cid,
+            lokasi,
+            luas_m2,
+            luas_bangunan,
+            jumlah_kamar,
+            jumlah_kamar_mandi,
+            usia_bangunan,
+            estimasi_harga,
+            estimasi_harga * 0.75,
+            estimasi_harga * 1.25,
+            kategori_harga,
+            confidence,
+            created_at,
+        ),
+    )
+    con.commit()
+    hid = cur.lastrowid
+    con.close()
+    return hid
+
+
+def daftar_user_api(client, username="ratna", email="ratna@example.com", password="sandi-kuat-88"):
+    r = client.post(
+        "/auth/register",
+        json={"username": username, "email": email, "password": password},
+    )
+    assert r.status_code == 201
+    return r.get_json()
+
+
+def _parse_id_desimal(teks: str) -> float:
+    bersih = teks.strip().replace(".", "").replace(",", ".")
+    return float(bersih)
+
+
+# ------------------------------------------------------------------ 1. Akses & Guard
+
+
+def test_semua_rute_admin_redirect_login_saat_belum_masuk(client):
+    for rute in ADMIN_ROUTES:
+        r = client.get(rute, follow_redirects=False)
+        assert r.status_code == 302, f"Rute {rute} harus 302 tanpa sesi"
+        assert urlparse(r.headers["Location"]).path == "/admin/login"
+
+    for rute in (
+        "/admin/properti/tambah",
+        "/admin/properti/1/ubah",
+        "/admin/properti/1/hapus",
+        "/admin/pengaturan/sandi",
+    ):
+        r = client.post(rute, follow_redirects=False)
+        assert r.status_code == 302
+        assert urlparse(r.headers["Location"]).path == "/admin/login"
+
+
+def test_halaman_login_standalone_dan_menolak_role_user(client):
+    r = client.get("/admin/login")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "/static/css/admin.css" in html
+    assert "/static/js/admin.js" in html
+    assert "site.css" not in html
+    assert "site.js" not in html
+
+    daftar_user_api(client, username="budi", email="budi@example.com", password="sandi-user-99")
+    tolak = client.post(
+        "/admin/login",
+        data={"email": "budi@example.com", "password": "sandi-user-99"},
+        follow_redirects=False,
+    )
+    assert tolak.status_code == 401
+    assert client.get("/admin", follow_redirects=False).status_code == 302
+
+
+def test_semua_halaman_admin_setelah_login_header_csrf_dan_tanpa_bocor_rahasia(client):
+    daftar_user_api(client, username="citra", email="citra@example.com", password="sandi-user-99")
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=500_000_000, kategori_harga="Murah")
+
+    r_login = login_admin(client)
+    assert r_login.status_code == 302
+    assert urlparse(r_login.headers["Location"]).path == "/admin"
+
+    for rute in ADMIN_ROUTES:
+        r = client.get(rute)
+        assert r.status_code == 200, f"Gagal merender {rute}"
+        assert r.headers.get("X-Content-Type-Options") == "nosniff"
+        assert r.headers.get("X-Frame-Options") == "DENY"
+        assert r.headers.get("Referrer-Policy") == "same-origin"
+
+        html = r.get_data(as_text=True)
+        assert "/static/css/admin.css" in html
+        assert "site.css" not in html
+        assert re.search(r'<meta\s+name="csrf-token"\s+content="[^"]{16,}"', html)
+        for rahasia in (JWT_SECRET_UJI, ADMIN_PASS, "scrypt:", "pbkdf2:"):
+            assert rahasia not in html, f"Teks sensitif {rahasia!r} bocor di {rute}"
+
+
+# ------------------------------------------------------------------ 2. Dashboard
+
+
+def test_dashboard_kpi_dan_render_history_kosong_maupun_terisi(client):
+    u1 = daftar_user_api(client, username="adi", email="adi@example.com")
+    u2 = daftar_user_api(client, username="bella", email="bella@example.com")
+    con = auth.koneksi(webapp.DB)
+    con.execute("UPDATE users SET is_active=0 WHERE id=?", (u2["user"]["id"],))
+    auth.cabut_sesi(con, user_id=u2["user"]["id"])
+    # Simulasikan sinyal perangkat berubah pada satu sesi aktif u1
+    con.execute(
+        "UPDATE refresh_tokens SET user_agent='HP-Lama', user_agent_terakhir='HP-Baru'"
+        " WHERE user_id=? AND revoked_at IS NULL",
+        (u1["user"]["id"],),
+    )
+    con.commit()
+    con.close()
+
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=400_000_000, kategori_harga="Murah", sumber="manual-web")
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=900_000_000, kategori_harga="Mahal", sumber="99.co")
+    tambah_properti_db(webapp.DB, kota="Bekasi", harga=350_000_000, kategori_harga="Murah", sumber="rumah123")
+    tambah_properti_db(webapp.DB, kota="Bekasi", harga=750_000_000, kategori_harga="Mahal", sumber="rumah123")
+
+    assert login_admin(client).status_code == 302
+
+    # Fase A: history kosong
+    r_kosong = client.get("/admin")
+    assert r_kosong.status_code == 200
+    html_kosong = r_kosong.get_data(as_text=True)
+    assert "4" in html_kosong
+    assert "1 manual-web &middot; 2 Murah / 2 Mahal" in html_kosong
+    assert "2 aktif &middot; 1 nonaktif &middot; 1 admin" in html_kosong
+    assert "0 pengguna unik &middot; 1 sesi aktif" in html_kosong
+    assert "1 sinyal berubah" in html_kosong
+    assert "Belum ada tren bulanan" in html_kosong
+    assert "Belum ada riwayat prediksi" in html_kosong
+    assert '<svg\n          class="svg-column-chart"' not in html_kosong
+    assert "svg-column-chart" not in html_kosong
+
+    # Fase B: history terisi lintas bulan
+    tambah_history_db(
+        webapp.DB,
+        user_id=u1["user"]["id"],
+        lokasi="Surabaya",
+        estimasi_harga=620_000_000,
+        kategori_harga="Murah",
+        created_at="2026-11-10 08:00:00",
+    )
+    tambah_history_db(
+        webapp.DB,
+        user_id=u2["user"]["id"],
+        lokasi="Bekasi",
+        estimasi_harga=810_000_000,
+        kategori_harga="Mahal",
+        created_at="2026-12-01 09:30:00",
+    )
+    tambah_history_db(
+        webapp.DB,
+        user_id=u1["user"]["id"],
+        lokasi="Surabaya",
+        estimasi_harga=700_000_000,
+        kategori_harga="Mahal",
+        created_at="2026-12-05 14:15:00",
+    )
+
+    r_isi = client.get("/admin")
+    assert r_isi.status_code == 200
+    html_isi = r_isi.get_data(as_text=True)
+    assert "2 pengguna unik &middot; 1 sesi aktif" in html_isi
+    assert 'class="svg-column-chart"' in html_isi
+    assert "<svg" in html_isi
+    assert "Nov 26" in html_isi
+    assert "Des 26" in html_isi
+    assert "adi@example.com" in html_isi
+    assert "bella@example.com" in html_isi
+    assert "Belum ada riwayat prediksi" not in html_isi
+
+
+# ------------------------------------------------------------------ 3. Data Properti
+
+
+def test_properti_filter_dan_paginasi_serta_clamping(client):
+    ids_sby = []
+    for i in range(18):
+        pid = tambah_properti_db(
+            webapp.DB,
+            kota="Surabaya",
+            harga=400_000_000 + i * 20_000_000,
+            kategori_harga="Murah" if i < 9 else "Mahal",
+            sumber="manual-web" if i < 4 else "99.co",
+        )
+        ids_sby.append(pid)
+    for i in range(12):
+        tambah_properti_db(
+            webapp.DB,
+            kota="Bekasi",
+            harga=350_000_000 + i * 25_000_000,
+            kategori_harga="Murah" if i < 6 else "Mahal",
+            sumber="rumah123",
+        )
+
+    assert login_admin(client).status_code == 302
+
+    # Halaman 1 default (25 dari 30)
+    r1 = client.get("/admin/properti")
+    assert r1.status_code == 200
+    html1 = r1.get_data(as_text=True)
+    assert "Menampilkan 1&ndash;25 dari 30 data" in html1
+    assert "(Halaman 1 / 2)" in html1
+    assert len(parse_data_table_rows(html1)) == 25
+
+    # Halaman 2 & clamping page di luar batas atas/bawah
+    r2 = client.get("/admin/properti?page=2")
+    html2 = r2.get_data(as_text=True)
+    assert "Menampilkan 26&ndash;30 dari 30 data" in html2
+    assert "(Halaman 2 / 2)" in html2
+    assert len(parse_data_table_rows(html2)) == 5
+
+    r_high = client.get("/admin/properti?page=999")
+    assert r_high.status_code == 200
+    assert "Menampilkan 26&ndash;30 dari 30 data" in r_high.get_data(as_text=True)
+
+    r_low = client.get("/admin/properti?page=-5")
+    assert r_low.status_code == 200
+    assert "Menampilkan 1&ndash;25 dari 30 data" in r_low.get_data(as_text=True)
+
+    # Filter q teks, q ID, dan wildcard LIKE aman
+    r_q = client.get("/admin/properti?q=sura")
+    rows_q = parse_data_table_rows(r_q.get_data(as_text=True))
+    assert len(rows_q) == 18
+    assert all("Surabaya" in row[1] for row in rows_q)
+
+    target_id = ids_sby[5]
+    r_qid = client.get(f"/admin/properti?q={target_id}")
+    rows_qid = parse_data_table_rows(r_qid.get_data(as_text=True))
+    assert len(rows_qid) == 1 and rows_qid[0][0] == f"#{target_id}"
+
+    r_like = client.get("/admin/properti?q=%25")
+    assert r_like.status_code == 200
+    assert len(parse_data_table_rows(r_like.get_data(as_text=True))) == 0
+
+    # Filter kota, kategori, sumber (manual-web vs bawaan)
+    rows_kota = parse_data_table_rows(
+        client.get("/admin/properti?kota=Bekasi").get_data(as_text=True)
+    )
+    assert len(rows_kota) == 12 and all("Bekasi" in r[1] for r in rows_kota)
+
+    rows_kat = parse_data_table_rows(
+        client.get("/admin/properti?kota=Surabaya&kategori=Murah").get_data(as_text=True)
+    )
+    assert len(rows_kat) == 9 and all(r[8] == "Murah" for r in rows_kat)
+
+    rows_manual = parse_data_table_rows(
+        client.get("/admin/properti?sumber=manual-web").get_data(as_text=True)
+    )
+    assert len(rows_manual) == 4 and all(r[9] == "manual-web" for r in rows_manual)
+
+    r_bawaan = client.get("/admin/properti?sumber=bawaan&per_page=50")
+    rows_bawaan = parse_data_table_rows(r_bawaan.get_data(as_text=True))
+    assert len(rows_bawaan) == 26
+    assert all(r[9] != "manual-web" for r in rows_bawaan)
+
+
+def test_properti_pencarian_budget_toleransi_dan_input_invalid(client):
+    harga_daftar = [
+        300_000_000,
+        420_000_000,
+        480_000_000,
+        500_000_000,
+        530_000_000,
+        590_000_000,
+        750_000_000,
+    ]
+    id_ke_harga = {}
+    for h in harga_daftar:
+        pid = tambah_properti_db(webapp.DB, kota="Surabaya", harga=h, kategori_harga="Murah")
+        id_ke_harga[f"#{pid}"] = h
+
+    assert login_admin(client).status_code == 302
+
+    for param in ("500000000", "500.000.000"):
+        r = client.get(f"/admin/properti?budget={param}")
+        assert r.status_code == 200
+        html = r.get_data(as_text=True)
+        assert "Selisih Budget" in html
+        assert "Pas (0,0%)" in html
+        assert "-Rp 20,00 jt (-4,0%)" in html
+        assert "+Rp 30,00 jt (+6,0%)" in html
+        rows = parse_data_table_rows(html)
+        urutan_harga = [id_ke_harga[row[0]] for row in rows]
+        assert urutan_harga == sorted(
+            harga_daftar, key=lambda val: abs(val - 500_000_000)
+        )
+
+    # Toleransi ±10% (450 jt .. 550 jt) -> 480, 500, 530 jt
+    r10 = client.get("/admin/properti?budget=500000000&toleransi=10")
+    assert r10.status_code == 200
+    rows10 = parse_data_table_rows(r10.get_data(as_text=True))
+    assert [id_ke_harga[row[0]] for row in rows10] == [
+        500_000_000,
+        480_000_000,
+        530_000_000,
+    ]
+
+    # Toleransi ±20% (400 jt .. 600 jt) -> 420, 480, 500, 530, 590 jt
+    r20 = client.get("/admin/properti?budget=500000000&toleransi=20")
+    assert r20.status_code == 200
+    rows20 = parse_data_table_rows(r20.get_data(as_text=True))
+    assert [id_ke_harga[row[0]] for row in rows20] == [
+        500_000_000,
+        480_000_000,
+        530_000_000,
+        420_000_000,
+        590_000_000,
+    ]
+
+    # Budget invalid tidak pernah error 500
+    for bad in ("abc", "-500", "0"):
+        rb = client.get(f"/admin/properti?budget={bad}")
+        assert rb.status_code == 200
+        html_bad = rb.get_data(as_text=True)
+        assert "Filter budget diabaikan" in html_bad
+        assert "Selisih Budget" not in html_bad
+
+
+def test_properti_crud_csrf_validasi_dan_anti_open_redirect(client):
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=300_000_000, kategori_harga="Murah")
+    pid_mid = tambah_properti_db(webapp.DB, kota="Surabaya", harga=500_000_000, kategori_harga="Mahal")
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=700_000_000, kategori_harga="Mahal")
+
+    assert login_admin(client).status_code == 302
+    csrf = ambil_csrf(client, "/admin/properti")
+
+    # Tanpa CSRF -> 403
+    assert client.post("/admin/properti/tambah", data={"lokasi": "Surabaya"}).status_code == 403
+    assert client.post(f"/admin/properti/{pid_mid}/ubah", data={"lokasi": "Surabaya"}).status_code == 403
+    assert client.post(f"/admin/properti/{pid_mid}/hapus", data={}).status_code == 403
+
+    # Tambah sukses (auto kategori dari median Surabaya = 500 jt -> 800 jt jadi Mahal, sumber manual-web)
+    r_add = client.post(
+        "/admin/properti/tambah",
+        data={
+            "_csrf_token": csrf,
+            "next": "https://evil.example/phish",
+            "lokasi": "Surabaya",
+            "luas_m2": "150",
+            "luas_bangunan": "0",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "4",
+            "harga": "800000000",
+            "kategori_harga": "",
+        },
+        follow_redirects=False,
+    )
+    assert r_add.status_code == 302
+    parsed_loc = urlparse(r_add.headers["Location"])
+    assert parsed_loc.netloc == "" and parsed_loc.path == "/admin/properti"
+
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    baru = con.execute("SELECT * FROM properti ORDER BY id DESC LIMIT 1").fetchone()
+    total_sekarang = con.execute("SELECT COUNT(*) FROM properti").fetchone()[0]
+    con.close()
+    assert total_sekarang == 4
+    assert baru["sumber"] == "manual-web"
+    assert baru["lokasi"] == "Surabaya"
+    assert baru["luas_bangunan"] is None
+    assert baru["kategori_harga"] == "Mahal"
+
+    # Input invalid & kota tidak didukung tidak pernah 500 dan tidak menambah baris
+    kasus_invalid = [
+        {"lokasi": "Surabaya", "luas_m2": "bukan-angka", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "-1000"},
+        {"lokasi": "Surabaya", "luas_m2": "9.9", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "100", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "10000000001"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "51", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "luas_bangunan": "100001", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Kota Fiktif", "luas_m2": "120", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "2.5", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+    ]
+    for payload_bad in kasus_invalid:
+        rb = client.post(
+            "/admin/properti/tambah",
+            data={"_csrf_token": csrf, **payload_bad},
+            follow_redirects=True,
+        )
+        assert rb.status_code == 200
+        assert "alert--danger" in rb.get_data(as_text=True)
+
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 4
+    con.close()
+
+    # Ubah: perbarui luas_bangunan & turunkan harga jadi 200 jt -> kategori otomatis dihitung ulang jadi Murah
+    r_edit = client.post(
+        f"/admin/properti/{baru['id']}/ubah",
+        data={
+            "_csrf_token": csrf,
+            "next": "//evil.example/hack",
+            "lokasi": "Surabaya",
+            "luas_m2": "150",
+            "luas_bangunan": "185.5",
+            "jumlah_kamar": "4",
+            "jumlah_kamar_mandi": "3",
+            "usia_bangunan": "2",
+            "harga": "200000000",
+            "kategori_harga": "",
+        },
+        follow_redirects=False,
+    )
+    assert r_edit.status_code == 302
+    assert urlparse(r_edit.headers["Location"]).netloc == ""
+    assert urlparse(r_edit.headers["Location"]).path == "/admin/properti"
+
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    diubah = con.execute("SELECT * FROM properti WHERE id = ?", (baru["id"],)).fetchone()
+    con.close()
+    assert diubah["luas_bangunan"] == 185.5
+    assert diubah["harga"] == 200_000_000.0
+    assert diubah["kategori_harga"] == "Murah"
+
+    # Hapus valid + uji next internal aman dipertahankan tanpa `aksi`
+    r_del = client.post(
+        f"/admin/properti/{baru['id']}/hapus",
+        data={"_csrf_token": csrf, "next": "/admin/properti?kota=Surabaya&aksi=tambah"},
+        follow_redirects=False,
+    )
+    assert r_del.status_code == 302
+    assert r_del.headers["Location"].endswith("/admin/properti?kota=Surabaya")
+
+    # Hapus ID tidak ada + anti open-redirect -> aman tanpa 500
+    r_del_miss = client.post(
+        "/admin/properti/999999/hapus",
+        data={"_csrf_token": csrf, "next": "https://evil.example"},
+        follow_redirects=False,
+    )
+    assert r_del_miss.status_code == 302
+    assert urlparse(r_del_miss.headers["Location"]).path == "/admin/properti"
+    assert urlparse(r_del_miss.headers["Location"]).netloc == ""
+    assert "tidak ditemukan" in client.get("/admin/properti").get_data(as_text=True)
+
+
+# ------------------------------------------------------------------ 4. Riwayat & Pengguna
+
+
+def test_riwayat_empty_state_filter_tanggal_dan_paginasi(client):
+    assert login_admin(client).status_code == 302
+
+    r_kosong = client.get("/admin/riwayat")
+    assert r_kosong.status_code == 200
+    assert "Belum ada riwayat prediksi" in r_kosong.get_data(as_text=True)
+
+    u_budi = daftar_user_api(client, username="budi", email="budi@example.com")
+    u_citra = daftar_user_api(client, username="citra", email="citra@example.com")
+
+    # 10 baris di Oktober (Bekasi, Murah, budi), 10 di November (Depok, Mahal, citra), 8 di Desember (Surabaya, Murah, budi)
+    for i in range(10):
+        tambah_history_db(
+            webapp.DB,
+            user_id=u_budi["user"]["id"],
+            lokasi="Bekasi",
+            estimasi_harga=400_000_000 + i * 1_000_000,
+            kategori_harga="Murah",
+            created_at=f"2026-10-{10 + i:02d} 10:00:00",
+        )
+    for i in range(10):
+        tambah_history_db(
+            webapp.DB,
+            user_id=u_citra["user"]["id"],
+            lokasi="Depok",
+            estimasi_harga=950_000_000 + i * 1_000_000,
+            kategori_harga="Mahal",
+            created_at=f"2026-11-{10 + i:02d} 12:00:00",
+        )
+    for i in range(8):
+        tambah_history_db(
+            webapp.DB,
+            user_id=u_budi["user"]["id"],
+            lokasi="Surabaya",
+            estimasi_harga=500_000_000 + i * 1_000_000,
+            kategori_harga="Murah",
+            created_at=f"2026-12-{1 + i:02d} 15:00:00",
+        )
+
+    # Paginasi: 28 baris total -> halaman 1 = 25, halaman 2 = 3
+    r1 = client.get("/admin/riwayat")
+    assert r1.status_code == 200
+    assert "Menampilkan 1&ndash;25 dari 28 riwayat" in r1.get_data(as_text=True)
+    assert len(parse_data_table_rows(r1.get_data(as_text=True))) == 25
+
+    r2 = client.get("/admin/riwayat?page=2")
+    assert "Menampilkan 26&ndash;28 dari 28 riwayat" in r2.get_data(as_text=True)
+    assert len(parse_data_table_rows(r2.get_data(as_text=True))) == 3
+
+    # Filter q (username/email), kota, kategori, rentang tanggal
+    rows_q = parse_data_table_rows(client.get("/admin/riwayat?q=citra").get_data(as_text=True))
+    assert len(rows_q) == 10 and all("citra" in row[2].lower() for row in rows_q)
+
+    rows_kota = parse_data_table_rows(client.get("/admin/riwayat?kota=Depok").get_data(as_text=True))
+    assert len(rows_kota) == 10 and all("Depok" in row[3] for row in rows_kota)
+
+    rows_kat = parse_data_table_rows(
+        client.get("/admin/riwayat?kategori=Murah&per_page=50").get_data(as_text=True)
+    )
+    assert len(rows_kat) == 18 and all(row[6] == "Murah" for row in rows_kat)
+
+    rows_tgl = parse_data_table_rows(
+        client.get("/admin/riwayat?dari=2026-11-01&sampai=2026-11-30").get_data(as_text=True)
+    )
+    assert len(rows_tgl) == 10 and all("November 2026" in row[1] for row in rows_tgl)
+
+    # Format tanggal invalid & rentang terbalik tidak pernah 500
+    r_bad_fmt = client.get("/admin/riwayat?dari=12/01/2026")
+    assert r_bad_fmt.status_code == 200
+    assert "Format tanggal Dari" in r_bad_fmt.get_data(as_text=True)
+
+    r_bad_cal = client.get("/admin/riwayat?sampai=2026-02-30")
+    assert r_bad_cal.status_code == 200
+    assert "tidak valid di kalender" in r_bad_cal.get_data(as_text=True)
+
+    r_terbalik = client.get("/admin/riwayat?dari=2026-12-10&sampai=2026-11-01")
+    assert r_terbalik.status_code == 200
+    assert "lebih besar daripada tanggal" in r_terbalik.get_data(as_text=True)
+
+
+def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):
+    u_budi = daftar_user_api(client, username="budi", email="budi@example.com", password="sandi-budi-88")
+    daftar_user_api(client, username="citra", email="citra@example.com", password="sandi-citra-88")
+    budi_id = u_budi["user"]["id"]
+
+    assert login_admin(client).status_code == 302
+    r_list = client.get("/admin/pengguna")
+    assert r_list.status_code == 200
+    html = r_list.get_data(as_text=True)
+    assert "Akun Anda" in html
+    assert "Tidak dapat menonaktifkan akun sendiri" in html
+    assert "budi@example.com" in html and "citra@example.com" in html
+
+    # Filter q, role, status
+    rows_q = parse_data_table_rows(client.get("/admin/pengguna?q=budi").get_data(as_text=True))
+    assert len(rows_q) == 1 and "budi" in rows_q[0][1]
+
+    rows_admin = parse_data_table_rows(client.get("/admin/pengguna?role=admin").get_data(as_text=True))
+    assert len(rows_admin) == 1 and ADMIN_EMAIL in rows_admin[0][1]
+
+    rows_user = parse_data_table_rows(client.get("/admin/pengguna?role=user").get_data(as_text=True))
+    assert len(rows_user) == 2
+
+    assert "Tidak ada akun yang cocok" in client.get("/admin/pengguna?status=nonaktif").get_data(as_text=True)
+
+    csrf = ambil_csrf(client, "/admin/pengguna")
+
+    # Tanpa X-CSRF-Token -> 403
+    assert client.patch(f"/api/users/{budi_id}", json={"is_active": False}).status_code == 403
+    assert client.post(f"/api/users/{budi_id}/reset-password").status_code == 403
+
+    # Nonaktifkan user dengan X-CSRF-Token valid -> 200 dan langsung memblokir token & login
+    r_deact = client.patch(
+        f"/api/users/{budi_id}",
+        json={"is_active": False},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r_deact.status_code == 200 and r_deact.get_json()["is_active"] is False
+
+    rows_nonaktif = parse_data_table_rows(client.get("/admin/pengguna?status=nonaktif").get_data(as_text=True))
+    assert len(rows_nonaktif) == 1 and "budi" in rows_nonaktif[0][1]
+
+    assert client.get(
+        "/history", headers={"Authorization": f"Bearer {u_budi['access_token']}"}
+    ).status_code == 401
+    assert client.post("/auth/refresh", json={"refresh_token": u_budi["refresh_token"]}).status_code == 401
+    assert client.post(
+        "/auth/login", json={"email": "budi@example.com", "password": "sandi-budi-88"}
+    ).status_code == 403
+
+    # Aktifkan kembali -> login baru -> reset sandi oleh admin via X-CSRF-Token
+    assert client.patch(
+        f"/api/users/{budi_id}",
+        json={"is_active": True},
+        headers={"X-CSRF-Token": csrf},
+    ).status_code == 200
+    sesi_budi = client.post(
+        "/auth/login", json={"email": "budi@example.com", "password": "sandi-budi-88"}
+    )
+    assert sesi_budi.status_code == 200
+    refresh_budi = sesi_budi.get_json()["refresh_token"]
+
+    r_reset = client.post(
+        f"/api/users/{budi_id}/reset-password",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert r_reset.status_code == 200
+    sandi_sementara = r_reset.get_json()["password_sementara"]
+    assert len(sandi_sementara) >= 8
+
+    # Sesi lama dicabut, sandi lama ditolak, sandi sementara diterima
+    assert client.post("/auth/refresh", json={"refresh_token": refresh_budi}).status_code == 401
+    assert client.post(
+        "/auth/login", json={"email": "budi@example.com", "password": "sandi-budi-88"}
+    ).status_code == 401
+    assert client.post(
+        "/auth/login", json={"email": "budi@example.com", "password": sandi_sementara}
+    ).status_code == 200
+
+
+# ------------------------------------------------------------------ 5. Model & Pengaturan
+
+
+def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, monkeypatch):
+    assert login_admin(client).status_code == 302
+
+    # Baca metrik nyata dari ml/metrics.json
+    r = client.get("/admin/model")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "0,5142" in html
+    assert "86,63%" in html
+    assert "Matriks Konfusi" in html
+
+    # Filter r2_negatif
+    r_neg = client.get("/admin/model?filter=r2_negatif")
+    assert r_neg.status_code == 200
+    rows_neg = parse_data_table_rows(r_neg.get_data(as_text=True), table_index=1)
+    assert len(rows_neg) > 0
+    assert all("Negatif" in row[4] and _parse_id_desimal(row[3]) < 0 for row in rows_neg)
+
+    # Filter aman (n >= 100 & R2 >= 0)
+    r_aman = client.get("/admin/model?filter=aman")
+    assert r_aman.status_code == 200
+    rows_aman = parse_data_table_rows(r_aman.get_data(as_text=True), table_index=1)
+    assert len(rows_aman) > 0
+    assert all("Aman" in row[4] and _parse_id_desimal(row[3]) >= 0 for row in rows_aman)
+
+    # Filter q
+    r_q = client.get("/admin/model?q=Surabaya")
+    rows_q = parse_data_table_rows(r_q.get_data(as_text=True), table_index=1)
+    assert len(rows_q) == 1 and rows_q[0][0] == "Surabaya"
+
+    # Sorting r2_asc
+    r_sort = client.get("/admin/model?urut=r2_asc")
+    assert r_sort.status_code == 200
+    rows_sort = parse_data_table_rows(r_sort.get_data(as_text=True), table_index=1)
+    daftar_r2 = [_parse_id_desimal(row[3]) for row in rows_sort]
+    assert len(daftar_r2) >= 2
+    assert daftar_r2 == sorted(daftar_r2)
+
+    # Graceful fallback saat metrics.json hilang dan load_dokumentasi -> None
+    root_kosong = tmp_path / "root_kosong"
+    root_kosong.mkdir()
+    monkeypatch.setitem(webapp.ADMIN_DEPS, "ROOT", str(root_kosong))
+    monkeypatch.setitem(webapp.ADMIN_DEPS, "load_dokumentasi", lambda: None)
+
+    r_hilang = client.get("/admin/model")
+    assert r_hilang.status_code == 200
+    html_hilang = r_hilang.get_data(as_text=True)
+    assert "Dokumentasi model belum ditemukan" in html_hilang
+    assert "ml/metrics.json" in html_hilang
+
+    # Graceful fallback saat metrics.json rusak (corrupt JSON)
+    (root_kosong / "ml").mkdir()
+    (root_kosong / "ml" / "metrics.json").write_text("{bukan-json-valid", encoding="utf-8")
+    r_rusak = client.get("/admin/model")
+    assert r_rusak.status_code == 200
+    assert "Data evaluasi kota belum tersedia" in r_rusak.get_data(as_text=True)
+
+    # Partial metrics.json (mis. hanya regression_by_city) tetap aman 200 tanpa UndefinedError
+    # sekaligus memastikan kota n >= 100 dengan R2 < 0 tidak dihitung ke kota_aman.
+    (root_kosong / "ml" / "metrics.json").write_text(
+        '{"regression_by_city": {"Surabaya": {"n": 120, "mae_rupiah": 300000000, "r2": 0.65},'
+        ' "Depok": {"n": 150, "mae_rupiah": 450000000, "r2": -0.25}}}',
+        encoding="utf-8",
+    )
+    r_parsial = client.get("/admin/model")
+    assert r_parsial.status_code == 200
+    html_parsial = r_parsial.get_data(as_text=True)
+    assert "1 kota n &ge; 100 &middot; 1 kota R&sup2; &lt; 0" in html_parsial
+    rows_parsial = parse_data_table_rows(html_parsial, table_index=-1)
+    assert len(rows_parsial) == 2 and len(rows_parsial[0]) == 5
+    rows_parsial_aman = parse_data_table_rows(
+        client.get("/admin/model?filter=aman").get_data(as_text=True), table_index=-1
+    )
+    assert len(rows_parsial_aman) == 1 and rows_parsial_aman[0][0] == "Surabaya"
+
+
+def test_pencarian_angka_ekstrem_dan_unicode_tidak_pernah_500(client):
+    assert login_admin(client).status_code == 302
+    for rute in ("/admin/properti", "/admin/riwayat", "/admin/pengguna"):
+        for q_aneh in ("99999999999999999999999999", "%C2%B2"):
+            r = client.get(f"{rute}?q={q_aneh}")
+            assert r.status_code == 200, f"{rute}?q={q_aneh} memicu {r.status_code}"
+
+
+def test_pengaturan_dan_ganti_sandi_cabut_sesi_dan_blokir_sandi_lama(client):
+    sesi_api_admin = client.post(
+        "/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASS}
+    )
+    assert sesi_api_admin.status_code == 200
+    refresh_admin_lama = sesi_api_admin.get_json()["refresh_token"]
+
+    assert login_admin(client).status_code == 302
+    r_view = client.get("/admin/pengaturan")
+    assert r_view.status_code == 200
+    html_view = r_view.get_data(as_text=True)
+    assert ADMIN_EMAIL in html_view
+    assert "Cookie HttpOnly" in html_view
+    assert "Rate-Limit Login DB" in html_view
+
+    csrf = ambil_csrf(client, "/admin/pengaturan")
+
+    # Tanpa CSRF -> 403
+    assert client.post(
+        "/admin/pengaturan/sandi",
+        data={
+            "sandi_lama": ADMIN_PASS,
+            "sandi_baru": "sandi-baru-aman-99",
+            "konfirmasi_sandi": "sandi-baru-aman-99",
+        },
+    ).status_code == 403
+
+    # Validasi penolakan kasus salah
+    kasus_ditolak = [
+        ({"sandi_lama": "", "sandi_baru": "sandi-baru-aman-99", "konfirmasi_sandi": "sandi-baru-aman-99"}, "wajib diisi"),
+        ({"sandi_lama": "sandi-lama-keliru", "sandi_baru": "sandi-baru-aman-99", "konfirmasi_sandi": "sandi-baru-aman-99"}, "tidak sesuai"),
+        ({"sandi_lama": ADMIN_PASS, "sandi_baru": "sandi-baru-aman-99", "konfirmasi_sandi": "beda-konfirmasi"}, "tidak cocok"),
+        ({"sandi_lama": ADMIN_PASS, "sandi_baru": ADMIN_PASS, "konfirmasi_sandi": ADMIN_PASS}, "tidak boleh sama"),
+        ({"sandi_lama": ADMIN_PASS, "sandi_baru": "pendek1", "konfirmasi_sandi": "pendek1"}, "minimal 8 karakter"),
+    ]
+    for data_form, pesan_diharap in kasus_ditolak:
+        r_tolak = client.post(
+            "/admin/pengaturan/sandi",
+            data={"_csrf_token": csrf, **data_form},
+            follow_redirects=True,
+        )
+        assert r_tolak.status_code == 200
+        assert pesan_diharap in r_tolak.get_data(as_text=True)
+
+    # Refresh token admin masih valid sebelum ganti sandi sukses
+    sandi_baru = "sandi-baru-aman-99"
+    r_ok = client.post(
+        "/admin/pengaturan/sandi",
+        data={
+            "_csrf_token": csrf,
+            "sandi_lama": ADMIN_PASS,
+            "sandi_baru": sandi_baru,
+            "konfirmasi_sandi": sandi_baru,
+        },
+        follow_redirects=False,
+    )
+    assert r_ok.status_code == 302
+    assert urlparse(r_ok.headers["Location"]).path == "/admin/pengaturan"
+    assert "berhasil diperbarui" in client.get("/admin/pengaturan").get_data(as_text=True)
+
+    # Refresh token lama dicabut (401)
+    assert client.post("/auth/refresh", json={"refresh_token": refresh_admin_lama}).status_code == 401
+
+    # Keluar lalu uji login sandi lama (401) vs sandi baru (302)
+    assert client.get("/admin/logout").status_code == 302
+    assert login_admin(client, password=ADMIN_PASS).status_code == 401
+    assert client.post(
+        "/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASS}
+    ).status_code == 401
+
+    r_login_baru = login_admin(client, password=sandi_baru)
+    assert r_login_baru.status_code == 302
+    assert urlparse(r_login_baru.headers["Location"]).path == "/admin"
+    assert client.get("/admin").status_code == 200
+
+
+def test_csrf_pengecualian_bearer_wajib_token_admin_aktif_saat_cookie_ada(client):
+    u_user = daftar_user_api(client, username="rina", email="rina@example.com", password="sandi-rina-88")
+    user_id = u_user["user"]["id"]
+    admin_api = client.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASS})
+    assert admin_api.status_code == 200
+    admin_bearer = admin_api.get_json()["access_token"]
+
+    assert login_admin(client).status_code == 302
+
+    # Header Bearer palsu + cookie admin aktif tanpa CSRF token -> wajib 403
+    r_palsu_form = client.post(
+        "/admin/properti/tambah",
+        data={
+            "lokasi": "Surabaya",
+            "luas_m2": "120",
+            "luas_bangunan": "90",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "5",
+            "harga": "500000000",
+        },
+        headers={"Authorization": "Bearer token-palsu"},
+        follow_redirects=False,
+    )
+    assert r_palsu_form.status_code == 403
+
+    r_palsu_api = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": "Bearer token-palsu"},
+    )
+    assert r_palsu_api.status_code == 403
+
+    # Bearer user biasa (bukan admin) + cookie admin aktif tanpa CSRF token -> wajib 403
+    r_user_bearer = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": f"Bearer {u_user['access_token']}"},
+    )
+    assert r_user_bearer.status_code == 403
+
+    # Bearer admin valid & aktif tanpa CSRF token -> diizinkan
+    r_ok_api = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": f"Bearer {admin_bearer}"},
+    )
+    assert r_ok_api.status_code == 200
+    assert r_ok_api.get_json()["is_active"] is False
+
+    r_ok_form = client.post(
+        "/admin/properti/tambah",
+        data={
+            "lokasi": "Surabaya",
+            "luas_m2": "120",
+            "luas_bangunan": "90",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "5",
+            "harga": "500000000",
+        },
+        headers={"Authorization": f"Bearer {admin_bearer}"},
+        follow_redirects=False,
+    )
+    assert r_ok_form.status_code == 302
+    assert urlparse(r_ok_form.headers["Location"]).path == "/admin/properti"

@@ -1,0 +1,412 @@
+{% extends "admin_base.html" %}
+{% block title %}Manajemen Pengguna | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}Pengguna{% endblock %}
+{% block page_title %}Manajemen Pengguna{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="{{ url_for('admin_panel.riwayat_list') }}">Riwayat Prediksi</a>
+<a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<section class="summary-strip summary-strip--5" aria-label="Ringkasan akun pengguna">
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Total Akun</span>
+    <strong>{{ summary.total|angka }} akun</strong>
+    <span class="summary-strip-sub">Seluruh akun terdaftar</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Aktif</span>
+    <strong>{{ summary.aktif|angka }} akun</strong>
+    <span class="summary-strip-sub">Dapat masuk &amp; akses API</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Nonaktif</span>
+    <strong>{{ summary.nonaktif|angka }} akun</strong>
+    <span class="summary-strip-sub">Login &amp; refresh diblokir</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Admin</span>
+    <strong>{{ summary.admin|angka }} akun</strong>
+    <span class="summary-strip-sub">Akses panel &amp; kelola user</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Sesi Aktif</span>
+    <strong>{{ summary.total_sesi_aktif|angka }} sesi</strong>
+    <span class="summary-strip-sub">Refresh token belum dicabut</span>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="filter-pengguna-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="filter-pengguna-title">Filter Pengguna</h2>
+      <p class="panel-sub">Cari akun berdasarkan username, email, atau ID, lalu saring menurut role dan status aktif.</p>
+    </div>
+    {% if has_active_filter %}
+    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset Semua Filter</a>
+    {% endif %}
+  </div>
+
+  <div class="panel-body">
+    <form class="filter-form" method="get" action="{{ url_for('admin_panel.pengguna_list') }}">
+      <div class="filter-row-pengguna">
+        <div class="field">
+          <label for="filter-pengguna-q">Cari username, email, atau ID</label>
+          <input
+            class="input input-sm"
+            id="filter-pengguna-q"
+            type="text"
+            name="q"
+            value="{{ filters.q }}"
+            placeholder="Contoh: budi atau budi@example.com">
+        </div>
+
+        <div class="field">
+          <label for="filter-pengguna-role">Role</label>
+          <select class="select select-sm" id="filter-pengguna-role" name="role">
+            <option value="">Semua role</option>
+            <option value="user"{% if filters.role == 'user' %} selected{% endif %}>User</option>
+            <option value="admin"{% if filters.role == 'admin' %} selected{% endif %}>Admin</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-pengguna-status">Status</label>
+          <select class="select select-sm" id="filter-pengguna-status" name="status">
+            <option value="">Semua status</option>
+            <option value="aktif"{% if filters.status == 'aktif' %} selected{% endif %}>Aktif</option>
+            <option value="nonaktif"{% if filters.status == 'nonaktif' %} selected{% endif %}>Nonaktif</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-pengguna-per-page">Per halaman</label>
+          <select class="select select-sm" id="filter-pengguna-per-page" name="per_page">
+            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 baris</option>
+            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 baris</option>
+            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 baris</option>
+          </select>
+        </div>
+
+        <div class="filter-actions-inline">
+          <button class="button button-primary button-sm" type="submit">Terapkan</button>
+          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="tabel-pengguna-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="tabel-pengguna-title">Daftar Akun Pengguna</h2>
+      <p class="panel-sub">
+        {% if total_filtered > 0 %}
+        Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} akun
+        {% elif summary.total == 0 %}
+        Belum ada akun pengguna terdaftar
+        {% else %}
+        Tidak ada akun yang cocok dengan filter saat ini
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="num">ID</th>
+          <th>Pengguna</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="num">Sesi Aktif</th>
+          <th class="num">Riwayat</th>
+          <th>Aktivitas</th>
+          <th class="num">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in rows %}
+        <tr>
+          <td class="num cell-mono">#{{ u.id }}</td>
+          <td>
+            <div class="user-cell-head">
+              <strong>{{ u.username }}</strong>
+              {% if u.id == current_admin_id %}
+              <span class="badge badge--amber">Akun Anda</span>
+              {% endif %}
+            </div>
+            <span class="cell-sub">{{ u.email }}</span>
+          </td>
+          <td>
+            {% if u.role == 'admin' %}
+            <span class="badge badge--amber">Admin</span>
+            {% else %}
+            <span class="badge badge--neutral">User</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+            <span class="badge badge--success">Aktif</span>
+            {% else %}
+            <span class="badge badge--danger">Nonaktif</span>
+            {% endif %}
+          </td>
+          <td class="num">{{ u.sesi_aktif|angka }}</td>
+          <td class="num">
+            {% if u.jumlah_riwayat > 0 %}
+            <a class="table-inline-link" href="{{ url_for('admin_panel.riwayat_list', q=u.email) }}">{{ u.jumlah_riwayat|angka }}</a>
+            {% else %}
+            0
+            {% endif %}
+          </td>
+          <td>
+            <span>Daftar: {{ u.created_at|tanggal }}</span>
+            <span class="cell-sub">
+              {% if u.last_login_at %}
+              Masuk: {{ u.last_login_at|tanggal }}
+              {% else %}
+              Belum pernah masuk
+              {% endif %}
+            </span>
+          </td>
+          <td class="num">
+            <div class="row-actions">
+              {% if u.is_active %}
+              <button
+                type="button"
+                class="button button-danger button-sm"
+                data-user-toggle
+                data-id="{{ u.id }}"
+                data-username="{{ u.username }}"
+                data-email="{{ u.email }}"
+                data-sesi="{{ u.sesi_aktif }}"
+                data-next-active="false"
+                {% if u.id == current_admin_id %}disabled title="Tidak dapat menonaktifkan akun sendiri"{% endif %}>Nonaktifkan</button>
+              {% else %}
+              <button
+                type="button"
+                class="button button-secondary button-sm"
+                data-user-toggle
+                data-id="{{ u.id }}"
+                data-username="{{ u.username }}"
+                data-email="{{ u.email }}"
+                data-sesi="{{ u.sesi_aktif }}"
+                data-next-active="true">Aktifkan</button>
+              {% endif %}
+              <button
+                type="button"
+                class="button button-secondary button-sm"
+                data-user-reset
+                data-id="{{ u.id }}"
+                data-username="{{ u.username }}"
+                data-email="{{ u.email }}"
+                data-sesi="{{ u.sesi_aktif }}">Reset Sandi</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="pagination" aria-label="Navigasi halaman pengguna">
+    <span class="pagination-info">
+      Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} akun
+      (Halaman {{ page|angka }} / {{ total_pages|angka }})
+    </span>
+    <div class="pagination-controls">
+      {% if page > 1 %}
+      <a class="page-btn" href="{{ page_url(page - 1) }}">Sebelumnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Sebelumnya</span>
+      {% endif %}
+
+      {% for p in page_numbers %}
+        {% if p is none %}
+        <span class="page-ellipsis" aria-hidden="true">&hellip;</span>
+        {% elif p == page %}
+        <span class="page-btn is-active" aria-current="page">{{ p|angka }}</span>
+        {% else %}
+        <a class="page-btn" href="{{ page_url(p) }}">{{ p|angka }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page < total_pages %}
+      <a class="page-btn" href="{{ page_url(page + 1) }}">Berikutnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Berikutnya</span>
+      {% endif %}
+    </div>
+  </nav>
+  {% elif summary.total == 0 %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+      </svg>
+    </div>
+    <h3>Belum ada akun terdaftar</h3>
+    <p>Akun admin maupun pengguna aplikasi mobile akan muncul di halaman ini.</p>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+    </div>
+    <h3>Tidak ada akun yang cocok</h3>
+    <p>Tidak ditemukan akun yang sesuai dengan kata kunci, role, atau status aktif saat ini.</p>
+    {% if has_active_filter %}
+    <div class="empty-state-actions">
+      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset Semua Filter</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<!-- Modal 1: Konfirmasi Ubah Status Aktif Pengguna -->
+<div
+  class="modal-backdrop"
+  id="modal-status-pengguna"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="status-pengguna-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="status-pengguna-title">Ubah Status Akun</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--danger modal-alert" id="status-pengguna-error" role="alert" hidden></div>
+      <p class="modal-lead" id="status-pengguna-lead">Konfirmasi perubahan status akun pengguna berikut.</p>
+      <dl class="delete-summary">
+        <div>
+          <dt>ID Akun</dt>
+          <dd class="cell-mono" id="status-ringkasan-id">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Username</dt>
+          <dd id="status-ringkasan-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="status-ringkasan-email">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Sesi Aktif Saat Ini</dt>
+          <dd id="status-ringkasan-sesi">0 sesi</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+      <button type="button" class="button button-danger" id="btn-confirm-status">Konfirmasi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Konfirmasi Reset Sandi Pengguna -->
+<div
+  class="modal-backdrop"
+  id="modal-reset-sandi-confirm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reset-confirm-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="reset-confirm-title">Reset Kata Sandi Pengguna</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--danger modal-alert" id="reset-confirm-error" role="alert" hidden></div>
+      <p class="modal-lead">
+        Reset sandi <strong>tidak mengirim email</strong>. Sistem akan membuat sandi sementara sekali tampil untuk Anda sampaikan melalui kanal aman, sekaligus mencabut seluruh sesi login aktif akun ini.
+      </p>
+      <dl class="delete-summary">
+        <div>
+          <dt>ID Akun</dt>
+          <dd class="cell-mono" id="reset-ringkasan-id">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Username</dt>
+          <dd id="reset-ringkasan-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="reset-ringkasan-email">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Sesi Aktif yang Akan Dicabut</dt>
+          <dd id="reset-ringkasan-sesi">0 sesi</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+      <button type="button" class="button button-accent" id="btn-confirm-reset">Buat Sandi Sementara</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Hasil Sandi Sementara Sekali Tampil -->
+<div
+  class="modal-backdrop"
+  id="modal-reset-sandi-hasil"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reset-hasil-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="reset-hasil-title">Sandi Sementara Berhasil Dibuat</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <dl class="delete-summary">
+        <div>
+          <dt>Username</dt>
+          <dd id="reset-hasil-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="reset-hasil-email">&mdash;</dd>
+        </div>
+      </dl>
+
+      <div class="temp-password-wrap">
+        <span class="summary-strip-label">Kata Sandi Sementara</span>
+        <div class="temp-password-box">
+          <code class="temp-password-code" id="reset-hasil-password">&mdash;</code>
+          <button
+            type="button"
+            class="button button-secondary button-sm"
+            id="btn-copy-temp-password"
+            data-copy-target="#reset-hasil-password">Salin Sandi</button>
+        </div>
+      </div>
+
+      <div class="alert alert--amber modal-alert-bottom" id="reset-hasil-catatan" role="status">
+        Sandi ini hanya ditampilkan sekali dan seluruh sesi aktif akun telah dicabut. Salin sekarang sebelum menutup jendela ini.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-primary" data-modal-close>Selesai &amp; Muat Ulang</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

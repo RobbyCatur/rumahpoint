@@ -1,0 +1,601 @@
+{% extends "admin_base.html" %}
+{% block title %}Model &amp; Metrik | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}Model &amp; Metrik{% endblock %}
+{% block page_title %}Model &amp; Metrik{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="{{ url_for('dokumentasi') }}" target="_blank" rel="noopener">Dokumentasi Publik &nearr;</a>
+<a class="button button-secondary" href="{{ url_for('dokumentasi_perbandingan') }}" target="_blank" rel="noopener">Perbandingan Model &nearr;</a>
+{% endblock %}
+
+{% block content %}
+<section
+  class="freshness-banner {% if status_kesegaran == 'sinkron' %}freshness-banner--sync{% elif status_kesegaran == 'perlu_retrain' %}freshness-banner--stale{% else %}freshness-banner--neutral{% endif %}"
+  aria-label="Status kesegaran dataset terhadap model">
+  <div class="freshness-copy">
+    <div class="freshness-head">
+      {% if status_kesegaran == 'sinkron' %}
+      <span class="badge badge--success">Sinkron</span>
+      <strong>Dataset SQLite sinkron dengan model produksi</strong>
+      {% elif status_kesegaran == 'perlu_retrain' %}
+      <span class="badge badge--amber">Perlu Retrain Manual</span>
+      <strong>Dataset berbeda {{ kesegaran.selisih|abs|angka }} baris dari pelatihan terakhir</strong>
+      {% else %}
+      <span class="badge badge--neutral">Metadata Belum Tersedia</span>
+      <strong>Dokumentasi model belum ditemukan</strong>
+      {% endif %}
+    </div>
+    <p class="freshness-desc">
+      {% if status_kesegaran == 'sinkron' %}
+      SQLite saat ini menyimpan {{ total_db|angka }} baris properti ({{ manual_web|angka }} dari <code>manual-web</code>), sama dengan jumlah data latih terakhir ({{ kesegaran.baris_dilatih|angka }} baris &middot; dibuat {{ kesegaran.dibuat_pada|tanggal }}).
+      {% elif status_kesegaran == 'perlu_retrain' %}
+      SQLite saat ini menyimpan {{ total_db|angka }} baris properti ({{ manual_web|angka }} dari <code>manual-web</code>), sedangkan model terakhir dilatih pada {{ kesegaran.baris_dilatih|angka }} baris ({{ kesegaran.dibuat_pada|tanggal }}, selisih {{ '+' if kesegaran.selisih > 0 else '' }}{{ kesegaran.selisih|angka }} baris).
+      {% else %}
+      SQLite saat ini menyimpan {{ total_db|angka }} baris properti ({{ manual_web|angka }} dari <code>manual-web</code>), namun berkas <code>web/static/dokumentasi/dokumentasi.json</code> tidak ditemukan sehingga kesegaran model belum dapat dibandingkan.
+      {% endif %}
+    </p>
+  </div>
+  <div class="freshness-action">
+    {% if status_kesegaran == 'perlu_retrain' %}
+    <a class="button button-secondary button-sm" href="#panduan-retrain">Panduan Retrain &darr;</a>
+    {% else %}
+    <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.properti_list') }}">Data Properti &rarr;</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if not metrics_tersedia %}
+<div class="alert alert--amber" role="alert">
+  Berkas metrik <code>ml/metrics.json</code> belum tersedia, kosong, atau tidak dapat dibaca. Halaman ini menampilkan informasi fallback tanpa gangguan; jalankan <code>python ml/train.py</code> secara lokal untuk memperbarui artefak metrik.
+</div>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Ringkasan metrik model produksi">
+  <article class="kpi-card">
+    <p class="kpi-label">R&sup2; Regresi (Random Forest)</p>
+    <p class="kpi-value">{{ rf.r2|desimal(4) if metrics_tersedia else '—' }}</p>
+    <p class="kpi-meta">
+      {% if metrics_tersedia %}
+      Baseline Linear Regression: {{ lin.r2|desimal(4) }}
+      {% else %}
+      Menunggu berkas <code>ml/metrics.json</code>
+      {% endif %}
+    </p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">MAE Harga (Random Forest)</p>
+    <p class="kpi-value">{{ rf.mae_rupiah|rupiah_pendek if metrics_tersedia else '—' }}</p>
+    <p class="kpi-meta">
+      {% if metrics_tersedia %}
+      {{ rf.mae_rupiah|rupiah }} (MAE log10: {{ rf.mae_log10|desimal(4) }})
+      {% else %}
+      Selisih absolut rata-rata pada set uji
+      {% endif %}
+    </p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Akurasi Klasifikasi Kategori</p>
+    <p class="kpi-value">{{ cls.accuracy|persen(2) if metrics_tersedia else '—' }}</p>
+    <p class="kpi-meta">
+      {% if metrics_tersedia %}
+      F1-Score {{ cls.f1|persen(2) }} &middot; Murah / Mahal
+      {% else %}
+      Klasifikasi kelas Murah vs Mahal
+      {% endif %}
+    </p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Kota Terevaluasi</p>
+    <p class="kpi-value">{{ city_summary.total_kota|angka if metrics_tersedia else '—' }}</p>
+    <p class="kpi-meta">
+      {% if metrics_tersedia %}
+      {{ city_summary.kota_aman|angka }} kota n &ge; 100 &middot; {{ city_summary.kota_r2_negatif|angka }} kota R&sup2; &lt; 0
+      {% else %}
+      Evaluasi per kota belum tersedia
+      {% endif %}
+    </p>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Evaluasi regresi dan klasifikasi">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Regresi Harga: Random Forest vs Baseline</h2>
+        <p class="panel-sub">Perbandingan metrik regresi pada set uji yang sama dari <code>ml/metrics.json</code></p>
+      </div>
+      {% if metrics_tersedia %}
+      <span class="badge badge--success">Random Forest</span>
+      {% endif %}
+    </div>
+
+    {% if metrics_tersedia and (rf or lin) %}
+    <div class="table-wrap">
+      <table class="data-table data-table--compact">
+        <thead>
+          <tr>
+            <th>Metrik Regresi</th>
+            <th class="num">Random Forest</th>
+            <th class="num">Baseline LinReg</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>R&sup2; (skala log10)</strong></td>
+            <td class="num cell-mono"><strong>{{ rf.r2|desimal(4) }}</strong></td>
+            <td class="num cell-mono">{{ lin.r2|desimal(4) }}</td>
+          </tr>
+          <tr>
+            <td><strong>MAE (log10)</strong></td>
+            <td class="num cell-mono"><strong>{{ rf.mae_log10|desimal(4) }}</strong></td>
+            <td class="num cell-mono">{{ lin.mae_log10|desimal(4) }}</td>
+          </tr>
+          <tr>
+            <td><strong>RMSE (log10)</strong></td>
+            <td class="num cell-mono"><strong>{{ rf.rmse_log10|desimal(4) }}</strong></td>
+            <td class="num cell-mono">{{ lin.rmse_log10|desimal(4) }}</td>
+          </tr>
+          <tr>
+            <td><strong>MAE (Rupiah)</strong></td>
+            <td class="num">
+              <strong>{{ rf.mae_rupiah|rupiah_pendek }}</strong>
+              <span class="cell-sub">{{ rf.mae_rupiah|rupiah }}</span>
+            </td>
+            <td class="num">
+              {{ lin.mae_rupiah|rupiah_pendek }}
+              <span class="cell-sub">{{ lin.mae_rupiah|rupiah }}</span>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>RMSE (Rupiah)</strong></td>
+            <td class="num">
+              <strong>{{ rf.rmse_rupiah|rupiah_pendek }}</strong>
+              <span class="cell-sub">{{ rf.rmse_rupiah|rupiah }}</span>
+            </td>
+            <td class="num">
+              {{ lin.rmse_rupiah|rupiah_pendek }}
+              <span class="cell-sub">{{ lin.rmse_rupiah|rupiah }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    {% if evaluasi_jujur and evaluasi_jujur.galat %}
+    {% set galat = evaluasi_jujur.galat %}
+    <div class="panel-note-foot">
+      Sebaran galat uji ({{ evaluasi_jujur.uji_bersih|angka }} baris): median &le; {{ galat.p50|desimal(3) }}&times;,
+      P90 &le; {{ galat.p90|desimal(3) }}&times;, pita &plusmn;25% menutup {{ galat.pita_25_persen_tertutup|desimal(2) }}% harga asli,
+      galat &gt; 3&times; sebesar {{ galat.persen_lebih_3x|desimal(2) }}%.
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state empty-state--compact">
+      <h3>Metrik regresi belum tersedia</h3>
+      <p>Data perbandingan Random Forest dan Baseline Linear Regression akan tampil setelah <code>ml/metrics.json</code> tersedia.</p>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Klasifikasi Kategori &amp; Matriks Konfusi</h2>
+        <p class="panel-sub">Evaluasi prediksi kelas Murah dan Mahal terhadap median harga per kota</p>
+      </div>
+      {% if confusion and confusion.total > 0 %}
+      <span class="badge badge--neutral">{{ confusion.total|angka }} sampel uji</span>
+      {% endif %}
+    </div>
+
+    <div class="panel-body">
+      {% if metrics_tersedia and cls %}
+      <div class="mini-stat-grid">
+        <div class="mini-stat-card">
+          <span class="mini-stat-label">Accuracy</span>
+          <strong>{{ cls.accuracy|persen(2) }}</strong>
+          <span class="mini-stat-sub">{{ cls.accuracy|desimal(4) }}</span>
+        </div>
+        <div class="mini-stat-card">
+          <span class="mini-stat-label">Precision</span>
+          <strong>{{ cls.precision|persen(2) }}</strong>
+          <span class="mini-stat-sub">{{ cls.precision|desimal(4) }}</span>
+        </div>
+        <div class="mini-stat-card">
+          <span class="mini-stat-label">Recall</span>
+          <strong>{{ cls.recall|persen(2) }}</strong>
+          <span class="mini-stat-sub">{{ cls.recall|desimal(4) }}</span>
+        </div>
+        <div class="mini-stat-card">
+          <span class="mini-stat-label">F1-Score</span>
+          <strong>{{ cls.f1|persen(2) }}</strong>
+          <span class="mini-stat-sub">{{ cls.f1|desimal(4) }}</span>
+        </div>
+      </div>
+
+      {% if confusion %}
+      {% set l0 = confusion.labels[0] %}
+      {% set l1 = confusion.labels[1] %}
+      {% set m = confusion.matrix %}
+      <div class="cm-section">
+        <div class="cm-head">
+          <strong>Matriks Konfusi 2&times;2</strong>
+          <span class="field-hint">Diagonal hijau = prediksi benar &middot; Off-diagonal = keliru</span>
+        </div>
+        <div class="table-wrap table-wrap--boxed">
+          <table class="cm-table" aria-label="Matriks konfusi klasifikasi kategori">
+            <thead>
+              <tr>
+                <th scope="col" class="cm-corner">Aktual \ Prediksi</th>
+                <th scope="col">Prediksi {{ l0 }}</th>
+                <th scope="col">Prediksi {{ l1 }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Aktual {{ l0 }}</th>
+                <td class="cm-cell cm-cell--diag">
+                  <strong>{{ m[0][0]|angka }}</strong>
+                  <span class="cm-tag">Benar{% if confusion.total > 0 %} &middot; {{ (m[0][0] / confusion.total)|persen(1) }}{% endif %}</span>
+                </td>
+                <td class="cm-cell cm-cell--off">
+                  <strong>{{ m[0][1]|angka }}</strong>
+                  <span class="cm-tag">Keliru{% if confusion.total > 0 %} &middot; {{ (m[0][1] / confusion.total)|persen(1) }}{% endif %}</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Aktual {{ l1 }}</th>
+                <td class="cm-cell cm-cell--off">
+                  <strong>{{ m[1][0]|angka }}</strong>
+                  <span class="cm-tag">Keliru{% if confusion.total > 0 %} &middot; {{ (m[1][0] / confusion.total)|persen(1) }}{% endif %}</span>
+                </td>
+                <td class="cm-cell cm-cell--diag">
+                  <strong>{{ m[1][1]|angka }}</strong>
+                  <span class="cm-tag">Benar{% if confusion.total > 0 %} &middot; {{ (m[1][1] / confusion.total)|persen(1) }}{% endif %}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Metrik klasifikasi belum tersedia</h3>
+        <p>Skor akurasi dan matriks konfusi 2&times;2 akan tampil saat <code>ml/metrics.json</code> tersedia.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Provenance artefak dan panduan retrain">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Provenance &amp; Integritas Artefak</h2>
+        <p class="panel-sub">Sidik jari dan versi lingkungan pelatihan dari <code>dokumentasi.json</code></p>
+      </div>
+      {% if provenance %}
+      <span class="badge badge--neutral">{{ provenance.mesin or 'Lokal' }}</span>
+      {% endif %}
+    </div>
+
+    <div class="panel-body">
+      {% if provenance %}
+      <dl class="kv-list">
+        <div class="kv-row">
+          <dt>Mesin Pelatihan</dt>
+          <dd>{{ provenance.mesin or '—' }}</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Waktu Pembuatan</dt>
+          <dd>{{ dok.dibuat_pada|tanggal if dok else '—' }}</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Versi Pustaka</dt>
+          <dd class="cell-mono">
+            Python {{ provenance.python or '—' }} &middot;
+            sklearn {{ provenance.sklearn or '—' }} &middot;
+            numpy {{ provenance.numpy or '—' }} &middot;
+            pandas {{ provenance.pandas or '—' }} &middot;
+            joblib {{ provenance.joblib or '—' }}
+          </dd>
+        </div>
+        <div class="kv-row">
+          <dt>Split Latih / Uji</dt>
+          <dd>
+            {% if provenance.split %}
+              {% set split = provenance.split %}
+              {% if split.test_size is not none %}
+              {{ ((1 - split.test_size) * 100)|round|int }}/{{ (split.test_size * 100)|round|int }}
+              &middot;
+              {% endif %}
+              {{ split.n_latih|angka }} latih / {{ split.n_uji|angka }} uji
+              {% if split.random_state is not none %}
+              (seed {{ split.random_state }})
+              {% endif %}
+            {% else %}
+            —
+            {% endif %}
+          </dd>
+        </div>
+        <div class="kv-row">
+          <dt>SHA-256 <code>price_regression.joblib</code></dt>
+          <dd>
+            {% if provenance.sha256_price_regression %}
+            <code class="hash-chip" title="{{ provenance.sha256_price_regression }}">{{ provenance.sha256_price_regression[:16] }}&hellip;</code>
+            {% else %}—{% endif %}
+          </dd>
+        </div>
+        <div class="kv-row">
+          <dt>SHA-256 <code>kategori_classifier.joblib</code></dt>
+          <dd>
+            {% if provenance.sha256_kategori_classifier %}
+            <code class="hash-chip" title="{{ provenance.sha256_kategori_classifier }}">{{ provenance.sha256_kategori_classifier[:16] }}&hellip;</code>
+            {% else %}—{% endif %}
+          </dd>
+        </div>
+        <div class="kv-row">
+          <dt>SHA-256 <code>meta.json</code></dt>
+          <dd>
+            {% if provenance.sha256_meta %}
+            <code class="hash-chip" title="{{ provenance.sha256_meta }}">{{ provenance.sha256_meta[:16] }}&hellip;</code>
+            {% else %}—{% endif %}
+          </dd>
+        </div>
+        <div class="kv-row">
+          <dt>MD5 Tabel <code>properti</code></dt>
+          <dd>
+            {% if provenance.md5_tabel_properti %}
+            <code class="hash-chip" title="{{ provenance.md5_tabel_properti }}">{{ provenance.md5_tabel_properti[:16] }}&hellip;</code>
+            {% else %}—{% endif %}
+          </dd>
+        </div>
+      </dl>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Metadata provenance tidak tersedia</h3>
+        <p>Jalankan <code>python ml/laporan.py</code> setelah melatih model untuk menghasilkan metadata provenance dan hash artefak.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel" id="panduan-retrain">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Panduan Retrain Manual</h2>
+        <p class="panel-sub">Prosedur pembaruan model produksi secara aman di mesin pengembang</p>
+      </div>
+      <span class="badge badge--amber">Read-Only</span>
+    </div>
+
+    <div class="panel-body">
+      <div class="alert alert--amber" role="note">
+        <strong>Dilarang menjalankan <code>ml/train.py</code> langsung di VPS!</strong>
+        VPS hanya memiliki 2 vCPU dan 4 GB RAM serta dipakai bersama layanan lain; pelatihan 64 ribu baris membutuhkan puncak RAM 2&ndash;3 GB sehingga berisiko OOM dan memperlambat layanan prediksi <code>/predict</code>.
+      </div>
+
+      <ol class="step-list">
+        <li>Sinkronkan <code>database/properti.db</code> terbaru ke mesin lokal (atau jalankan <code>python database/seed.py</code> hanya jika membangun ulang seluruh tabel dari CSV sumber).</li>
+        <li>Latih ulang model regresi &amp; klasifikasi di laptop pengembang dengan <code>python ml/train.py</code>.</li>
+        <li>Selaraskan daftar cakupan wilayah API &amp; aset dengan <code>python ml/build_wilayah.py</code>.</li>
+        <li>Perbarui artefak laporan &amp; dokumentasi web dengan <code>python ml/laporan.py</code>.</li>
+        <li>Unggah serentak keempat artefak (<code>price_regression.joblib</code>, <code>kategori_classifier.joblib</code>, <code>meta.json</code>, <code>cakupan_wilayah.json</code>), <code>ml/metrics.json</code>, dan <code>web/static/dokumentasi/</code> sesuai <code>docs/DEPLOY-VPS.md</code>, lalu jalankan <code>pm2 restart rumahpoint-cloud rumahpoint-web</code>.</li>
+      </ol>
+
+      <div class="code-box">
+        <div class="code-box-head">
+          <span>Urutan perintah lokal</span>
+          <button
+            type="button"
+            class="button button-secondary button-sm"
+            data-copy-target="#cmd-retrain-lokal">Salin Perintah</button>
+        </div>
+        <pre class="code-block" id="cmd-retrain-lokal"><code>python ml/train.py
+python ml/build_wilayah.py
+python ml/laporan.py</code></pre>
+      </div>
+    </div>
+  </article>
+</section>
+
+<section class="summary-strip" aria-label="Ringkasan evaluasi model per kota">
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Total Kota Terevaluasi</span>
+    <strong>{{ city_summary.total_kota|angka }} kota</strong>
+    <span class="summary-strip-sub">Tercatat di <code>regression_by_city</code></span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Kota Sampel Besar (n &ge; 100)</span>
+    <strong>{{ city_summary.kota_aman|angka }} kota</strong>
+    <span class="summary-strip-sub">Sampel uji minimal 100 baris</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Kota R&sup2; Negatif (&lt; 0)</span>
+    <strong>{{ city_summary.kota_r2_negatif|angka }} kota</strong>
+    <span class="summary-strip-sub">Perlu tinjauan atau data tambahan</span>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="evaluasi-kota-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="evaluasi-kota-title">Evaluasi Regresi per Kota</h2>
+      <p class="panel-sub">
+        {% if not metrics_tersedia %}
+        Data evaluasi per kota belum tersedia
+        {% elif total_filtered > 0 %}
+        Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} kota terevaluasi
+        {% else %}
+        Tidak ada kota yang cocok dengan filter saat ini
+        {% endif %}
+      </p>
+    </div>
+    {% if has_active_filter %}
+    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset Semua Filter</a>
+    {% endif %}
+  </div>
+
+  <div class="panel-body">
+    <form class="filter-form" method="get" action="{{ url_for('admin_panel.model_metrik') }}">
+      <div class="filter-row-model">
+        <div class="field">
+          <label for="filter-model-q">Cari nama kota</label>
+          <input
+            class="input input-sm"
+            id="filter-model-q"
+            type="text"
+            name="q"
+            value="{{ filters.q }}"
+            placeholder="Contoh: Surabaya atau Depok">
+        </div>
+
+        <div class="field">
+          <label for="filter-model-status">Filter evaluasi</label>
+          <select class="select select-sm" id="filter-model-status" name="filter">
+            <option value="">Semua kota</option>
+            <option value="aman"{% if filters.filter == 'aman' %} selected{% endif %}>Aman (n &ge; 100 &amp; R&sup2; &ge; 0)</option>
+            <option value="r2_negatif"{% if filters.filter == 'r2_negatif' %} selected{% endif %}>R&sup2; negatif (&lt; 0)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-model-urut">Urutkan</label>
+          <select class="select select-sm" id="filter-model-urut" name="urut">
+            <option value="n_desc"{% if filters.urut == 'n_desc' %} selected{% endif %}>Sampel uji terbanyak</option>
+            <option value="r2_desc"{% if filters.urut == 'r2_desc' %} selected{% endif %}>R&sup2; tertinggi</option>
+            <option value="r2_asc"{% if filters.urut == 'r2_asc' %} selected{% endif %}>R&sup2; terendah</option>
+            <option value="mae_asc"{% if filters.urut == 'mae_asc' %} selected{% endif %}>MAE terkecil</option>
+            <option value="nama_asc"{% if filters.urut == 'nama_asc' %} selected{% endif %}>Nama kota (A&ndash;Z)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-model-per-page">Per halaman</label>
+          <select class="select select-sm" id="filter-model-per-page" name="per_page">
+            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 kota</option>
+            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 kota</option>
+            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 kota</option>
+          </select>
+        </div>
+
+        <div class="filter-actions-inline">
+          <button class="button button-primary button-sm" type="submit">Terapkan</button>
+          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Kota</th>
+          <th class="num">Sampel Uji (n)</th>
+          <th class="num">MAE (Rp)</th>
+          <th class="num">R&sup2;</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in rows %}
+        <tr>
+          <td><strong>{{ c.kota }}</strong></td>
+          <td class="num cell-mono">{{ c.n|angka }}</td>
+          <td class="num">
+            <strong>{{ c.mae_rupiah|rupiah_pendek }}</strong>
+            <span class="cell-sub">{{ c.mae_rupiah|rupiah }}</span>
+          </td>
+          <td class="num cell-mono">
+            {% if c.r2 is not none %}
+              {% if c.r2 < 0 %}
+              <span class="metric-neg">{{ c.r2|desimal(4) }}</span>
+              {% else %}
+              {{ c.r2|desimal(4) }}
+              {% endif %}
+            {% else %}
+            &mdash;
+            {% endif %}
+          </td>
+          <td>
+            {% if c.status_kode == 'aman' %}
+            <span class="badge badge--success">Aman (n&ge;100)</span>
+            {% elif c.status_kode == 'r2_negatif' %}
+            <span class="badge badge--danger">R&sup2; Negatif</span>
+            {% else %}
+            <span class="badge badge--amber">Sampel Tipis</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="pagination" aria-label="Navigasi halaman evaluasi kota">
+    <span class="pagination-info">
+      Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} kota
+      (Halaman {{ page|angka }} / {{ total_pages|angka }})
+    </span>
+    <div class="pagination-controls">
+      {% if page > 1 %}
+      <a class="page-btn" href="{{ page_url(page - 1) }}">Sebelumnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Sebelumnya</span>
+      {% endif %}
+
+      {% for p in page_numbers %}
+        {% if p is none %}
+        <span class="page-ellipsis" aria-hidden="true">&hellip;</span>
+        {% elif p == page %}
+        <span class="page-btn is-active" aria-current="page">{{ p|angka }}</span>
+        {% else %}
+        <a class="page-btn" href="{{ page_url(p) }}">{{ p|angka }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page < total_pages %}
+      <a class="page-btn" href="{{ page_url(page + 1) }}">Berikutnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Berikutnya</span>
+      {% endif %}
+    </div>
+  </nav>
+  {% elif not metrics_tersedia %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 3v18h18"></path>
+        <path d="m7 14 4-4 4 3 5-6"></path>
+      </svg>
+    </div>
+    <h3>Data evaluasi kota belum tersedia</h3>
+    <p>Jalankan <code>python ml/train.py</code> secara lokal untuk menghasilkan tabel evaluasi per kota di <code>ml/metrics.json</code>.</p>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+    </div>
+    <h3>Tidak ada kota yang cocok</h3>
+    <p>Tidak ditemukan kota yang sesuai dengan kata kunci atau filter evaluasi saat ini.</p>
+    {% if has_active_filter %}
+    <div class="empty-state-actions">
+      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset Semua Filter</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,36 +1,80 @@
-{% extends "base.html" %}
-{% block title %}Masuk admin | Rumah Point{% endblock %}
-{% block description %}Halaman masuk untuk pengelola dataset Rumah Point.{% endblock %}
-
-{% block content %}
-<section class="auth-section">
-  <div class="auth-card">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 10.8 12 4l8 6.8V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path>
-      </svg>
-    </span>
-    <p class="kicker">Area internal</p>
-    <h1>Masuk admin</h1>
-    <p>Halaman ini hanya untuk pengelola dataset. Akun pengguna aplikasi tidak memakai formulir ini.</p>
-
-    {% if error %}
-    <div class="callout callout--danger" role="alert">{{ error }}</div>
-    {% endif %}
-
-    <form method="post" action="{{ url_for('login_post') }}">
-      <div class="field">
-        <label for="email">Email admin</label>
-        <input class="input" id="email" type="email" name="email" placeholder="admin@rumahpoint.local" autocomplete="username" autofocus>
-        <span class="field-hint">Kosongkan untuk memakai akun admin bawaan (env <code>ADMIN_EMAIL</code>).</span>
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk Panel Admin | Rumah Point</title>
+  <meta name="description" content="Halaman masuk internal untuk pengelola panel admin Rumah Point.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23F59E0B'/%3E%3Cpath d='M5 11l7-5.8L19 11v8h-5v-5h-4v5H5z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+  <main class="admin-auth-page">
+    <section class="admin-auth-card" aria-labelledby="login-title">
+      <div class="admin-auth-head">
+        <span class="brand-mark" aria-hidden="true"><strong>RP</strong></span>
+        <p class="kicker">Area Internal</p>
+        <h1 id="login-title">Masuk Panel Admin</h1>
+        <p class="auth-subtitle">Hanya akun ber-role <strong>admin</strong> aktif yang dapat masuk ke panel pengelolaan Rumah Point.</p>
       </div>
-      <div class="field">
-        <label for="password">Kata sandi admin</label>
-        <input class="input" id="password" type="password" name="password" placeholder="Masukkan kata sandi" required autocomplete="current-password">
-      </div>
-      <button class="button button-primary" type="submit">Masuk</button>
-    </form>
-    <a class="auth-back" href="{{ url_for('landing') }}">&larr; Kembali ke beranda</a>
-  </div>
-</section>
-{% endblock %}
+
+      {% if error %}
+      <div class="alert alert--danger" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form class="admin-auth-form" method="post" action="{{ url_for('login_post') }}">
+        <div class="field">
+          <label for="email">Email admin</label>
+          <input
+            class="input"
+            id="email"
+            type="email"
+            name="email"
+            placeholder="admin@rumahpoint.local"
+            autocomplete="username"
+            autofocus>
+          <span class="field-hint">Opsional: kosongkan untuk memakai akun bawaan (env <code>ADMIN_EMAIL</code>).</span>
+        </div>
+
+        <div class="field">
+          <label for="password">Kata sandi</label>
+          <div class="input-password">
+            <input
+              class="input"
+              id="password"
+              type="password"
+              name="password"
+              placeholder="Masukkan kata sandi"
+              required
+              autocomplete="current-password">
+            <button
+              class="password-toggle"
+              type="button"
+              data-toggle-password="#password"
+              aria-pressed="false"
+              aria-label="Tampilkan kata sandi">
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                <line x1="2" y1="2" x2="22" y2="22"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button class="button button-primary button--full" type="submit">Masuk ke Panel Admin</button>
+      </form>
+
+      <p class="auth-security-note">Demi keamanan, percobaan masuk yang gagal dibatasi otomatis oleh sistem.</p>
+      <a class="auth-back-link" href="{{ url_for('landing') }}">&larr; Kembali ke halaman publik</a>
+    </section>
+  </main>
+
+  <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

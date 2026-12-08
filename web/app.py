@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import re
@@ -10,12 +11,15 @@ from functools import wraps
 from flask import (Flask, abort, g, jsonify, make_response, redirect,
                    render_template, request, send_from_directory, session, url_for)
 from flask_cors import CORS
+from jinja2 import Undefined
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 AKAR = os.path.dirname(BASE)
-if AKAR not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
-    sys.path.insert(0, AKAR)
+for jalur in (BASE, AKAR):
+    if jalur not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
+        sys.path.insert(0, jalur)
 
+from admin_panel import create_admin_blueprint, render_dashboard  # noqa: E402
 from database.auth import (BATAS_DAFTAR_IP, BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP,  # noqa: E402
                            BATAS_REFRESH_IP, STATUS_DAUR_ULANG, STATUS_NONAKTIF,
                            STATUS_OK, STATUS_PENGGUNAAN_ULTANG, ambil_user,
@@ -73,6 +77,18 @@ def city_id_for(con, nama):
         return None
     return r["id"] if r else None
 
+
+def kategori_dari_median(con, city_id, harga):
+    """Hitung kategori Murah/Mahal dari median harga kota kanonik."""
+    med = con.execute(
+        "SELECT harga FROM properti WHERE city_id=?", (city_id,)).fetchall()
+    vals = sorted(r[0] for r in med)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    m = vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+    return "Mahal" if harga >= m else "Murah"
+
 # Akun admin berasal dari tabel `users` (dibuat dari env ADMIN_EMAIL/ADMIN_USERNAME/
 # ADMIN_PASSWORD oleh database/auth.py). Panel yang hanya mengirim satu kolom password
 # tetap bisa masuk: selama email kosong, ADMIN_EMAIL dipakai sebagai patokan.
@@ -116,12 +132,68 @@ def header_keamanan(resp):
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     return resp
 
+
+def csrf_token():
+    """Token CSRF per sesi panel admin; dibuat saat pertama dibutuhkan."""
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.context_processor
+def inject_csrf():
+    return {"csrf_token": csrf_token}
+
+
+@app.before_request
+def cek_csrf_panel():
+    """Proteksi CSRF khusus request tulis yang memakai cookie sesi panel admin."""
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+    if not session.get("admin"):
+        return None
+    if request.headers.get("Authorization", "").startswith("Bearer "):
+        klaim = klaim_access()
+        if klaim and klaim.get("role") == "admin" and identitas_aktif(klaim):
+            return None
+    if (
+        request.path == "/admin/login"
+        or request.path == "/history"
+        or request.path.startswith(("/auth/", "/history/"))
+    ):
+        return None
+
+    harapan = session.get("_csrf_token") or ""
+    dikirim = (
+        request.form.get("_csrf_token")
+        or request.headers.get("X-CSRF-Token")
+        or ""
+    )
+    if harapan and dikirim and hmac.compare_digest(str(harapan), str(dikirim)):
+        return None
+
+    pesan = "token keamanan tidak valid, muat ulang halaman"
+    wants_json = (
+        request.path.startswith("/api/")
+        or request.is_json
+        or "application/json" in request.headers.get("Accept", "")
+    )
+    if wants_json:
+        return jsonify({"error": pesan}), 403
+    return make_response(pesan, 403)
+
 BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember")
 
 
+def _kosong(value):
+    return value is None or isinstance(value, Undefined)
+
+
 def angka(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = int(round(float(value)))
@@ -131,7 +203,7 @@ def angka(value):
 
 
 def desimal(value, digits=4):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -142,7 +214,7 @@ def desimal(value, digits=4):
 
 
 def desimal_bertanda(value, digits=4):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -153,7 +225,7 @@ def desimal_bertanda(value, digits=4):
 
 
 def rupiah(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         return "Rp " + angka(value)
@@ -162,7 +234,7 @@ def rupiah(value):
 
 
 def rupiah_pendek(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -178,7 +250,7 @@ def rupiah_pendek(value):
 
 
 def rupiah_pendek_bertanda(value):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         number = float(value)
@@ -189,7 +261,7 @@ def rupiah_pendek_bertanda(value):
 
 
 def persen(value, digits=2):
-    if value is None:
+    if _kosong(value):
         return "—"
     try:
         return f"{desimal(float(value) * 100, digits)}%"
@@ -198,7 +270,7 @@ def persen(value, digits=2):
 
 
 def tanggal(value):
-    if not value:
+    if _kosong(value) or not value:
         return "—"
     try:
         dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -799,11 +871,7 @@ def logout():
 
 
 def render_admin(error=None, isian=None, status=200):
-    """Halaman panel admin. Dipakai GET /admin dan juga saat formulir ditolak.
-
-    `isian` mengembalikan nilai yang tadi diketik supaya admin tidak perlu mengetik
-    ulang tujuh kolom hanya karena satu angka salah.
-    """
+    """Render formulir properti lama saat input ditolak."""
     con = db()
     rows = con.execute(
         "SELECT * FROM properti ORDER BY id DESC LIMIT 100").fetchall()
@@ -818,7 +886,7 @@ def render_admin(error=None, isian=None, status=200):
 @app.get("/admin")
 @login_required
 def index():
-    return render_admin()
+    return render_dashboard(ADMIN_DEPS)
 
 
 @app.post("/properti")
@@ -1302,6 +1370,22 @@ def stats():
         "riwayat_per_bulan": per_bulan,
         "riwayat_kategori": kategori,
     })
+
+
+ADMIN_DEPS = {
+    "db": db,
+    "login_required": login_required,
+    "admin_required": admin_required,
+    "id_admin": id_admin,
+    "city_options": city_options,
+    "city_id_for": city_id_for,
+    "kategori_dari_median": kategori_dari_median,
+    "ringkasan_dataset": ringkasan_dataset,
+    "load_dokumentasi": load_dok,
+    "validasi_latih": validasi_latih,
+    "ROOT": AKAR,
+}
+app.register_blueprint(create_admin_blueprint(ADMIN_DEPS))
 
 
 if __name__ == "__main__":

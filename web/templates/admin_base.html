@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Panel Admin | Rumah Point{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23F59E0B'/%3E%3Cpath d='M5 11l7-5.8L19 11v8h-5v-5h-4v5H5z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#admin-main-content">Lompat ke konten</a>
+
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Navigasi Panel Admin">
+      <div class="sidebar-head">
+        <a class="sidebar-brand" href="/admin">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 10.8 12 4l8 6.8V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path>
+            </svg>
+          </span>
+          <span class="sidebar-brand-text">
+            <strong>Rumah Point</strong>
+            <span class="sidebar-role-tag">Admin</span>
+          </span>
+        </a>
+        <button class="sidebar-close" type="button" data-sidebar-close aria-label="Tutup menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <span class="sidebar-section-label">Menu Utama</span>
+
+        <a class="sidebar-link{% if active_menu == 'dashboard' %} is-active{% endif %}" href="/admin"{% if active_menu == 'dashboard' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+          </svg>
+          <span>Dashboard</span>
+        </a>
+
+        <a class="sidebar-link{% if active_menu == 'properti' %} is-active{% endif %}" href="/admin/properti"{% if active_menu == 'properti' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"></path>
+          </svg>
+          <span>Data Properti</span>
+        </a>
+
+        <a class="sidebar-link{% if active_menu == 'riwayat' %} is-active{% endif %}" href="/admin/riwayat"{% if active_menu == 'riwayat' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          <span>Riwayat Prediksi</span>
+        </a>
+
+        <a class="sidebar-link{% if active_menu == 'pengguna' %} is-active{% endif %}" href="/admin/pengguna"{% if active_menu == 'pengguna' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Pengguna</span>
+        </a>
+
+        <a class="sidebar-link{% if active_menu == 'model' %} is-active{% endif %}" href="/admin/model"{% if active_menu == 'model' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"></path>
+            <path d="m7 14 4-4 4 3 5-6"></path>
+          </svg>
+          <span>Model &amp; Metrik</span>
+        </a>
+
+        <a class="sidebar-link{% if active_menu == 'pengaturan' %} is-active{% endif %}" href="/admin/pengaturan"{% if active_menu == 'pengaturan' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+          </svg>
+          <span>Pengaturan</span>
+        </a>
+      </nav>
+
+      {% set admin_sesi = session.get('admin') or {} %}
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <span class="sidebar-avatar" aria-hidden="true">{{ (admin_sesi.get('username') or 'A')[0] }}</span>
+          <div class="sidebar-user-meta">
+            <span class="sidebar-user-name">{{ admin_sesi.get('username') or 'admin' }}</span>
+            <span class="sidebar-user-email">{{ admin_sesi.get('email') or 'role: admin' }}</span>
+          </div>
+        </div>
+        <div class="sidebar-footer-actions">
+          <a class="sidebar-footer-link" href="{{ url_for('landing') }}" target="_blank" rel="noopener">Situs Publik</a>
+          <a class="sidebar-footer-link sidebar-footer-link--danger" href="{{ url_for('logout') }}">Keluar</a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="admin-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button
+            class="topbar-toggle"
+            type="button"
+            data-sidebar-toggle
+            aria-controls="admin-sidebar"
+            aria-expanded="false"
+            aria-label="Buka menu navigasi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+          </button>
+          <div class="topbar-title-wrap">
+            <div class="topbar-breadcrumb">
+              <span>Panel Admin</span>
+              <span aria-hidden="true">/</span>
+              <span>{% block page_crumb %}Ringkasan{% endblock %}</span>
+            </div>
+            <h1 class="topbar-title">{% block page_title %}Panel Admin{% endblock %}</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="admin-content" id="admin-main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              {% set variant = category if category in ('success', 'danger', 'amber', 'neutral') else 'neutral' %}
+              <div class="alert alert--{{ variant }}" role="alert">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-root" id="admin-toast-root" aria-live="polite"></div>
+
+  <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

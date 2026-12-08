@@ -441,6 +441,14 @@ def _data_latih(**ubah):
 def _masuk_panel(client):
     r = client.post("/admin/login", data={"password": "sandi-admin-uji"})
     assert r.status_code == 302
+    halaman = client.get("/admin")
+    assert halaman.status_code == 200
+    token = re.search(
+        r'<meta\s+name="csrf-token"\s+content="([^"]+)"',
+        halaman.get_data(as_text=True),
+    )
+    assert token is not None
+    client.environ_base["HTTP_X_CSRF_TOKEN"] = token.group(1)
 
 
 def _hitung_properti():
