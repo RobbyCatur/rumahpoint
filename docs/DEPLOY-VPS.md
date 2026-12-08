@@ -4,7 +4,7 @@ Panduan menaruh dua layanan Flask di **VPS NAT** (tanpa IPv4 publik dedikasi) da
 
 | Layanan | Port internal | Dipakai oleh | Isi |
 |---------|---------------|--------------|-----|
-| `cloud_ml` | **8081** | **Mobile langsung** (`ML_URL`) | model `.joblib` + `/predict`, `/health` |
+| `cloud_ml` | **8081** | **Mobile langsung** (`ML_URL`) | model `.joblib` + `/predict`, `/recommend-budget`, `/health` |
 | `web` | **8080** | admin/browser & (nanti) mobile | CRUD dataset, SQLite; nanti auth/riwayat |
 
 Kalau hanya butuh fitur prediksi untuk demo, cukup deploy `cloud_ml` (lewati bagian web).
@@ -307,6 +307,7 @@ pm2 restart rumahpoint-cloud rumahpoint-web
 python database/seed.py
 python ml/train.py
 python ml/build_wilayah.py           # WAJIB: tulis cloud_ml/model/cakupan_wilayah.json
+python ml/build_profil_kota.py       # tulis profil median kota untuk fitur budget
 pm2 restart rumahpoint-cloud        # muat model baru
 ```
 
@@ -321,6 +322,47 @@ pm2 restart rumahpoint-cloud        # muat model baru
 > wilayah aman berubah, **APK-nya harus di-build ulang dari laptop** lalu dibagikan ulang.
 > Alternatif yang lebih rapi: training dilakukan di laptop, hasilnya (`model/*.joblib`, `meta.json`,
 > `cakupan_wilayah.json`) yang di-upload ke VPS, lalu `pm2 restart`.
+
+### Memperbarui fitur budget
+
+Bangun profil kota di laptop dari DB yang dipakai untuk pembaruan model.
+
+```bash
+python ml/build_profil_kota.py --cek
+python ml/build_profil_kota.py
+python -m pytest cloud_ml/test_budget_api.py -q
+```
+
+Uji endpoint di atas memakai model pengganti deterministik. Dependensinya Flask, flask-cors,
+NumPy, pandas, joblib, dan pytest. Uji dengan model asli memerlukan
+`cloud_ml/model/price_regression.joblib` serta `cloud_ml/model/kategori_classifier.joblib`
+yang kompatibel dengan `meta.json` dan pustaka runtime.
+
+Saat memperbarui server, sertakan `cloud_ml/app.py` dan
+`cloud_ml/model/profil_kota.json`, lalu restart `rumahpoint-cloud`.
+Profil menyimpan median spesifikasi serta pemetaan nama kota yang dikenali model.
+Jika profil tidak tersedia, API memakai median global untuk melengkapi isian kosong.
+Pada pembaruan model, kirim juga pasangan joblib, `meta.json`, dan
+`cakupan_wilayah.json` yang sesuai.
+
+Jalankan dua permintaan berikut setelah restart untuk memeriksa model yang melayani API.
+
+```bash
+curl -sS -X POST http://127.0.0.1:8081/recommend-budget \
+  -H 'Content-Type: application/json' \
+  -d '{"budget":500000000,"lokasi":"Bekasi"}'
+curl -sS -X POST http://127.0.0.1:8081/recommend-budget \
+  -H 'Content-Type: application/json' \
+  -d '{"budget":500000000,"lokasi":"Bekasi","luas_m2":100,"jumlah_kamar":5,"jumlah_kamar_mandi":3}'
+```
+
+Permintaan pertama menghasilkan `mode="rekomendasi"` dengan satu hingga tiga `opsi`.
+Permintaan kedua menghasilkan `mode="tepat"` dan `prediksi`, dengan luas 100 m²,
+lima kamar tidur, serta tiga kamar mandi tetap tercantum pada `spesifikasi`.
+`selisih` dihitung dari harga rupiah yang dikembalikan dikurangi budget.
+Nilai positif menunjukkan kekurangan budget, nilai negatif menunjukkan sisa budget,
+dan `selisih_persen` memakai budget sebagai pembagi.
+Status deploy dan hasil model asli perlu dicatat setelah pemeriksaan ini dijalankan.
 
 ## 8. Checklist verifikasi
 
@@ -391,3 +433,19 @@ curl -s http://IP_PUBLIK:PORT_EKST_WEB/api/properti | head -c 200
   ```
   `backup.py` memakai SQLite backup API (konsisten walau WAL aktif) dan menyimpan ke `backups/` (gitignored).
 - CORS dibuka hanya untuk `/auth/*`, `/history`, `/stats`. Cookie panel memakai `HttpOnly` + `SameSite=Lax` + `Secure` saat `RP_COOKIE_SECURE=1`.
+- **Email kode & Google Sign-In (migrasi 012).** Register dan lupa sandi mengirim kode 6 digit lewat SMTP; `/auth/google` memverifikasi ID token Google. Tambahkan ke `env:` PM2 `rumahpoint-web`:
+  ```js
+  RP_MAIL_MODE: "smtp",
+  SMTP_HOST: "smtp.penyedia-email.com",
+  SMTP_PORT: "587",                 // 465 memakai SMTP_SSL otomatis
+  SMTP_USER: "no-reply@soraven.web.id",
+  SMTP_PASSWORD: "...",
+  MAIL_FROM: "Rumah Point <no-reply@soraven.web.id>",
+  MAIL_REPLY_TO: "dukungan@soraven.web.id",
+  GOOGLE_CLIENT_ID: "xxxx.apps.googleusercontent.com",  // Web OAuth client
+  ```
+  - `RP_MAIL_MODE=console` hanya untuk laptop; di VPS kode akan tercetak ke log PM2. Biarkan `smtp`.
+  - Domain pengirim harus punya **SPF + DKIM** (dan DMARC) di Cloudflare agar email tidak masuk spam. VPS harus bisa keluar ke port 587/465; penyedia seperti Brevo/Resend/SendGrid lebih aman daripada mengirim langsung dari IP VPS.
+  - Google Cloud: buat **OAuth client Web** (nilai untuk `GOOGLE_CLIENT_ID`) dan **OAuth client Android** (package `rumahpoint.soraven.web.id` + SHA-1 keystore). ID token Android harus ber-audience **Web client ID**; server tidak memakai client secret.
+  - Build mobile: `flutter build apk --dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`. Tanpa `--dart-define` tombol Google menampilkan pesan "belum dikonfigurasi" (bukan crash).
+  - Setelah `git pull`: `pip install -r web/requirements.txt` (menambah `google-auth`), `python database/migrate.py`, lalu `pm2 restart rumahpoint-web`. Migrasi 012 menandai akun lama `email_verified_at = created_at` supaya pengguna lama tidak terkunci.

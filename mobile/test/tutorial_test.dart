@@ -31,15 +31,15 @@ void main() {
     tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsOneWidget);
-    expect(find.text('Isi detail properti'), findsOneWidget);
+    expect(find.text('Cari sesuai budget'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Tentukan lokasi'), findsOneWidget);
+    expect(find.text('Prediksi harga properti'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Hitung valuasi'), findsOneWidget);
+    expect(find.text('Buka hasil sebelumnya'), findsOneWidget);
 
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
@@ -79,8 +79,8 @@ void main() {
     // Karena sudah pernah dilihat, panduan otomatis tidak muncul.
     expect(find.text('Panduan Profil'), findsNothing);
 
-    await tester.ensureVisible(find.text('Panduan Aplikasi'));
-    await tester.tap(find.text('Panduan Aplikasi'));
+    await tester.ensureVisible(find.text('Panduan aplikasi'));
+    await tester.tap(find.text('Panduan aplikasi'));
     await tester.pumpAndSettle();
 
     expect(

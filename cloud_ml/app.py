@@ -1,4 +1,5 @@
 import json
+import math
 import os
 
 import joblib
@@ -26,6 +27,15 @@ if os.path.exists(CAKUPAN_PATH):
         CAKUPAN = json.load(f)
 else:
     CAKUPAN = {c: int(v["n"]) for c, v in CITY_TIERS.items()}
+
+# Profil tipikal per kab/kota, dihitung ml/build_profil_kota.py dari data latih.
+# Dipakai rekomendasi budget untuk mengisi detail yang tidak diisi user.
+PROFIL_PATH = os.path.join(MODEL_DIR, "profil_kota.json")
+if os.path.exists(PROFIL_PATH):
+    with open(PROFIL_PATH, encoding="utf-8") as f:
+        PROFIL_KOTA = json.load(f)
+else:
+    PROFIL_KOTA = {}
 
 reg_model = joblib.load(os.path.join(MODEL_DIR, "price_regression.joblib"))
 clf_model = joblib.load(os.path.join(MODEL_DIR, "kategori_classifier.joblib"))
@@ -84,6 +94,233 @@ def predict():
         "rentang_atas": _rupiah(harga * 1.25),
         "input": df.iloc[0].to_dict(),
     })
+
+
+def _profil_untuk(lokasi: str) -> dict:
+    """Profil tipikal kota; jatuh ke median global bila kota belum terpetakan."""
+    profil = PROFIL_KOTA.get(lokasi)
+    if profil:
+        hasil = dict(profil)
+    else:
+        hasil = {
+            "provinsi": "",
+            "model_lokasi": lokasi,
+            "n": int(CAKUPAN.get(lokasi, 0)),
+            "median_luas_m2": float(META.get("median_luas_m2", 98)),
+            "p25_luas_m2": None,
+            "p75_luas_m2": None,
+            "median_luas_bangunan": float(META.get("median_luas_bangunan", 63)),
+            "median_kamar": int(META.get("median_jumlah_kamar", 2)),
+            "median_kamar_mandi": int(META.get("median_jumlah_kamar_mandi", 2)),
+            "median_usia": int(META.get("median_usia_bangunan", 9)),
+            "median_harga": None,
+            "p25_harga": None,
+            "p75_harga": None,
+            "median_harga_per_m2": None,
+        }
+    hasil["cukup_data"] = int(CAKUPAN.get(lokasi, hasil.get("n", 0))) >= AMAN_MIN
+    return hasil
+
+
+def _prediksi_spesifikasi(spesifikasi: dict, model_lokasi: str) -> dict:
+    df = _to_frame({
+        "luas_m2": spesifikasi["luas_m2"],
+        "luas_bangunan": spesifikasi["luas_bangunan"],
+        "jumlah_kamar": spesifikasi["jumlah_kamar"],
+        "jumlah_kamar_mandi": spesifikasi["jumlah_kamar_mandi"],
+        "usia_bangunan": spesifikasi["usia_bangunan"],
+        "lokasi": model_lokasi,
+    })
+    harga = float(10 ** reg_model.predict(df)[0])
+    kategori = str(clf_model.predict(df)[0])
+    proba = clf_model.predict_proba(df)[0]
+    return {
+        "estimasi_harga_rupiah": int(round(harga, -5)),
+        "estimasi_harga_string": _rupiah(harga),
+        "kategori_harga": kategori,
+        "confidence": round(float(np.max(proba)), 3),
+        "_harga": harga,
+    }
+
+
+def _spek_tipikal(luas: float, profil: dict) -> dict:
+    """Spesifikasi wajar untuk satu luas tanah, memakai rasio tipikal kota."""
+    luas = min(max(float(luas), 20.0), 500.0)
+    dasar_luas = float(profil.get("median_luas_m2") or luas)
+    rasio = luas / dasar_luas if dasar_luas > 0 else 1.0
+    lb_dasar = float(profil.get("median_luas_bangunan") or luas * 0.7)
+    lb = lb_dasar * rasio
+    kamar = max(1, round((profil.get("median_kamar") or 2) * rasio))
+    km = max(1, round((profil.get("median_kamar_mandi") or 2) * rasio))
+    return {
+        "luas_m2": round(luas, 1),
+        "luas_bangunan": round(min(max(lb, 20.0), 500.0), 1),
+        "jumlah_kamar": min(kamar, 10),
+        "jumlah_kamar_mandi": min(km, 10),
+        "usia_bangunan": int(profil.get("median_usia")
+                             if profil.get("median_usia") is not None else 9),
+    }
+
+
+def _spesifikasi_input(profil: dict, opsional: dict) -> dict:
+    """Isi setiap detail yang kosong dari median kota, lalu pertahankan input."""
+    spek = {
+        "luas_m2": float(profil.get("median_luas_m2") or META.get("median_luas_m2", 98)),
+        "luas_bangunan": float(profil.get("median_luas_bangunan")
+                               or META.get("median_luas_bangunan", 63)),
+        "jumlah_kamar": int(profil.get("median_kamar")
+                            or META.get("median_jumlah_kamar", 2)),
+        "jumlah_kamar_mandi": int(profil.get("median_kamar_mandi")
+                                  or META.get("median_jumlah_kamar_mandi", 2)),
+        "usia_bangunan": int(profil.get("median_usia")
+                             if profil.get("median_usia") is not None
+                             else META.get("median_usia_bangunan", 9)),
+    }
+    spek.update(opsional)
+    return spek
+
+
+def _kandidat_budget(profil: dict, model_lokasi: str) -> list:
+    """Nilai seluruh kandidat sekaligus karena harga RF tidak selalu monoton."""
+    luas_kandidat = set(np.linspace(20.0, 500.0, 97))
+    luas_kandidat.add(min(max(float(profil.get("median_luas_m2") or 98), 20), 500))
+    spesifikasi = [_spek_tipikal(luas, profil) for luas in sorted(luas_kandidat)]
+    frame = pd.concat([
+        _to_frame({**spek, "lokasi": model_lokasi}) for spek in spesifikasi
+    ], ignore_index=True)
+    harga = 10 ** reg_model.predict(frame)
+    return list(zip(spesifikasi, harga))
+
+
+def _lengkapi_hasil(prediksi: dict, budget: int) -> dict:
+    selisih = prediksi["estimasi_harga_rupiah"] - budget
+    nominal = f"Rp {abs(selisih):,}".replace(",", ".")
+    if selisih == 0:
+        posisi = "sesuai"
+        selisih_string = "Sesuai budget"
+    elif selisih > 0:
+        posisi = "di_atas"
+        selisih_string = f"Budget kurang {nominal}"
+    else:
+        posisi = "di_bawah"
+        selisih_string = f"Sisa budget {nominal}"
+    hasil = {k: v for k, v in prediksi.items() if not k.startswith("_")}
+    hasil["selisih"] = selisih
+    hasil["selisih_persen"] = round(selisih / budget * 100, 2)
+    hasil["selisih_string"] = selisih_string
+    hasil["posisi"] = posisi
+    return hasil
+
+
+@app.post("/recommend-budget")
+def recommend_budget():
+    """Rekomendasi properti dari budget.
+
+    Tanpa detail opsional: hingga tiga kandidat dengan target 90%, 100%, 110%
+    dari budget. Dengan detail opsional: estimasi spesifikasi yang diberikan,
+    isian median kota untuk detail kosong, dan selisih terhadap budget.
+    """
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "body harus berupa objek JSON"}), 400
+    lokasi = payload.get("lokasi")
+    if not isinstance(lokasi, str):
+        return jsonify({"error": "lokasi harus berupa teks"}), 400
+    lokasi = lokasi.strip()
+    if not lokasi:
+        return jsonify({"error": "field hilang", "missing": ["lokasi"]}), 400
+    try:
+        angka_budget = float(payload.get("budget", 0))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "budget harus berupa angka"}), 400
+    if isinstance(payload.get("budget"), bool) or not math.isfinite(angka_budget):
+        return jsonify({"error": "budget harus berupa angka yang valid"}), 400
+    if angka_budget < 1:
+        return jsonify({"error": "budget harus lebih dari nol"}), 400
+    if angka_budget > 1_000_000_000_000_000:
+        return jsonify({"error": "budget di luar jangkauan"}), 400
+    budget = int(angka_budget)
+
+    opsional = {}
+    for kunci in ("luas_m2", "luas_bangunan", "jumlah_kamar",
+                  "jumlah_kamar_mandi", "usia_bangunan"):
+        nilai = payload.get(kunci)
+        if nilai in (None, ""):
+            continue
+        try:
+            angka = float(nilai)
+        except (TypeError, ValueError, OverflowError):
+            return jsonify({"error": f"{kunci} harus berupa angka"}), 400
+        if (isinstance(nilai, bool) or not math.isfinite(angka)
+                or angka > np.finfo(np.float32).max):
+            return jsonify({"error": f"{kunci} harus berupa angka yang valid"}), 400
+        if angka < 0 or (angka == 0 and kunci != "usia_bangunan"):
+            return jsonify({"error": f"{kunci} harus lebih dari nol"
+                            if kunci != "usia_bangunan"
+                            else "usia_bangunan tidak boleh negatif"}), 400
+        if kunci in ("jumlah_kamar", "jumlah_kamar_mandi", "usia_bangunan"):
+            if not angka.is_integer():
+                return jsonify({"error": f"{kunci} harus berupa bilangan bulat"}), 400
+            angka = int(angka)
+        opsional[kunci] = angka
+
+    profil = _profil_untuk(lokasi)
+    model_lokasi = profil.get("model_lokasi") or lokasi
+    cukup = bool(profil["cukup_data"])
+    peringatan = None if cukup else PERINGATAN_KURANG_DATA
+
+    hasil = {
+        "mode": "tepat" if opsional else "rekomendasi",
+        "budget": budget,
+        "budget_string": _rupiah(budget),
+        "lokasi": lokasi,
+        "provinsi": profil.get("provinsi", ""),
+        "cukup_data": cukup,
+        "peringatan": peringatan,
+        "profil": {
+            kunci: profil.get(kunci)
+            for kunci in (
+                "n", "median_luas_m2", "median_luas_bangunan",
+                "median_kamar", "median_kamar_mandi", "median_usia",
+                "median_harga", "median_harga_per_m2",
+            )
+        },
+    }
+
+    if opsional:
+        spek = _spesifikasi_input(profil, opsional)
+        prediksi = _prediksi_spesifikasi(spek, model_lokasi)
+        hasil["prediksi"] = _lengkapi_hasil(prediksi, budget)
+        hasil["prediksi"]["spesifikasi"] = spek
+        return jsonify(hasil)
+
+    kandidat = _kandidat_budget(profil, model_lokasi)
+    opsi = []
+    for faktor in (0.9, 1.0, 1.1):
+        spek, _ = min(
+            kandidat, key=lambda item: abs(item[1] - budget * faktor)
+        )
+        prediksi = _prediksi_spesifikasi(spek, model_lokasi)
+        item = _lengkapi_hasil(prediksi, budget)
+        item["label"] = {
+            "di_bawah": "Di bawah budget", "sesuai": "Sesuai budget",
+            "di_atas": "Di atas budget",
+        }[item["posisi"]]
+        item["spesifikasi"] = spek
+        kunci = (
+            item["spesifikasi"]["luas_m2"],
+            item["spesifikasi"]["jumlah_kamar"],
+            item["spesifikasi"]["jumlah_kamar_mandi"],
+        )
+        if any(
+            (o["spesifikasi"]["luas_m2"], o["spesifikasi"]["jumlah_kamar"],
+             o["spesifikasi"]["jumlah_kamar_mandi"]) == kunci
+            for o in opsi
+        ):
+            continue
+        opsi.append(item)
+    hasil["opsi"] = opsi
+    return jsonify(hasil)
 
 
 def _rupiah(x: float) -> str:

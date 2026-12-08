@@ -10,7 +10,7 @@ import 'package:rumahpoint/features/prediction/data/services/wilayah_service.dar
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
 import 'package:rumahpoint/features/user/presentation/screens/region_preference_screen.dart';
-import 'package:rumahpoint/screens/home_screen.dart';
+import 'package:rumahpoint/screens/prediction_form_screen.dart';
 
 /// GPS palsu: titik pusat Kota Malang.
 class _GpsMalang extends LocationService {
@@ -32,9 +32,12 @@ void main() {
 
   /// Buka bottom sheet, pilih provinsi, lalu cari kab/kota (daftaranya
   /// digulir, jadi diketik saja daripada digulir manual).
-  Future<void> pilihWilayah(WidgetTester tester,
-      {required String provinsi, required String kabKota}) async {
-    await tester.tap(find.text('Pilih wilayah'));
+  Future<void> pilihWilayah(
+    WidgetTester tester, {
+    required String provinsi,
+    required String kabKota,
+  }) async {
+    await tester.tap(find.text('Pilih kabupaten/kota'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(provinsi).first);
     await tester.pumpAndSettle();
@@ -44,55 +47,64 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Simpan di Profil → tertulis ke penyimpanan dan Beranda memakainya',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    useTallSurface(tester);
+  testWidgets(
+    'Simpan di Profil → tertulis ke penyimpanan dan Beranda memakainya',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      useTallSurface(tester);
 
-    final container = ProviderContainer(
-      overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
-    );
-    addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+      );
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: RegionPreferenceScreen()),
-    ));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: RegionPreferenceScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await pilihWilayah(tester, provinsi: 'Jawa Timur', kabKota: 'Malang');
-    expect(find.text('Malang, Jawa Timur'), findsOneWidget);
+      await pilihWilayah(tester, provinsi: 'Jawa Timur', kabKota: 'Malang');
+      expect(find.text('Malang, Jawa Timur'), findsOneWidget);
 
-    await tester.tap(find.text('Simpan Preferensi'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Simpan wilayah default'));
+      await tester.pumpAndSettle();
 
-    final prefs = await SharedPreferences.getInstance();
-    final tersimpan =
-        jsonDecode(prefs.getString('rp_preferensi_wilayah')!) as Map<String, dynamic>;
-    expect(tersimpan['nama'], 'Malang');
-    expect(tersimpan['provinsi'], 'Jawa Timur');
+      final prefs = await SharedPreferences.getInstance();
+      final tersimpan =
+          jsonDecode(prefs.getString('rp_preferensi_wilayah')!)
+              as Map<String, dynamic>;
+      expect(tersimpan['nama'], 'Malang');
+      expect(tersimpan['provinsi'], 'Jawa Timur');
 
-    // Sesi baru (aplikasi ditutup lalu dibuka lagi): tree dan container
-    // dibangun ulang, dan form Beranda memakai preferensi dari penyimpanan
-    // — bukan deteksi GPS, bukan draft angka.
-    await tester.pumpWidget(const SizedBox());
-    final containerBaru = ProviderContainer(
-      overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
-    );
-    addTearDown(containerBaru.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: containerBaru,
-      child: const MaterialApp(home: HomeScreen()),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('Malang, Jawa Timur'), findsOneWidget);
-  });
+      // Sesi baru (aplikasi ditutup lalu dibuka lagi): tree dan container
+      // dibangun ulang, dan form Beranda memakai preferensi dari penyimpanan
+      // — bukan deteksi GPS, bukan draft angka.
+      await tester.pumpWidget(const SizedBox());
+      final containerBaru = ProviderContainer(
+        overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+      );
+      addTearDown(containerBaru.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: containerBaru,
+          child: const MaterialApp(home: PredictionFormScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Malang, Jawa Timur'), findsOneWidget);
+    },
+  );
 
   testWidgets('Beranda mengikuti perubahan preferensi & kembali ke preferensi '
       'setelah dibuka ulang meski pernah diubah manual', (tester) async {
     SharedPreferences.setMockInitialValues({
-      'rp_preferensi_wilayah':
-          jsonEncode({'nama': 'Malang', 'provinsi': 'Jawa Timur'}),
+      'rp_preferensi_wilayah': jsonEncode({
+        'nama': 'Malang',
+        'provinsi': 'Jawa Timur',
+      }),
     });
     useTallSurface(tester);
 
@@ -101,10 +113,12 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: HomeScreen()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PredictionFormScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Malang, Jawa Timur'), findsOneWidget);
 
@@ -133,20 +147,25 @@ void main() {
       overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
     );
     addTearDown(containerBaru.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: containerBaru,
-      child: const MaterialApp(home: HomeScreen()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: containerBaru,
+        child: const MaterialApp(home: PredictionFormScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Surabaya, Jawa Timur'), findsOneWidget);
   });
 
   testWidgets('Preferensi tersimpan tapi namanya tidak dikenal lagi → '
-      'Beranda tidak memaksa dan tetap memberi ruang deteksi GPS',
-      (tester) async {
+      'Beranda tidak memaksa dan tetap memberi ruang deteksi GPS', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
-      'rp_preferensi_wilayah':
-          jsonEncode({'nama': 'Kota Unknown', 'provinsi': 'Provinsi Unknown'}),
+      'rp_preferensi_wilayah': jsonEncode({
+        'nama': 'Kota Unknown',
+        'provinsi': 'Provinsi Unknown',
+      }),
     });
     useTallSurface(tester);
 
@@ -155,10 +174,12 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: HomeScreen()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PredictionFormScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(container.read(wilayahPreferenceProvider), isNull);
@@ -166,11 +187,14 @@ void main() {
   });
 
   testWidgets('Sakelar prioritas GPS mengambil alih Beranda seketika, '
-      'dan Beranda kembali ke preferensi saat sakelar dimatikan',
-      (tester) async {
+      'dan Beranda kembali ke preferensi saat sakelar dimatikan', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
-      'rp_preferensi_wilayah':
-          jsonEncode({'nama': 'Surabaya', 'provinsi': 'Jawa Timur'}),
+      'rp_preferensi_wilayah': jsonEncode({
+        'nama': 'Surabaya',
+        'provinsi': 'Jawa Timur',
+      }),
     });
     useTallSurface(tester);
 
@@ -185,10 +209,12 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: HomeScreen()),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PredictionFormScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Surabaya, Jawa Timur'), findsOneWidget);
 

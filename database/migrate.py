@@ -100,17 +100,26 @@ def checkpoint(db_path):
 
 
 def verifikasi_auth(con, errors):
-    """Gerbang migrasi 008-011: tabel ada, sandi hashed, tidak ada baris yatim."""
-    kurang = [t for t in ("users", "refresh_tokens", "history", "percobaan_auth")
+    """Gerbang migrasi 008-012: tabel ada, sandi hashed, tidak ada baris yatim."""
+    kurang = [t for t in ("users", "refresh_tokens", "history", "percobaan_auth",
+                          "kode_email")
               if not _ada_tabel(con, t)]
     if kurang:
         for t in kurang:
-            errors.append(f"tabel {t} belum ada (migrasi 008-011 belum diterapkan)")
+            errors.append(f"tabel {t} belum ada (migrasi 008-012 belum diterapkan)")
         return
     kolom = {r["name"] for r in con.execute("PRAGMA table_info(refresh_tokens)")}
     for k in ("user_agent_terakhir", "ip_terakhir"):
         if k not in kolom:
             errors.append(f"kolom refresh_tokens.{k} belum ada (migrasi 011)")
+    kolom_users = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
+    for k in ("email_verified_at", "google_sub"):
+        if k not in kolom_users:
+            errors.append(f"kolom users.{k} belum ada (migrasi 012)")
+    belum = con.execute(
+        "SELECT COUNT(*) c FROM users WHERE email_verified_at IS NULL").fetchone()["c"]
+    if belum:
+        print(f"[verify] auth: {belum} akun belum terverifikasi (pendaftaran tertunda)")
     akun = con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
     admin = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'"
                         " AND is_active=1").fetchone()["c"]
@@ -146,7 +155,7 @@ def verifikasi_auth(con, errors):
 
 
 def verify(db_path):
-    """Gerbang verifikasi: 002 (kota), 008-010 (auth), FK, dan integritas berkas."""
+    """Gerbang verifikasi: 002 (kota), 008-012 (auth), FK, dan integritas berkas."""
     con = connect(db_path)
     errors = []
     try:

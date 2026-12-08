@@ -8,12 +8,14 @@ import '../../domain/entities/auth_session.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
 import '../models/auth_session_model.dart';
+import '../services/google_sign_in_service.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote, this._storage);
+  AuthRepositoryImpl(this._remote, this._storage, this._google);
 
   final AuthRemoteDatasource _remote;
   final FlutterSecureStorage _storage;
+  final GoogleSignInService _google;
 
   @override
   Future<({AuthSession? session, Failure? failure})> login({
@@ -24,18 +26,143 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<({AuthSession? session, Failure? failure})> register({
+  Future<({
+    AuthSession? session,
+    String? emailVerifikasi,
+    Failure? failure,
+  })> register({
     required String username,
     required String email,
     required String password,
-  }) {
-    return _jalankan(
-      () => _remote.register(
+  }) async {
+    try {
+      final data = await _remote.register(
         username: username,
         email: email,
         password: password,
+      );
+      if (data['status']?.toString() == 'verifikasi_dikirim') {
+        return (
+          session: null,
+          emailVerifikasi: data['email']?.toString() ?? email,
+          failure: null,
+        );
+      }
+      final sesi = AuthSessionModel.fromApiJson(data);
+      await _simpan(sesi);
+      return (session: sesi, emailVerifikasi: null, failure: null);
+    } on AuthApiException catch (e) {
+      return (
+        session: null,
+        emailVerifikasi: null,
+        failure: NetworkFailure(e.message, code: e.code),
+      );
+    } on FormatException {
+      return (
+        session: null,
+        emailVerifikasi: null,
+        failure: const NetworkFailure('Respons sesi dari server tidak dikenal.'),
+      );
+    } catch (_) {
+      return (
+        session: null,
+        emailVerifikasi: null,
+        failure: const NetworkFailure(
+          'Pendaftaran belum berhasil diproses. Coba lagi beberapa saat lagi.',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<({AuthSession? session, Failure? failure})> verifyEmail({
+    required String email,
+    required String code,
+  }) {
+    return _jalankan(
+      () => _remote.verifyEmail(email: email, code: code),
+    );
+  }
+
+  @override
+  Future<Failure?> resendCode({
+    required String email,
+    required String purpose,
+  }) {
+    return _tanpaSesi(
+      () => _remote.resendCode(email: email, purpose: purpose),
+    );
+  }
+
+  @override
+  Future<Failure?> requestPasswordReset({required String email}) {
+    return _tanpaSesi(
+      () => _remote.requestPasswordReset(email: email),
+    );
+  }
+
+  @override
+  Future<Failure?> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    return _tanpaSesi(
+      () => _remote.resetPassword(
+        email: email,
+        code: code,
+        newPassword: newPassword,
       ),
     );
+  }
+
+  @override
+  Future<Failure?> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final sesi = await _bacaTersimpan();
+    if (sesi == null || sesi.accessToken.isEmpty) {
+      return const LocalFailure(
+        'Sesi tidak ditemukan. Keluar lalu masuk kembali sebelum mengganti sandi.',
+      );
+    }
+    try {
+      await _remote.changePassword(
+        accessToken: sesi.accessToken,
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+      );
+      await _hapus();
+      return null;
+    } on AuthApiException catch (e) {
+      return NetworkFailure(e.message, code: e.code);
+    } catch (_) {
+      return const NetworkFailure(
+        'Sandi belum berhasil diganti. Coba lagi beberapa saat lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<({AuthSession? session, Failure? failure})> loginWithGoogle() async {
+    try {
+      final token = await _google.idToken();
+      if (token == null) {
+        return (session: null, failure: null);
+      }
+      return await _jalankan(() => _remote.loginWithGoogle(idToken: token));
+    } on GoogleAuthException catch (e) {
+      return (session: null, failure: LocalFailure(e.message));
+    } catch (_) {
+      return (
+        session: null,
+        failure: const LocalFailure(
+          'Google Sign-In gagal di perangkat ini. Coba lagi atau masuk '
+          'dengan email.',
+        ),
+      );
+    }
   }
 
   @override
@@ -57,7 +184,7 @@ class AuthRepositoryImpl implements AuthRepository {
         await _hapus();
         return (
           session: null,
-          failure: NetworkFailure(e.message),
+          failure: NetworkFailure(e.message, code: e.code),
         );
       }
       return (session: tersimpan, failure: null);
@@ -97,7 +224,7 @@ class AuthRepositoryImpl implements AuthRepository {
     } on AuthApiException catch (e) {
       return (
         session: null,
-        failure: NetworkFailure(e.message),
+        failure: NetworkFailure(e.message, code: e.code),
       );
     } on FormatException {
       return (
@@ -110,6 +237,21 @@ class AuthRepositoryImpl implements AuthRepository {
         failure: const NetworkFailure(
           'Login belum berhasil diproses. Coba lagi beberapa saat lagi.',
         ),
+      );
+    }
+  }
+
+  Future<Failure?> _tanpaSesi(
+    Future<Map<String, dynamic>> Function() aksi,
+  ) async {
+    try {
+      await aksi();
+      return null;
+    } on AuthApiException catch (e) {
+      return NetworkFailure(e.message, code: e.code);
+    } catch (_) {
+      return const NetworkFailure(
+        'Permintaan belum berhasil diproses. Coba lagi beberapa saat lagi.',
       );
     }
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/ui/app_widgets.dart';
 import '../theme.dart';
 
 class OnboardingScreen extends StatelessWidget {
@@ -13,97 +14,85 @@ class OnboardingScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: AppPage(
+          maxWidth: 480,
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                'assets/rumahpoint.png',
+                width: 64,
+                height: 64,
+                errorBuilder: (_, _, _) =>
+                    Icon(Icons.home_work_rounded, color: tone.accent, size: 54),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'Selamat datang di RumahPoint',
+              style: theme.textTheme.displaySmall?.copyWith(
+                color: tone.text,
+                fontSize: 34,
+                height: 1.12,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Temukan gambaran rumah sesuai budget dan cek perkiraan '
+              'harganya sebelum mengambil keputusan.',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: tone.textSoft,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 28),
+            const _FeatureTile(
+              icon: Icons.payments_outlined,
+              title: 'Mulai dari budget',
+              description:
+                  'Pilih lokasi dan budget untuk melihat perkiraan '
+                  'harga beserta spesifikasi rumah.',
+            ),
+            const SizedBox(height: 12),
+            const _FeatureTile(
+              icon: Icons.calculate_outlined,
+              title: 'Prediksi harga properti',
+              description:
+                  'Isi luas dan jumlah kamar untuk menghitung '
+                  'estimasi harga rumah yang kamu incar.',
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Image.asset(
-                    'assets/rumahpoint.png',
-                    width: 68,
-                    height: 68,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 68,
-                      height: 68,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.home_work_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
+                Icon(Icons.history_rounded, color: tone.textMuted, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Riwayat prediksi tersimpan di perangkat agar mudah '
+                    'dibandingkan kembali.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tone.textMuted,
+                      height: 1.5,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-                Text(
-                  'Selamat datang di RumahPoint',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    color: tone.text,
-                    fontWeight: FontWeight.w700,
-                    height: 1.08,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Prediksi harga properti dengan mudah dan berbasis data.',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: tone.textSoft,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Fitur RumahPoint',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: tone.text,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const _FeatureTile(
-                  icon: Icons.calculate_rounded,
-                  title: 'Prediksi harga properti',
-                  description:
-                      'Dapatkan estimasi harga dalam hitungan detik.',
-                ),
-                const SizedBox(height: 12),
-                const _FeatureTile(
-                  icon: Icons.location_city_rounded,
-                  title: 'Berbasis data berbagai kota',
-                  description:
-                      'Gunakan data properti dari berbagai kota.',
-                ),
-                const SizedBox(height: 12),
-                const _FeatureTile(
-                  icon: Icons.history_rounded,
-                  title: 'Simpan riwayat prediksi',
-                  description:
-                      'Lihat kembali prediksi kapan saja.',
-                ),
-                const SizedBox(height: 32),
-                FilledButton(
-                  onPressed: () => context.go('/login'),
-                  child: const Text('Mulai Sekarang'),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Masuk atau buat akun untuk mulai.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: tone.textMuted,
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 28),
+            AppButton(
+              label: 'Mulai Sekarang',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () => context.go('/login'),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Masuk atau buat akun untuk mulai.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: tone.textMuted),
+            ),
+          ],
         ),
       ),
     );
@@ -126,35 +115,23 @@ class _FeatureTile extends StatelessWidget {
     final theme = Theme.of(context);
     final tone = AppTone.of(context);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tone.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tone.border),
-      ),
+    return AppCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: tone.accent, size: 26),
+          Icon(icon, color: tone.accent, size: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: tone.text,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
+                Text(title, style: theme.textTheme.titleSmall),
+                const SizedBox(height: 5),
                 Text(
                   description,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: tone.textMuted,
-                    height: 1.35,
+                    height: 1.5,
                   ),
                 ),
               ],

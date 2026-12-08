@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/format.dart';
+import '../../../../core/ui/app_widgets.dart';
 import '../../../../theme.dart';
 import '../../domain/entities/prediction.dart';
 import '../../domain/share_text.dart';
@@ -25,7 +24,6 @@ class HistoryFilter {
 
   bool get isEmpty => activeCount == 0;
 
-  /// Apakah [p] lolos filter kategori, lokasi, dan rentang tanggal.
   bool matches(Prediction p) {
     if (kategori != null && p.kategori != kategori) return false;
     if (lokasi != null && predictionLocationLabel(p) != lokasi) return false;
@@ -48,7 +46,6 @@ class HistoryFilter {
     return true;
   }
 
-  /// Pencarian teks bebas pada nama lokasi/provinsi.
   bool matchesQuery(Prediction p, String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
@@ -57,61 +54,48 @@ class HistoryFilter {
   }
 }
 
-/// Tampilkan dialog filter dengan latar belakang di-blur.
+/// Tampilkan filter sebagai bottom sheet.
 ///
-/// Mengembalikan filter baru saat "Terapkan" ditekan, atau null bila dialog
+/// Mengembalikan filter baru saat "Terapkan" ditekan, atau null bila sheet
 /// ditutup tanpa menerapkan.
 Future<HistoryFilter?> showHistoryFilterDialog(
   BuildContext context, {
   required HistoryFilter initial,
   required List<String> locations,
 }) {
-  return showGeneralDialog<HistoryFilter>(
+  return showModalBottomSheet<HistoryFilter>(
     context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Tutup filter',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (context, animation, secondaryAnimation) {
-      return _HistoryFilterDialog(initial: initial, locations: locations);
-    },
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.97, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppTone.of(context).surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+    ),
+    builder: (context) => _HistoryFilterSheet(
+      initial: initial,
+      locations: locations,
+    ),
   );
 }
 
-class _HistoryFilterDialog extends StatefulWidget {
-  const _HistoryFilterDialog({required this.initial, required this.locations});
+class _HistoryFilterSheet extends StatefulWidget {
+  const _HistoryFilterSheet({required this.initial, required this.locations});
 
   final HistoryFilter initial;
   final List<String> locations;
 
   @override
-  State<_HistoryFilterDialog> createState() => _HistoryFilterDialogState();
+  State<_HistoryFilterSheet> createState() => _HistoryFilterSheetState();
 }
 
-class _HistoryFilterDialogState extends State<_HistoryFilterDialog> {
+class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
   late String? _kategori = widget.initial.kategori;
 
-  /// Lokasi awal hanya dipakai bila masih ada di riwayat.
   late String? _lokasi = widget.locations.contains(widget.initial.lokasi)
       ? widget.initial.lokasi
       : null;
 
   late DateTimeRange? _tanggal = widget.initial.tanggal;
-
-  void _close() => Navigator.of(context).pop();
 
   void _reset() {
     setState(() {
@@ -151,255 +135,156 @@ class _HistoryFilterDialogState extends State<_HistoryFilterDialog> {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.38)),
-          ),
-        ),
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _close,
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Material(
-                  color: tone.surface,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    side: BorderSide(color: tone.border),
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tone.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: tone.tintBg,
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Icon(
-                                Icons.tune_rounded,
-                                color: tone.accent,
-                                size: 21,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Filter Riwayat',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: tone.text,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Pilih kriteria yang ingin ditampilkan.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: tone.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _close,
-                              tooltip: 'Tutup',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(
-                                Icons.close_rounded,
-                                color: tone.textMuted,
-                                size: 22,
-                              ),
-                            ),
-                          ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Filter riwayat',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(color: tone.text),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    tooltip: 'Tutup',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.close_rounded, color: tone.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const AppFieldLabel(label: 'Kategori harga'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final value in <String?>[null, 'Murah', 'Mahal'])
+                    ChoiceChip(
+                      label: Text(value ?? 'Semua'),
+                      selected: _kategori == value,
+                      onSelected: (_) => setState(() => _kategori = value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              const AppFieldLabel(label: 'Lokasi'),
+              InputDecorator(
+                decoration: const InputDecoration(
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _lokasi ?? '',
+                    isExpanded: true,
+                    isDense: true,
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: '',
+                        child: Text('Semua lokasi'),
+                      ),
+                      for (final l in widget.locations)
+                        DropdownMenuItem<String>(
+                          value: l,
+                          child: Text(l, overflow: TextOverflow.ellipsis),
                         ),
-                        const SizedBox(height: 24),
-                        _SectionLabel(text: 'KATEGORI', tone: tone),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final value in <String?>[
-                              null,
-                              'Murah',
-                              'Mahal',
-                            ])
-                              ChoiceChip(
-                                label: Text(value ?? 'Semua'),
-                                selected: _kategori == value,
-                                onSelected: (_) =>
-                                    setState(() => _kategori = value),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        _SectionLabel(text: 'LOKASI', tone: tone),
-                        const SizedBox(height: 8),
-                        InputDecorator(
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _lokasi ?? '',
-                              isExpanded: true,
-                              isDense: true,
-                              items: [
-                                const DropdownMenuItem<String>(
-                                  value: '',
-                                  child: Text('Semua lokasi'),
-                                ),
-                                for (final l in widget.locations)
-                                  DropdownMenuItem<String>(
-                                    value: l,
-                                    child: Text(
-                                      l,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (v) => setState(
-                                () => _lokasi = (v == null || v.isEmpty)
-                                    ? null
-                                    : v,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        _SectionLabel(text: 'TANGGAL', tone: tone),
-                        const SizedBox(height: 8),
-                        _DateRangeField(
-                          range: _tanggal,
-                          onTap: _pickDateRange,
-                          onClear: () => setState(() => _tanggal = null),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            TextButton(
-                              onPressed: _reset,
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              child: const Text('Atur ulang'),
-                            ),
-                            const Spacer(),
-                            FilledButton(
-                              onPressed: _apply,
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 22,
-                                ),
-                              ),
-                              child: const Text('Terapkan'),
-                            ),
-                          ],
-                        ),
-                      ],
+                    ],
+                    onChanged: (v) => setState(
+                      () => _lokasi = (v == null || v.isEmpty) ? null : v,
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.text, required this.tone});
-
-  final String text;
-  final AppTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.8,
-        color: tone.textMuted,
-      ),
-    );
-  }
-}
-
-class _DateRangeField extends StatelessWidget {
-  const _DateRangeField({
-    required this.range,
-    required this.onTap,
-    required this.onClear,
-  });
-
-  final DateTimeRange? range;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          suffixIcon: range == null
-              ? Icon(
-                  Icons.calendar_today_outlined,
-                  color: tone.textMuted,
-                  size: 20,
-                )
-              : IconButton(
-                  onPressed: onClear,
-                  tooltip: 'Hapus tanggal',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: tone.textMuted,
-                    size: 20,
+              const SizedBox(height: 18),
+              const AppFieldLabel(label: 'Tanggal'),
+              InkWell(
+                onTap: _pickDateRange,
+                borderRadius: BorderRadius.circular(AppRadius.field),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tone.surfaceAlt,
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 18,
+                        color: tone.textMuted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _tanggal == null
+                              ? 'Semua tanggal'
+                              : '${formatTanggal(_tanggal!.start)} sampai '
+                                  '${formatTanggal(_tanggal!.end)}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: _tanggal == null ? tone.textMuted : tone.text,
+                          ),
+                        ),
+                      ),
+                      if (_tanggal != null)
+                        IconButton(
+                          onPressed: () => setState(() => _tanggal = null),
+                          tooltip: 'Hapus tanggal',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: tone.textMuted,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-        ),
-        child: Text(
-          range == null
-              ? 'Semua tanggal'
-              : '${formatTanggal(range!.start)} – ${formatTanggal(range!.end)}',
-          style: TextStyle(
-            fontSize: 14,
-            color: range == null ? tone.textMuted : tone.text,
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: _reset,
+                    child: const Text('Atur ulang'),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: _apply,
+                    child: const Text('Terapkan'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

@@ -4,10 +4,11 @@ import '../../../../core/api_config.dart';
 
 /// Kegagalan yang membawa pesan siap tampil dari backend.
 class AuthApiException implements Exception {
-  const AuthApiException(this.message, {this.statusCode});
+  const AuthApiException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+  final String? code;
 }
 
 /// Akses HTTP ke endpoint auth backend web. Hanya layer data yang menyentuh
@@ -46,6 +47,54 @@ class AuthRemoteDatasource {
         'password': password,
       });
 
+  Future<Map<String, dynamic>> verifyEmail({
+    required String email,
+    required String code,
+  }) =>
+      _post('/auth/verify-email', {'email': email, 'kode': code});
+
+  Future<Map<String, dynamic>> resendCode({
+    required String email,
+    required String purpose,
+  }) =>
+      _post('/auth/resend-code', {'email': email, 'purpose': purpose});
+
+  Future<Map<String, dynamic>> requestPasswordReset({required String email}) =>
+      _post('/auth/forgot-password', {'email': email});
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) =>
+      _post('/auth/reset-password', {
+        'email': email,
+        'kode': code,
+        'password_baru': newPassword,
+      });
+
+  Future<Map<String, dynamic>> loginWithGoogle({required String idToken}) =>
+      _post('/auth/google', {'id_token': idToken});
+
+  Future<void> changePassword({
+    required String accessToken,
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post(
+        '/auth/change-password',
+        data: {
+          'password_lama': oldPassword,
+          'password_baru': newPassword,
+        },
+        options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+      );
+    } on DioException catch (e) {
+      throw AuthApiException(_pesan(e), statusCode: e.response?.statusCode);
+    }
+  }
+
   Future<Map<String, dynamic>> refresh(String refreshToken) =>
       _post('/auth/refresh', {'refresh_token': refreshToken});
 
@@ -68,9 +117,14 @@ class AuthRemoteDatasource {
       if (body is Map) return Map<String, dynamic>.from(body);
       throw const AuthApiException('Respons server tidak dikenal.');
     } on DioException catch (e) {
+      final body = e.response?.data;
+      final kode = body is Map && body['code'] is String
+          ? body['code'] as String
+          : null;
       throw AuthApiException(
         _pesan(e),
         statusCode: e.response?.statusCode,
+        code: kode,
       );
     }
   }

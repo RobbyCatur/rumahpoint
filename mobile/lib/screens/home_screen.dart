@@ -1,410 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/format.dart';
-import '../features/prediction/domain/entities/wilayah.dart';
-import '../features/prediction/presentation/widgets/wilayah_field.dart';
+import '../core/ui/app_widgets.dart';
+import '../features/auth/presentation/providers/auth_providers.dart';
+import '../features/prediction/domain/entities/prediction.dart';
+import '../features/prediction/domain/share_text.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
-import '../features/user/presentation/providers/user_providers.dart';
+import '../features/tutorial/presentation/tutorial_picker.dart';
 import '../theme.dart';
 
-/// Usia bangunan yang dikirim ke model untuk tiap pilihan kondisi.
-/// Model ML tetap butuh angka; user cukup memilih Baru/Bekas.
-const kondisiUsia = {'Baru': 0, 'Bekas': 10};
-
-class HomeScreen extends ConsumerStatefulWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
-
-  @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  KabupatenKota? _wilayah;
-  bool _mencariGps = false;
-  double _luasTanah = 120;
-  double _luasBangunan = 98;
-  int _kamar = 3;
-  int _kamarMandi = 2;
-  String _kondisi = 'Baru';
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    // 1) Pulihkan angka form dari draft autosave. Wilayah sengaja tidak ikut
-    //    dipulihkan: form selalu mulai dari preferensi Profil, dan pilihan
-    //    manual di Beranda hanya berlaku selama sesi berjalan.
-    final d = await ref.read(predictionControllerProvider.notifier).loadDraft();
-    if (!mounted) return;
-    if (d != null) {
-      setState(() {
-        _luasTanah = _clampDouble(d['lt'], 20, 500, _luasTanah);
-        _luasBangunan = _clampDouble(d['lb'], 20, 500, _luasBangunan);
-        _kamar = _clampInt(d['kamar'], 1, 10, _kamar);
-        _kamarMandi = _clampInt(d['kamarMandi'], 1, 10, _kamarMandi);
-        final kondisi = d['kondisi']?.toString();
-        if (kondisiUsia.containsKey(kondisi)) _kondisi = kondisi!;
-      });
-    }
-    // 2) Isi wilayah default dari preferensi Profil / GPS.
-    await _isiWilayahDefault();
-  }
-
-  /// Nilai awal wilayah: preferensi Profil dipakai kecuali lokasi GPS
-  /// diprioritaskan atau preferensi belum pernah disimpan.
-  Future<void> _isiWilayahDefault() async {
-    if (ref.read(gpsPriorityProvider)) return _pakaiGps();
-    final preferensi = await _bacaPreferensi();
-    if (preferensi != null) {
-      if (mounted) _update(() => _wilayah = preferensi);
-      return;
-    }
-    await _pakaiGps();
-  }
-
-  Future<KabupatenKota?> _bacaPreferensi() async {
-    await ref.read(wilayahPreferenceProvider.notifier).siap;
-    return ref.read(wilayahPreferenceProvider);
-  }
-
-  /// Posisi perangkat mengambil alih form. Gagal mengambil GPS → nilai
-  /// saat ini dibiarkan (pemakai masih bisa memilih manual).
-  Future<void> _pakaiGps() async {
-    if (_mencariGps) return;
-    _mencariGps = true;
-    final hasil = await deteksiWilayahSaatIni(ref);
-    _mencariGps = false;
-    if (hasil != null && mounted) _update(() => _wilayah = hasil);
-  }
-
-  Future<void> _pakaiPreferensi() async {
-    final preferensi = await _bacaPreferensi();
-    if (preferensi != null && mounted) _update(() => _wilayah = preferensi);
-  }
-
-  static double _clampDouble(dynamic v, double min, double max, double fb) {
-    final x = (v as num?)?.toDouble();
-    return x == null ? fb : x.clamp(min, max);
-  }
-
-  static int _clampInt(dynamic v, int min, int max, int fb) {
-    final x = (v as num?)?.toInt();
-    return x == null ? fb : x.clamp(min, max);
-  }
-
-  Future<void> _saveDraft() async {
-    await ref.read(predictionControllerProvider.notifier).saveDraft({
-      'lt': _luasTanah,
-      'lb': _luasBangunan,
-      'kamar': _kamar,
-      'kamarMandi': _kamarMandi,
-      'kondisi': _kondisi,
-    });
-  }
-
-  /// Semua perubahan input lewat sini: setState + autosave draft.
-  void _update(void Function() fn) {
-    setState(fn);
-    _saveDraft();
-  }
-
-  Future<void> _submit() async {
-    final w = _wilayah;
-    if (w == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih wilayah properti dulu.')),
-      );
-      return;
-    }
-    final ctrl = ref.read(predictionControllerProvider.notifier);
-    await ctrl.predict(
-      luasM2: _luasTanah,
-      luasBangunan: _luasBangunan,
-      jumlahKamar: _kamar,
-      jumlahKamarMandi: _kamarMandi,
-      usiaBangunan: kondisiUsia[_kondisi]!,
-      kondisi: _kondisi,
-      lokasi: w.nama,
-      provinsi: w.provinsi,
-      lokasiDidukung: w.didukung,
-    );
-    if (mounted && ref.read(predictionControllerProvider).current != null) {
-      context.push('/hasil');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(predictionControllerProvider);
-    final tone = AppTone.of(context);
-
-    // Preferensi Profil → form Beranda. Setiap perubahan langsung diikuti,
-    // kecuali lokasi GPS yang diprioritaskan (posisi perangkat yang menang).
-    ref.listen<KabupatenKota?>(wilayahPreferenceProvider, (previous, next) {
-      if (next == null || next == previous) return;
-      if (ref.read(gpsPriorityProvider)) return;
-      _update(() => _wilayah = next);
-    });
-
-    // Sakelar prioritas GPS berlaku seketika: dinyalakan → form ikut posisi
-    // perangkat; dimatikan → form kembali ikut preferensi Profil.
-    ref.listen<bool>(gpsPriorityProvider, (previous, next) {
-      if (previous == next) return;
-      if (next) {
-        _pakaiGps();
-      } else {
-        _pakaiPreferensi();
-      }
-    });
-
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            const _Header(),
-            const SizedBox(height: 20),
-            const _Intro(),
-            const SizedBox(height: 18),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  const _FormHeader(),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        WilayahField(
-                          label: 'WILAYAH PROPERTI',
-                          value: _wilayah,
-                          onChanged: (v) => _update(() => _wilayah = v),
-                        ),
-                        const SizedBox(height: 20),
-                        _SliderField(
-                          label: 'Luas Tanah (LT)',
-                          value: _luasTanah,
-                          min: 20,
-                          max: 500,
-                          onChanged: (v) => _update(() => _luasTanah = v),
-                        ),
-                        const SizedBox(height: 12),
-                        _SliderField(
-                          label: 'Luas Bangunan (LB)',
-                          value: _luasBangunan,
-                          min: 20,
-                          max: 500,
-                          onChanged: (v) => _update(() => _luasBangunan = v),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _StepperField(
-                                label: 'Kamar Tidur',
-                                value: _kamar,
-                                min: 1,
-                                max: 10,
-                                onChanged: (v) => _update(() => _kamar = v),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _StepperField(
-                                label: 'Kamar Mandi',
-                                value: _kamarMandi,
-                                min: 1,
-                                max: 10,
-                                onChanged: (v) =>
-                                    _update(() => _kamarMandi = v),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _KondisiPicker(
-                          value: _kondisi,
-                          onChanged: (v) => _update(() => _kondisi = v),
-                        ),
-                        if (state.error != null) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: tone.negativeBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: tone.negative),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.error_outline_rounded,
-                                  size: 18,
-                                  color: tone.negative,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    state.error!,
-                                    style: TextStyle(
-                                      color: tone.negative,
-                                      fontSize: 12.5,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        FilledButton.icon(
-                          onPressed: state.loading ? null : _submit,
-                          icon: state.loading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.calculate_outlined, size: 20),
-                          label: Text(
-                            state.loading
-                                ? 'Menghitung...'
-                                : 'Hitung Valuasi Sekarang',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Pilihan kondisi bangunan: Baru / Bekas (pengganti stepper usia).
-class _KondisiPicker extends StatelessWidget {
-  const _KondisiPicker({required this.value, required this.onChanged});
-
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Kondisi Bangunan',
-          style: TextStyle(fontSize: 12, color: tone.textMuted),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: tone.scaffold,
-            border: Border.all(color: tone.border),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              for (final k in ['Baru', 'Bekas'])
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => onChanged(k),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: value == k ? tone.tintBg : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                        border: value == k
-                            ? Border.all(color: AppColors.amber, width: 1.4)
-                            : null,
-                      ),
-                      child: Text(
-                        k,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: value == k ? tone.tintText : tone.textMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Image.asset(
-          'assets/rumahpoint.png',
-          width: 44,
-          height: 44,
-          errorBuilder: (_, _, _) => Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.amber,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.home_work_rounded, color: Colors.white),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'RumahPoint',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              Text(
-                'Valuasi properti berbasis data',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTone.of(context).textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Sapaan singkat di atas form. Tanpa CTA terpisah: form adalah isi utama.
-class _Intro extends StatelessWidget {
-  const _Intro();
 
   static String _sapaan() {
     final h = DateTime.now().hour;
@@ -415,88 +23,275 @@ class _Intro extends StatelessWidget {
   }
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tone = AppTone.of(context);
+    final user = ref.watch(authControllerProvider).user;
+    final history = ref.watch(predictionControllerProvider).history;
+    final namaLengkap = user?.nama.trim() ?? '';
+    final nama = namaLengkap.isEmpty
+        ? null
+        : namaLengkap.split(RegExp(r'\s+')).first;
+    final sapaan = nama == null ? _sapaan() : '${_sapaan()}, $nama';
+    final terbaru = history.reversed.take(3).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        child: AppPage(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+          children: [
+            _BrandBar(onHelp: () => showTutorialPicker(context)),
+            const SizedBox(height: 28),
+            PageIntro(
+              eyebrow: sapaan,
+              title: 'Cari rumah dengan cara yang paling pas.',
+              subtitle:
+                  'Mulai dari budget yang kamu punya, atau cek harga '
+                  'rumah yang sedang kamu incar.',
+            ),
+            const SectionHeader(
+              title: 'Pilih cara mulai',
+              topSpace: AppSpace.xl,
+            ),
+            _BudgetTeaserCard(onTap: () => context.push('/budget')),
+            const SizedBox(height: 12),
+            _PredictionCard(onTap: () => context.push('/prediksi')),
+            SectionHeader(
+              title: 'Terakhir dihitung',
+              topSpace: AppSpace.xl,
+              action: history.isEmpty
+                  ? null
+                  : TextButton(
+                      onPressed: () => context.go('/riwayat'),
+                      child: const Text('Lihat semua'),
+                    ),
+            ),
+            if (terbaru.isEmpty)
+              AppCard(
+                variant: AppCardVariant.muted,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Belum ada perhitungan',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleSmall?.copyWith(color: tone.text),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Hasil prediksi pertama akan muncul di sini, lengkap '
+                      'dengan harga dan kategorinya.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: tone.textMuted,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    AppButton(
+                      label: 'Coba prediksi sekarang',
+                      variant: AppButtonVariant.outline,
+                      onPressed: () => context.push('/prediksi'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < terbaru.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    _RecentRow(prediction: terbaru[i]),
+                  ],
+                ],
+              ),
+            const SizedBox(height: 24),
+            AppNote(
+              tone: AppNoteTone.info,
+              icon: Icons.info_outline_rounded,
+              message:
+                  'Estimasi RumahPoint berasal dari model data properti. '
+                  'Angka ini panduan awal, bukan penilaian resmi atau jaminan '
+                  'harga jual.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandBar extends StatelessWidget {
+  const _BrandBar({required this.onHelp});
+
+  final VoidCallback onHelp;
+
+  @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          '${_sapaan()},',
-          style: TextStyle(fontSize: 13, color: tone.textMuted),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Berapa harga wajar rumahmu?',
-          style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            height: 1.2,
-            color: tone.text,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(
+            'assets/rumahpoint.png',
+            width: 34,
+            height: 34,
+            errorBuilder: (_, _, _) => Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: tone.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.home_work_rounded,
+                size: 18,
+                color: tone.onPrimary,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Isi detail properti untuk melihat estimasi harga dan kategori '
-          'Murah/Mahal.',
-          style: TextStyle(fontSize: 13, color: tone.textSoft, height: 1.45),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'RumahPoint',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: tone.text,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: onHelp,
+          tooltip: 'Panduan aplikasi',
+          icon: const Icon(Icons.help_outline_rounded),
         ),
       ],
     );
   }
 }
 
-/// Judul yang menyatu dengan kartu form, menggantikan banner terpisah.
-class _FormHeader extends StatelessWidget {
-  const _FormHeader();
+/// Kartu fitur budget. Satu-satunya kartu berwarna penuh di Beranda, karena
+/// ini jalur yang paling sering dipakai orang yang belum punya rumah incaran.
+class _BudgetTeaserCard extends StatelessWidget {
+  const _BudgetTeaserCard({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-      decoration: BoxDecoration(
-        color: tone.tintBg,
-        border: Border(bottom: BorderSide(color: tone.border)),
-      ),
-      child: Row(
+    return AppCard(
+      variant: AppCardVariant.highlight,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      onTap: onTap,
+      semanticLabel: 'Cari properti dari budget',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.amber,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.calculate_rounded,
-              color: AppColors.ink,
-              size: 21,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tone.surface,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: tone.tintBorder),
+                ),
+                child: Icon(
+                  Icons.payments_outlined,
+                  size: 21,
+                  color: tone.tintText,
+                ),
+              ),
+              const Spacer(),
+              Icon(Icons.arrow_forward_rounded, size: 20, color: tone.tintText),
+            ],
           ),
-          const SizedBox(width: 12),
+          const SizedBox(height: 18),
+          Text(
+            'Sesuaikan dengan budget',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: tone.tintText),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Cari properti dari budgetmu',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: tone.text, fontSize: 20),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Tentukan budget dan lokasi. RumahPoint menyusun hingga tiga pilihan '
+            'harga di sekitar budget itu, lengkap dengan perkiraan luas dan '
+            'jumlah kamar.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: tone.textSoft, height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PredictionCard extends StatelessWidget {
+  const _PredictionCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return AppCard(
+      onTap: onTap,
+      semanticLabel: 'Cek harga sebuah rumah',
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hitung valuasi properti',
-                  style: TextStyle(
+                  'Valuasi harga',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: tone.accent),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Cek harga sebuah rumah',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: tone.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 5),
                 Text(
-                  'Model Random Forest · 500+ kab/kota',
-                  style: TextStyle(
+                  'Isi luas tanah, kamar, kondisi, dan lokasi. Lihat estimasi '
+                  'harga beserta kategori Murah atau Mahal.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: tone.textMuted,
-                    fontSize: 12,
-                    height: 1.3,
+                    height: 1.5,
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Icon(
+              Icons.north_east_rounded,
+              size: 19,
+              color: tone.textMuted,
             ),
           ),
         ],
@@ -505,290 +300,76 @@ class _FormHeader extends StatelessWidget {
   }
 }
 
-/// Slider + input angka manual. Slider = penyesuaian cepat (dibulatkan),
-/// keyboard = nilai presisi (mendukung float, mis. "120,5").
-class _SliderField extends StatefulWidget {
-  const _SliderField({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
+class _RecentRow extends ConsumerWidget {
+  const _RecentRow({required this.prediction});
 
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
+  final Prediction prediction;
 
   @override
-  State<_SliderField> createState() => _SliderFieldState();
-}
-
-class _SliderFieldState extends State<_SliderField> {
-  late final TextEditingController _ctrl;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: formatLuas(widget.value));
-    _focus = FocusNode()
-      ..addListener(() {
-        // Saat selesai mengetik, rapikan teks ke nilai valid terakhir.
-        if (!_focus.hasFocus) _resetText();
-      });
-  }
-
-  @override
-  void didUpdateWidget(covariant _SliderField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && !_focus.hasFocus) _resetText();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _resetText() {
-    final s = formatLuas(widget.value);
-    if (_ctrl.text != s) _ctrl.text = s;
-  }
-
-  /// Terima koma maupun titik desimal; clamp ke rentang slider.
-  void _commit(String raw) {
-    final v = double.tryParse(raw.trim().replaceAll(',', '.'));
-    if (v == null) return; // ketikan sementara (""/"1,") → tunggu
-    final clamped = v.clamp(widget.min, widget.max);
-    if (clamped != widget.value) widget.onChanged(clamped);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tone = AppTone.of(context);
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Text(
-                widget.label,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
+    final murah = prediction.kategori.toLowerCase() == 'murah';
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () {
+        ref.read(predictionControllerProvider.notifier).select(prediction);
+        context.push('/hasil');
+      },
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: tone.surfaceAlt,
+              borderRadius: BorderRadius.circular(10),
             ),
-            SizedBox(
-              width: 104,
-              child: TextField(
-                controller: _ctrl,
-                focusNode: _focus,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: tone.accent,
-                ),
-                onChanged: _commit,
-                onSubmitted: (raw) {
-                  _commit(raw);
-                  _focus.unfocus();
-                },
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: tone.tintBg,
-                  suffixText: 'm²',
-                  suffixStyle: TextStyle(fontSize: 11, color: tone.accent),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(
-                      color: AppColors.amber,
-                      width: 1.4,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        Slider(
-          value: widget.value,
-          min: widget.min,
-          max: widget.max,
-          onChanged: (v) => widget.onChanged(v.roundToDouble()),
-        ),
-      ],
-    );
-  }
-}
-
-/// Stepper −/+ dengan angka yang juga bisa diketik manual.
-/// Nilai tetap bilangan bulat dan di-clamp ke [min, max].
-class _StepperField extends StatefulWidget {
-  const _StepperField({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_StepperField> createState() => _StepperFieldState();
-}
-
-class _StepperFieldState extends State<_StepperField> {
-  late final TextEditingController _ctrl;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: '${widget.value}');
-    _focus = FocusNode()
-      ..addListener(() {
-        if (!_focus.hasFocus) _resetText();
-      });
-  }
-
-  @override
-  void didUpdateWidget(covariant _StepperField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && !_focus.hasFocus) _resetText();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _resetText() {
-    final s = '${widget.value}';
-    if (_ctrl.text != s) _ctrl.text = s;
-  }
-
-  void _commit(String raw) {
-    final v = int.tryParse(raw.trim());
-    if (v == null) return;
-    final clamped = v.clamp(widget.min, widget.max);
-    if (clamped != widget.value) widget.onChanged(clamped);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.label,
-          style: TextStyle(fontSize: 12, color: tone.textMuted),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: tone.surface,
-            border: Border.all(color: tone.border),
-            borderRadius: BorderRadius.circular(12),
+            child: Icon(Icons.home_outlined, size: 19, color: tone.textMuted),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  predictionLocationLabel(prediction),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: tone.text),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  formatTanggal(prediction.createdAt),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _StepButton(
-                icon: Icons.remove,
-                onPressed: widget.value > widget.min
-                    ? () => widget.onChanged(widget.value - 1)
-                    : null,
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _ctrl,
-                  focusNode: _focus,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: tone.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  onChanged: _commit,
-                  onSubmitted: (raw) {
-                    _commit(raw);
-                    _focus.unfocus();
-                  },
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
-                  ),
+              Text(
+                prediction.estimasiString,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: tone.text,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              _StepButton(
-                icon: Icons.add,
-                onPressed: widget.value < widget.max
-                    ? () => widget.onChanged(widget.value + 1)
-                    : null,
+              const SizedBox(height: 2),
+              Text(
+                murah ? 'Murah' : 'Mahal',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: murah ? tone.positive : tone.negative,
+                ),
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Icon(
-          icon,
-          size: 18,
-          color: onPressed != null
-              ? tone.accent
-              : tone.textMuted.withValues(alpha: 0.45),
-        ),
+        ],
       ),
     );
   }

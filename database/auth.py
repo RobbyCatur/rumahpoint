@@ -40,6 +40,8 @@ SECRET_FILE = os.path.join(BASE, ".jwt_secret")
 
 TTL_AKSES_DETIK = 15 * 60
 TTL_REFRESH_DETIK = 7 * 24 * 3600
+TTL_KODE_EMAIL_DETIK = 10 * 60
+MAKS_PERCOBAAN_KODE = 5
 PANJANG_MIN_SANDI = 8
 
 # (maks percobaan, jendela detik) - dipakai web/app.py untuk 429.
@@ -47,6 +49,13 @@ BATAS_LOGIN_EMAIL = (5, 15 * 60)
 BATAS_LOGIN_IP = (20, 15 * 60)
 BATAS_DAFTAR_IP = (5, 60 * 60)
 BATAS_REFRESH_IP = (60, 15 * 60)
+BATAS_KIRIM_KODE_EMAIL = (5, 60 * 60)
+BATAS_KIRIM_KODE_IP = (20, 60 * 60)
+BATAS_VERIFIKASI_EMAIL = (10, 15 * 60)
+BATAS_VERIFIKASI_IP = (30, 15 * 60)
+BATAS_LUPA_EMAIL = (5, 60 * 60)
+BATAS_LUPA_IP = (20, 60 * 60)
+BATAS_GOOGLE_IP = (30, 15 * 60)
 
 # 'YYYY-MM-DD HH:MM:SS' seperti keluaran datetime('now') SQLite (UTC),
 # sehingga perbandingan kedaluarsa bisa dilakukan di Python maupun SQL.
@@ -108,6 +117,84 @@ def validasi_akun(username, email, sandi):
     if not sandi or len(sandi) < PANJANG_MIN_SANDI:
         galat.append(f"kata sandi minimal {PANJANG_MIN_SANDI} karakter")
     return galat
+
+
+# ---------------------------------------------------------------- kode email
+PURPOSE_DAFTAR = "daftar"
+PURPOSE_LUPA_SANDI = "lupa_sandi"
+PURPOSE_KODE = (PURPOSE_DAFTAR, PURPOSE_LUPA_SANDI)
+
+KODE_OK = "ok"
+KODE_SALAH = "salah"
+KODE_KEDALUARSA = "kedaluarsa"
+KODE_TERLALU_BANYAK = "terlalu_banyak"
+KODE_TIDAK_ADA = "tidak_ada"
+
+
+def _normal_email(email):
+    return _rapikan(email).lower()
+
+
+def _hash_kode(email, purpose, kode):
+    """Simpan hanya HMAC kode. Kode 6 digit entropinya rendah, jadi pembatas
+    percobaan (bukan kerumitan hash) yang menjaga endpoint ini."""
+    pesan = f"{_normal_email(email)}:{purpose}:{kode}".encode()
+    return hmac.new(rahasia_jwt().encode(), pesan, hashlib.sha256).hexdigest()
+
+
+def buat_kode_email(con, email, purpose, request_ip=None):
+    """Buat kode 6 digit baru, batalkan kode lama yang belum dipakai.
+    Kode asli hanya dikembalikan ke pemanggil untuk dikirim lewat email."""
+    if purpose not in PURPOSE_KODE:
+        raise ValueError("purpose kode email tidak dikenal")
+    email = _normal_email(email)
+    kode = f"{secrets.randbelow(1_000_000):06d}"
+    sekarang = simpan_waktu(waktu_now())
+    con.execute(
+        "UPDATE kode_email SET used_at=? WHERE email=? AND purpose=?"
+        " AND used_at IS NULL", (sekarang, email, purpose))
+    con.execute(
+        "INSERT INTO kode_email (email, purpose, code_hash, expires_at, request_ip)"
+        " VALUES (?,?,?,?,?)",
+        (email, purpose, _hash_kode(email, purpose, kode),
+         simpan_waktu(waktu_now() + timedelta(seconds=TTL_KODE_EMAIL_DETIK)),
+         request_ip))
+    con.commit()
+    return kode
+
+
+def cek_kode_email(con, email, purpose, kode):
+    """Verifikasi kode sekali pakai. (status, sisa_percobaan)."""
+    if purpose not in PURPOSE_KODE:
+        return KODE_TIDAK_ADA, 0
+    email = _normal_email(email)
+    kode = (kode or "").strip()
+    baris = con.execute(
+        "SELECT * FROM kode_email WHERE email=? AND purpose=? AND used_at IS NULL"
+        " ORDER BY id DESC LIMIT 1", (email, purpose)).fetchone()
+    if baris is None:
+        return KODE_TIDAK_ADA, 0
+    if baca_waktu(baris["expires_at"]) <= waktu_now():
+        con.execute("UPDATE kode_email SET used_at=? WHERE id=?",
+                    (simpan_waktu(waktu_now()), baris["id"]))
+        con.commit()
+        return KODE_KEDALUARSA, 0
+    percobaan = int(baris["attempts"]) + 1
+    if not hmac.compare_digest(baris["code_hash"], _hash_kode(email, purpose, kode)):
+        con.execute("UPDATE kode_email SET attempts=? WHERE id=?",
+                    (percobaan, baris["id"]))
+        con.commit()
+        sisa = max(MAKS_PERCOBAAN_KODE - percobaan, 0)
+        if sisa == 0:
+            con.execute("UPDATE kode_email SET used_at=? WHERE id=?",
+                        (simpan_waktu(waktu_now()), baris["id"]))
+            con.commit()
+            return KODE_TERLALU_BANYAK, 0
+        return KODE_SALAH, sisa
+    con.execute("UPDATE kode_email SET attempts=?, used_at=? WHERE id=?",
+                (percobaan, simpan_waktu(waktu_now()), baris["id"]))
+    con.commit()
+    return KODE_OK, 0
 
 
 # ---------------------------------------------------------------- access token (JWT HS256)
@@ -235,6 +322,7 @@ STATUS_TIDAK_SAH = "tidak_sah"
 STATUS_DAUR_ULANG = "kedaluarsa"
 STATUS_PENGGUNAAN_ULTANG = "pemakaian_ulang"
 STATUS_NONAKTIF = "nonaktif"
+STATUS_BELUM_VERIFIKASI = "belum_verifikasi"
 
 
 def _paket(user, access, raw_refresh, family, kedaluarsa_epoch):
@@ -331,6 +419,14 @@ def bersihkan_percobaan(con, umur_detik=86400):
     return cur.rowcount
 
 
+def bersihkan_kode_email(con, umur_detik=2 * 86400):
+    """Buang kode email yang sudah lama (kedaluarsa 10 menit, bukan arsip)."""
+    batas = simpan_waktu(waktu_now() - timedelta(seconds=umur_detik))
+    cur = con.execute("DELETE FROM kode_email WHERE created_at < ?", (batas,))
+    con.commit()
+    return cur.rowcount
+
+
 # ---------------------------------------------------------------- sesi per perangkat
 
 def daftar_sesi(con, user_id):
@@ -384,6 +480,7 @@ def _profil(user):
         "email": user["email"],
         "role": user["role"],
         "is_active": bool(user["is_active"]),
+        "email_verified": bool(user["email_verified_at"]),
         "created_at": user["created_at"],
     }
 
@@ -394,8 +491,12 @@ def _rapikan(teks):
     return (teks or "").strip()
 
 
-def buat_user(con, username, email, sandi, role="user"):
-    """Insert akun baru. Raise ValueError bila tidak valid atau sudah terdaftar."""
+def buat_user(con, username, email, sandi, role="user", email_verified=True):
+    """Insert akun baru. Raise ValueError bila tidak valid atau sudah terdaftar.
+
+    `email_verified=False` dipakai pendaftaran mobile: akun belum boleh login
+    sampai kode email dikonfirmasi. Akun lama/admin tetap terverifikasi.
+    """
     username, email = _rapikan(username), _rapikan(email).lower()
     galat = validasi_akun(username, email, sandi)
     if galat:
@@ -406,9 +507,11 @@ def buat_user(con, username, email, sandi, role="user"):
                       (email, username)).fetchone()
     if ada:
         raise ValueError("email atau username sudah terdaftar")
+    terverifikasi = simpan_waktu(waktu_now()) if email_verified else None
     con.execute(
-        "INSERT INTO users (username, email, password_hash, role) VALUES (?,?,?,?)",
-        (username, email, hash_sandi(sandi), role))
+        "INSERT INTO users (username, email, password_hash, role, email_verified_at)"
+        " VALUES (?,?,?,?,?)",
+        (username, email, hash_sandi(sandi), role, terverifikasi))
     con.commit()
     return _profil(ambil_user(con, email=email))
 
@@ -435,7 +538,19 @@ def verifikasi(con, email, sandi):
         return STATUS_TIDAK_SAH, None
     if not user["is_active"]:
         return STATUS_NONAKTIF, None
+    if not user["email_verified_at"]:
+        return STATUS_BELUM_VERIFIKASI, user
     return STATUS_OK, user
+
+
+def buka_sesi(con, user, user_agent=None, ip_hint=None):
+    """Catat login + terbitkan pasangan token untuk user yang sudah lolos verifikasi."""
+    con.execute("UPDATE users SET last_login_at=? WHERE id=?",
+                (simpan_waktu(waktu_now()), user["id"]))
+    con.commit()
+    raw, family = simpan_sesi(con, user["id"], None, user_agent, ip_hint)
+    access, kedaluarsa = buat_access_token(user)
+    return _paket(user, access, raw, family, kedaluarsa)
 
 
 def masuk(con, email, sandi, user_agent=None, ip_hint=None):
@@ -443,12 +558,7 @@ def masuk(con, email, sandi, user_agent=None, ip_hint=None):
     status, user = verifikasi(con, email, sandi)
     if status != STATUS_OK:
         return status, None
-    con.execute("UPDATE users SET last_login_at=? WHERE id=?",
-                (simpan_waktu(waktu_now()), user["id"]))
-    con.commit()
-    raw, family = simpan_sesi(con, user["id"], None, user_agent, ip_hint)
-    access, kedaluarsa = buat_access_token(user)
-    return STATUS_OK, _paket(user, access, raw, family, kedaluarsa)
+    return STATUS_OK, buka_sesi(con, user, user_agent, ip_hint)
 
 
 def ganti_sandi(con, email, sandi_baru):
@@ -461,6 +571,54 @@ def ganti_sandi(con, email, sandi_baru):
                 (hash_sandi(sandi_baru), user["id"]))
     cabut_sesi(con, user_id=user["id"])  # ganti sandi = semua sesi perangkat mati
     return user["id"]
+
+
+def tandai_email_terverifikasi(con, user_id):
+    """Aktifkan akun setelah kode email benar; idempoten."""
+    con.execute(
+        "UPDATE users SET email_verified_at=COALESCE(email_verified_at, ?)"
+        " WHERE id=?", (simpan_waktu(waktu_now()), user_id))
+    con.commit()
+    return ambil_user(con, user_id=user_id)
+
+
+def cari_user_google(con, google_sub):
+    return con.execute("SELECT * FROM users WHERE google_sub=?",
+                       (google_sub,)).fetchone()
+
+
+def tautkan_google(con, user_id, google_sub):
+    con.execute("UPDATE users SET google_sub=? WHERE id=?", (google_sub, user_id))
+    con.commit()
+    return ambil_user(con, user_id=user_id)
+
+
+def _username_google(con, nama, email):
+    """Username 3-30 karakter yang unik, diturunkan dari nama/email Google."""
+    dasar = re.sub(r"[^A-Za-z0-9._-]", "", (nama or "").strip())
+    if len(dasar) < 3:
+        dasar = re.sub(r"[^A-Za-z0-9._-]", "", (email or "").split("@")[0])
+    dasar = (dasar or "pengguna")[:24]
+    if len(dasar) < 3:
+        dasar = "pengguna"
+    calon = dasar
+    urutan = 2
+    while con.execute("SELECT 1 FROM users WHERE username=?", (calon,)).fetchone():
+        akhiran = f"-{urutan}"
+        calon = f"{dasar[:30 - len(akhiran)]}{akhiran}"
+        urutan += 1
+    return calon
+
+
+def buat_user_google(con, google_sub, email, nama):
+    """Buat akun Google-only. Sandi acak tidak pernah diberitahukan; pengguna
+    dapat memakai lupa sandi bila ingin menambahkan sandi."""
+    username = _username_google(con, nama, email)
+    sandi_acak = secrets.token_urlsafe(32)
+    user = buat_user(con, username, email, sandi_acak, email_verified=True)
+    con.execute("UPDATE users SET google_sub=? WHERE id=?", (google_sub, user["id"]))
+    con.commit()
+    return ambil_user(con, user_id=user["id"])
 
 
 def pastikan_admin(con, email=None, username=None, sandi=None):
@@ -524,8 +682,9 @@ def main():
     elif args.perintah == "bersihkan-token":
         n_token = cabut_kedaluarsa(con)
         n_percobaan = bersihkan_percobaan(con)
+        n_kode = bersihkan_kode_email(con)
         print(f"[auth] {n_token} baris refresh_tokens, {n_percobaan} baris"
-              " percobaan_auth dihapus")
+              f" percobaan_auth, {n_kode} baris kode_email dihapus")
     elif args.perintah == "ganti-sandi":
         sandi = args.sandi or _minta_sandi()
         ganti_sandi(con, args.email, sandi)
