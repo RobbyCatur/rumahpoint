@@ -7,7 +7,8 @@ import pandas as pd
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")
+MODEL_DIR = (os.getenv("RP_MODEL_DIR")
+             or os.path.join(os.path.dirname(os.path.abspath(__file__)), "model"))
 META = json.load(open(os.path.join(MODEL_DIR, "meta.json"), encoding="utf-8"))
 NUM_FEATURES = META["num_features"]
 CAT_FEATURES = META["cat_features"]

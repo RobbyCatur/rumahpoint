@@ -19,6 +19,8 @@ jobs:
       - name: Install dependensi
         run: python -m pip install --upgrade pip flask flask-cors pytest
       - name: Uji skema, auth, dan API
+        # Hanya berkas yang tidak butuh scikit-learn. database/test_seed.py mengimpor
+        # ml/train.py (untuk test paritas), jadi ia dijalankan di job `ml`.
         run: python -m pytest database/test_auth.py web/test_auth_api.py -q
       - name: Verifikasi DB yang ter-commit
         run: python database/migrate.py --verify

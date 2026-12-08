@@ -1,0 +1,8 @@
+# Dependensi pengembangan & pengujian.
+# Ini BUKAN kebutuhan runtime: server web tetap cukup `flask` + `flask-cors`
+# (lihat requirements.txt). Berkas ini dipakai CI job `backend` dan `e2e`.
+-r requirements.txt
+
+pytest
+# Selenium hanya untuk lapisan E2E di web/e2e/ (mengemudikan Chromium headless).
+selenium
