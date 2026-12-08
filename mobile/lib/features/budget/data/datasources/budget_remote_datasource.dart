@@ -4,15 +4,17 @@ import '../../../../core/api_config.dart';
 
 /// Akses HTTP ke cloud ML (`POST /recommend-budget`).
 class BudgetRemoteDatasource {
-  BudgetRemoteDatasource({String? baseUrl})
-    : _dio = Dio(
-        BaseOptions(
-          baseUrl: baseUrl ?? mlBaseUrl,
-          connectTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 30),
-          contentType: Headers.jsonContentType,
-        ),
-      );
+  BudgetRemoteDatasource({Dio? dio, String? baseUrl})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: baseUrl ?? mlBaseUrl,
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+              contentType: Headers.jsonContentType,
+            ),
+          );
 
   final Dio _dio;
 

@@ -148,184 +148,176 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             PageIntro(
               title: _isLogin ? 'Selamat Datang' : 'Buat Akun Baru',
               subtitle: _isLogin
-                  ? 'Masuk untuk mencari rumah dari budget atau menghitung '
-                        'perkiraan harga properti.'
-                  : 'Buat akun, lalu verifikasi email untuk mulai '
-                        'menggunakan RumahPoint.',
+                  ? null
+                  : 'Verifikasi email untuk mengaktifkan akun.',
             ),
             const SizedBox(height: 24),
-            AppCard(
-              child: AutofillGroup(
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment(value: true, label: Text('Masuk')),
-                          ButtonSegment(
-                            value: false,
-                            label: Text('Daftar Akun'),
-                          ),
-                        ],
-                        selected: {_isLogin},
-                        onSelectionChanged: _isSubmitting
-                            ? null
-                            : (selection) {
-                                _formKey.currentState?.reset();
-                                setState(() {
-                                  _isLogin = selection.first;
-                                  _errorMessage = null;
-                                });
-                              },
+            AutofillGroup(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('Masuk')),
+                        ButtonSegment(value: false, label: Text('Daftar')),
+                      ],
+                      selected: {_isLogin},
+                      onSelectionChanged: _isSubmitting
+                          ? null
+                          : (selection) {
+                              _formKey.currentState?.reset();
+                              setState(() {
+                                _isLogin = selection.first;
+                                _errorMessage = null;
+                              });
+                            },
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 16),
+                      AppNote(
+                        tone: AppNoteTone.danger,
+                        message: _errorMessage!,
                       ),
-                      if (_errorMessage != null) ...[
-                        const SizedBox(height: 16),
-                        AppNote(
-                          tone: AppNoteTone.danger,
-                          message: _errorMessage!,
-                        ),
-                      ],
-                      const SizedBox(height: 22),
-                      if (!_isLogin) ...[
-                        TextFormField(
-                          controller: _name,
-                          enabled: !_isSubmitting,
-                          autofillHints: const [AutofillHints.username],
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Username',
-                            helperText: '3–30 huruf, angka, titik, _ atau -',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (value) {
-                            final username = value?.trim() ?? '';
-                            if (!RegExp(
-                              r'^[A-Za-z0-9._-]{3,30}$',
-                            ).hasMatch(username)) {
-                              return 'Gunakan 3–30 huruf, angka, titik, _ atau -';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 18),
-                      ],
+                    ],
+                    const SizedBox(height: 22),
+                    if (!_isLogin) ...[
                       TextFormField(
-                        controller: _email,
+                        controller: _name,
                         enabled: !_isSubmitting,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
+                        autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
-                          labelText: 'Alamat email',
-                          prefixIcon: Icon(Icons.email_outlined),
+                          labelText: 'Username',
+                          helperText: '3–30 karakter: huruf, angka, . _ -',
+                          prefixIcon: Icon(Icons.person_outline),
                         ),
-                        validator: (value) =>
-                            value == null || !value.contains('@')
-                            ? 'Masukkan email yang valid'
-                            : null,
+                        validator: (value) {
+                          final username = value?.trim() ?? '';
+                          if (!RegExp(
+                            r'^[A-Za-z0-9._-]{3,30}$',
+                          ).hasMatch(username)) {
+                            return 'Gunakan 3–30 huruf, angka, titik, _ atau -';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 18),
+                    ],
+                    TextFormField(
+                      controller: _email,
+                      enabled: !_isSubmitting,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat email',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                      validator: (value) =>
+                          value == null || !value.contains('@')
+                          ? 'Masukkan email yang valid'
+                          : null,
+                    ),
+                    const SizedBox(height: 18),
+                    TextFormField(
+                      controller: _password,
+                      enabled: !_isSubmitting,
+                      obscureText: _obscurePassword,
+                      autofillHints: [
+                        _isLogin
+                            ? AutofillHints.password
+                            : AutofillHints.newPassword,
+                      ],
+                      textInputAction: _isLogin
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      onFieldSubmitted: _isLogin ? (_) => _submit() : null,
+                      decoration: InputDecoration(
+                        labelText: 'Kata sandi',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Tampilkan kata sandi'
+                              : 'Sembunyikan kata sandi',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                      validator: (value) => value == null || value.length < 8
+                          ? 'Kata sandi minimal 8 karakter'
+                          : null,
+                    ),
+                    if (!_isLogin) ...[
+                      const SizedBox(height: 18),
                       TextFormField(
-                        controller: _password,
+                        controller: _confirmPassword,
                         enabled: !_isSubmitting,
                         obscureText: _obscurePassword,
-                        autofillHints: [
-                          _isLogin
-                              ? AutofillHints.password
-                              : AutofillHints.newPassword,
-                        ],
-                        textInputAction: _isLogin
-                            ? TextInputAction.done
-                            : TextInputAction.next,
-                        onFieldSubmitted: _isLogin ? (_) => _submit() : null,
-                        decoration: InputDecoration(
-                          labelText: 'Kata sandi',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword
-                                ? 'Tampilkan kata sandi'
-                                : 'Sembunyikan kata sandi',
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                          ),
+                        autofillHints: const [AutofillHints.newPassword],
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'Konfirmasi kata sandi',
+                          prefixIcon: Icon(Icons.lock_outline),
                         ),
-                        validator: (value) => value == null || value.length < 8
-                            ? 'Kata sandi minimal 8 karakter'
+                        validator: (value) => value != _password.text
+                            ? 'Kata sandi tidak cocok'
                             : null,
                       ),
-                      if (!_isLogin) ...[
-                        const SizedBox(height: 18),
-                        TextFormField(
-                          controller: _confirmPassword,
-                          enabled: !_isSubmitting,
-                          obscureText: _obscurePassword,
-                          autofillHints: const [AutofillHints.newPassword],
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: const InputDecoration(
-                            labelText: 'Konfirmasi kata sandi',
-                            prefixIcon: Icon(Icons.lock_outline),
-                          ),
-                          validator: (value) => value != _password.text
-                              ? 'Kata sandi tidak cocok'
-                              : null,
-                        ),
-                      ],
-                      if (_isLogin)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _isSubmitting
-                                ? null
-                                : () => context.push('/forgot-password'),
-                            child: const Text('Lupa password?'),
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 22),
-                      AppButton(
-                        label: _isSubmitting
-                            ? 'Memproses...'
-                            : _isLogin
-                            ? 'Masuk Sekarang'
-                            : 'Daftar Sekarang',
-                        loading: _isSubmitting,
-                        icon: Icons.arrow_forward_rounded,
-                        onPressed: _submit,
-                      ),
-                      // google_sign_in 7 memakai tombol SDK tersendiri di web.
-                      if (_isLogin && !kIsWeb) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _isSubmitting ? null : _google,
-                          icon: const Text(
-                            'G',
-                            style: TextStyle(
-                              color: Color(0xFF4285F4),
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          label: const Text('Masuk dengan Google'),
-                        ),
-                      ],
                     ],
-                  ),
+                    if (_isLogin)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => context.push('/forgot-password'),
+                          child: const Text('Lupa kata sandi?'),
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 22),
+                    AppButton(
+                      label: _isSubmitting
+                          ? 'Memproses...'
+                          : _isLogin
+                          ? 'Masuk'
+                          : 'Buat akun',
+                      loading: _isSubmitting,
+                      icon: Icons.arrow_forward_rounded,
+                      onPressed: _submit,
+                    ),
+                    // google_sign_in 7 memakai tombol SDK tersendiri di web.
+                    if (_isLogin && !kIsWeb) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _isSubmitting ? null : _google,
+                        icon: const Text(
+                          'G',
+                          style: TextStyle(
+                            color: Color(0xFF4285F4),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        label: const Text('Masuk dengan Google'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              'Dengan melanjutkan, kamu menyetujui ketentuan layanan '
-              'dan kebijakan privasi RumahPoint.',
+              'Dengan melanjutkan, kamu menyetujui:',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),

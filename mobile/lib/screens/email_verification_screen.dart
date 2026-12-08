@@ -107,104 +107,84 @@ class _EmailVerificationScreenState
           maxWidth: 480,
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: tone.tintBg,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  border: Border.all(color: tone.tintBorder),
-                ),
-                child: Icon(
-                  Icons.mark_email_read_outlined,
-                  color: tone.accent,
-                  size: 30,
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            const PageIntro(title: 'Cek email kamu'),
+            const PageIntro(title: 'Masukkan kode'),
             const SizedBox(height: 10),
             Text(
               widget.email.isEmpty
-                  ? 'Masukkan kode 6 digit yang dikirim ke email kamu.'
-                  : 'Kami mengirim kode 6 digit ke ${widget.email}. '
-                        'Kode berlaku 10 menit.',
+                  ? 'Gunakan kode 6 digit dari email kamu.'
+                  : 'Kode 6 digit terkirim ke ${widget.email}. '
+                        'Berlaku 10 menit.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: tone.textSoft,
                 height: 1.5,
               ),
             ),
             const SizedBox(height: 24),
-            AppCard(
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _kode,
-                      enabled: !_mengirim && !_mengirimUlang,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _verifikasi(),
-                      textAlign: TextAlign.center,
-                      maxLength: 6,
-                      autofillHints: const [AutofillHints.oneTimeCode],
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: tone.text,
-                        letterSpacing: 8,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Kode verifikasi',
-                        counterText: '',
-                        prefixIcon: Icon(Icons.pin_outlined),
-                      ),
-                      validator: (v) => (v == null || v.trim().length != 6)
-                          ? 'Masukkan 6 digit kode'
-                          : null,
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _kode,
+                    enabled: !_mengirim && !_mengirimUlang,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _verifikasi(),
+                    textAlign: TextAlign.center,
+                    maxLength: 6,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: tone.text,
+                      letterSpacing: 8,
+                      fontWeight: FontWeight.bold,
                     ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 14),
-                      AppNote(tone: AppNoteTone.danger, message: _error!),
-                    ],
-                    const SizedBox(height: 20),
-                    AppButton(
-                      label: _mengirim ? 'Memverifikasi...' : 'Verifikasi',
-                      loading: _mengirim,
-                      icon: Icons.verified_outlined,
-                      onPressed: _mengirimUlang || widget.email.isEmpty
-                          ? null
-                          : _verifikasi,
+                    decoration: const InputDecoration(
+                      labelText: 'Kode verifikasi',
+                      counterText: '',
+                      prefixIcon: Icon(Icons.pin_outlined),
                     ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed:
-                          _detikKirimUlang > 0 ||
-                              _mengirim ||
-                              _mengirimUlang ||
-                              widget.email.isEmpty
-                          ? null
-                          : _kirimUlang,
-                      child: Text(
-                        _mengirimUlang
-                            ? 'Mengirim kode...'
-                            : _detikKirimUlang > 0
-                            ? 'Kirim ulang dalam $_detikKirimUlang detik'
-                            : 'Kirim ulang kode',
-                      ),
-                    ),
+                    validator: (v) => (v == null || v.trim().length != 6)
+                        ? 'Masukkan 6 digit kode'
+                        : null,
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 14),
+                    AppNote(tone: AppNoteTone.danger, message: _error!),
                   ],
-                ),
+                  const SizedBox(height: 20),
+                  AppButton(
+                    label: _mengirim ? 'Memverifikasi...' : 'Verifikasi',
+                    loading: _mengirim,
+                    icon: Icons.verified_outlined,
+                    onPressed: _mengirimUlang || widget.email.isEmpty
+                        ? null
+                        : _verifikasi,
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed:
+                        _detikKirimUlang > 0 ||
+                            _mengirim ||
+                            _mengirimUlang ||
+                            widget.email.isEmpty
+                        ? null
+                        : _kirimUlang,
+                    child: Text(
+                      _mengirimUlang
+                          ? 'Mengirim kode...'
+                          : _detikKirimUlang > 0
+                          ? 'Kirim ulang dalam $_detikKirimUlang detik'
+                          : 'Kirim ulang kode',
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'Belum menemukan emailnya? Periksa folder spam sebelum '
-              'meminta kode baru.',
+              'Tidak ada email? Cek folder spam.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: tone.textMuted,
                 height: 1.5,
@@ -219,9 +199,7 @@ class _EmailVerificationScreenState
             if (widget.email.isEmpty)
               const AppNote(
                 tone: AppNoteTone.danger,
-                message:
-                    'Email tidak terbaca. Kembali ke login lalu coba '
-                    'lagi atau hubungi admin.',
+                message: 'Email tidak terbaca. Kembali ke login.',
               ),
           ],
         ),

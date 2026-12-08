@@ -157,7 +157,7 @@ Future<void> _openBudget(
     auth: FakeAuthRepository.masuk(),
     overrides: [budgetRepositoryProvider.overrideWithValue(repository)],
   );
-  await _tapVisible(tester, find.text('Cari properti dari budgetmu'));
+  await _tapVisible(tester, find.text('Cari dari budget'));
   expect(find.byType(BudgetFormScreen), findsOneWidget);
 }
 
@@ -226,7 +226,7 @@ void main() {
     final repository = _FakeBudgetRepository()..result = _result(exact: true);
     await _openBudget(tester, repository);
     await _setBudget(tester);
-    await _tapVisible(tester, find.text('Punya detail properti?'));
+    await _tapVisible(tester, find.text('Detail properti'));
 
     await tester.enterText(_detailField('Luas tanah'), '100,,5');
     await _submit(tester);
@@ -242,7 +242,7 @@ void main() {
     await tester.enterText(_detailField('Kamar tidur'), '5');
     await tester.enterText(_detailField('Kamar mandi'), '3');
     // Detail tetap harus ikut meskipun panel ditutup sebelum mengirim.
-    await _tapVisible(tester, find.text('Punya detail properti?'));
+    await _tapVisible(tester, find.text('Detail properti'));
     await _submit(tester);
 
     expect(repository.calls, 1);
@@ -255,7 +255,7 @@ void main() {
     expect(find.textContaining('Budget kurang Rp 500.000.000'), findsOneWidget);
     expect(find.textContaining('100,0%'), findsOneWidget);
     expect(find.text('100,5 m²'), findsOneWidget);
-    expect(find.text('3 pilihan di sekitar budget'), findsNothing);
+    expect(find.text('3 pilihan'), findsNothing);
   });
 
   testWidgets('Kegagalan dapat dicoba ulang dan hasil menampilkan selisih', (
@@ -275,7 +275,6 @@ void main() {
     await _submit(tester);
     expect(repository.calls, 2);
     expect(find.text('3 pilihan'), findsOneWidget);
-    expect(find.text('3 pilihan di sekitar budget'), findsOneWidget);
     expect(find.text('Rp 450.000.000'), findsOneWidget);
     expect(find.text('Rp 550.000.000'), findsOneWidget);
     expect(find.textContaining('Budget lebih Rp 50.000.000'), findsOneWidget);
@@ -292,17 +291,18 @@ void main() {
     await _submit(tester);
 
     expect(find.text('1 pilihan'), findsOneWidget);
-    expect(find.text('1 pilihan di sekitar budget'), findsOneWidget);
     expect(find.text('Variasi harga terbatas'), findsOneWidget);
     expect(find.text('3 pilihan'), findsNothing);
-    expect(find.text('3 pilihan di sekitar budget'), findsNothing);
   });
 
   testWidgets('Form dan kedua hasil tetap terbaca di dark mode 320px skala 2', (
     tester,
   ) async {
     final previousError = FlutterError.onError;
-    FlutterError.onError = (details) { FlutterError.dumpErrorToConsole(details, forceReport: true); previousError!(details); };
+    FlutterError.onError = (details) {
+      FlutterError.dumpErrorToConsole(details, forceReport: true);
+      previousError!(details);
+    };
     addTearDown(() => FlutterError.onError = previousError);
     final repository = _FakeBudgetRepository();
     await _openBudget(tester, repository, smallDark: true);
@@ -312,7 +312,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await _setBudget(tester);
-    await _tapVisible(tester, find.text('Punya detail properti?'));
+    await _tapVisible(tester, find.text('Detail properti'));
     expect(tester.takeException(), isNull);
     await _submit(tester);
     expect(find.byType(BudgetResultScreen), findsOneWidget);

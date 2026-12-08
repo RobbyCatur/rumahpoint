@@ -141,22 +141,6 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
           key: _formKey,
           child: AppPage(
             children: [
-              Text(
-                'Mulai dari budgetmu',
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineSmall?.copyWith(color: tone.text),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Tentukan batas harga dan lokasi. RumahPoint menyusun '
-                'spesifikasi rumah yang masuk akal di rentang itu.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: tone.textMuted,
-                  height: 1.55,
-                ),
-              ),
-              const SizedBox(height: 22),
               AppFieldLabel(label: 'Budget'),
               TextFormField(
                 controller: _budgetCtrl,
@@ -211,18 +195,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
               ),
               const SizedBox(height: 22),
               WilayahField(
-                label: 'Lokasi yang dicari',
+                label: 'Lokasi',
                 value: _wilayah,
                 onChanged: (v) => setState(() => _wilayah = v),
-              ),
-              const SizedBox(height: 18),
-              AppNote(
-                tone: AppNoteTone.info,
-                icon: Icons.storefront_outlined,
-                title: 'Perkiraan spesifikasi rumah',
-                message:
-                    'Rekomendasi dihitung dari model harga dan data '
-                    'properti di wilayah pilihanmu.',
               ),
               const SizedBox(height: 18),
               Container(
@@ -246,14 +221,13 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                       vertical: 2,
                     ),
                     title: Text(
-                      'Punya detail properti?',
+                      'Detail properti',
                       style: Theme.of(
                         context,
                       ).textTheme.titleSmall?.copyWith(color: tone.text),
                     ),
                     subtitle: Text(
-                      'Opsional. Isi salah satu untuk melihat perkiraan harga '
-                      'dan selisihnya terhadap budget.',
+                      'Opsional',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: tone.textMuted,
                         height: 1.45,
@@ -319,28 +293,12 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                               },
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.auto_awesome_outlined,
-                                  size: 16,
-                                  color: tone.textMuted,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    adaDetail
-                                        ? 'Detail yang kosong memakai nilai '
-                                              'tipikal kota. Input yang kamu isi '
-                                              'dipakai untuk menghitung harga.'
-                                        : 'Tanpa detail, kamu mendapat hingga '
-                                              'tiga pilihan di sekitar budget.',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: tone.textMuted),
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              adaDetail
+                                  ? 'Kolom kosong memakai nilai tipikal wilayah.'
+                                  : 'Tanpa detail, tampil hingga 3 pilihan.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: tone.textMuted),
                             ),
                           ],
                         ),
@@ -366,16 +324,6 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                 icon: Icons.search_rounded,
                 loading: state.loading,
                 onPressed: _cari,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Harga dan spesifikasi merupakan estimasi model untuk '
-                'membantu membandingkan kebutuhan dengan budget.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: tone.textMuted,
-                  height: 1.5,
-                ),
               ),
             ],
           ),
