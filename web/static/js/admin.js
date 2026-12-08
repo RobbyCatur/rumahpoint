@@ -257,6 +257,75 @@
     target.focus();
   });
 
+  /* ---------------- Modals CRUD Data Properti ---------------- */
+
+  const autoTambahModal = document.querySelector("[data-auto-open='true']");
+  if (autoTambahModal && autoTambahModal.id) {
+    openModal(autoTambahModal.id);
+  }
+
+  document.addEventListener("click", (event) => {
+    const editBtn = event.target.closest("[data-edit-properti]");
+    if (editBtn) {
+      const form = document.getElementById("form-ubah-properti");
+      if (!form) return;
+      const id = editBtn.getAttribute("data-id") || "";
+      const template = form.getAttribute("data-action-template") || "";
+      if (template && id) {
+        form.setAttribute("action", template.replace("__ID__", id));
+      }
+
+      const idLabel = document.getElementById("ubah-id-label");
+      if (idLabel) idLabel.textContent = id ? `#${id}` : "";
+
+      const lokasi = editBtn.getAttribute("data-lokasi") || "";
+      const lokasiSelect = document.getElementById("ubah-lokasi");
+      if (lokasiSelect) lokasiSelect.value = lokasi;
+
+      const setVal = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = val || "";
+      };
+      setVal("ubah-luas-m2", editBtn.getAttribute("data-luas-m2"));
+      setVal("ubah-luas-bangunan", editBtn.getAttribute("data-luas-bangunan"));
+      setVal("ubah-kamar", editBtn.getAttribute("data-kamar"));
+      setVal("ubah-kamar-mandi", editBtn.getAttribute("data-kamar-mandi"));
+      setVal("ubah-usia", editBtn.getAttribute("data-usia"));
+      setVal("ubah-harga", editBtn.getAttribute("data-harga"));
+
+      const katSelect = document.getElementById("ubah-kategori");
+      if (katSelect) katSelect.value = "";
+      const katSekarang = editBtn.getAttribute("data-kategori") || "belum ada";
+      const katHint = document.getElementById("ubah-kategori-hint");
+      if (katHint) {
+        katHint.textContent = `Kategori saat ini: ${katSekarang}. Biarkan otomatis agar dihitung ulang dari median terbaru kota.`;
+      }
+
+      openModal("modal-ubah-properti");
+      return;
+    }
+
+    const deleteBtn = event.target.closest("[data-delete-properti]");
+    if (deleteBtn) {
+      const form = document.getElementById("form-hapus-properti");
+      if (!form) return;
+      const id = deleteBtn.getAttribute("data-id") || "";
+      const template = form.getAttribute("data-action-template") || "";
+      if (template && id) {
+        form.setAttribute("action", template.replace("__ID__", id));
+      }
+
+      const idEl = document.getElementById("hapus-ringkasan-id");
+      const lokEl = document.getElementById("hapus-ringkasan-lokasi");
+      const hargaEl = document.getElementById("hapus-ringkasan-harga");
+      if (idEl) idEl.textContent = id ? `#${id}` : "—";
+      if (lokEl) lokEl.textContent = deleteBtn.getAttribute("data-lokasi") || "—";
+      if (hargaEl) hargaEl.textContent = deleteBtn.getAttribute("data-harga") || "—";
+
+      openModal("modal-hapus-properti");
+    }
+  });
+
   window.AdminUI = {
     openModal,
     closeModal,

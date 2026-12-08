@@ -9,8 +9,9 @@ import math
 import os
 import re
 import sqlite3
+from urllib.parse import parse_qsl, urlencode, urlparse
 
-from flask import Blueprint, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 
 def paginasi_params(args, default_limit=25, max_limit=100):
@@ -604,6 +605,94 @@ def _kumpulkan_data_properti(deps: dict, args):
     }
 
 
+def _safe_properti_next(raw_next: str) -> str:
+    """Validasi URL redirect agar tetap di `/admin/properti` dan bebas open-redirect."""
+    target = (raw_next or "").strip()
+    fallback = url_for("admin_panel.properti_list")
+    if not target or target.startswith("//") or "\\" in target:
+        return fallback
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc or parsed.path != "/admin/properti":
+        return fallback
+    params = [
+        (k, v)
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k != "aksi"
+    ]
+    if params:
+        return f"{fallback}?{urlencode(params)}"
+    return fallback
+
+
+def _parse_float_wajib(form, key: str, label: str, *, min_val: float, strict_gt: bool) -> float:
+    raw = (form.get(key) or "").strip()
+    if not raw:
+        raise ValueError(f"{label} wajib diisi.")
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{label} harus berupa angka yang valid.") from exc
+    if not math.isfinite(val):
+        raise ValueError(f"{label} harus berupa angka yang valid.")
+    if strict_gt and val <= min_val:
+        raise ValueError(f"{label} harus lebih besar dari {min_val:g}.")
+    if not strict_gt and val < min_val:
+        raise ValueError(f"{label} minimal {min_val:g}.")
+    return val
+
+
+def _parse_int_wajib(form, key: str, label: str, *, min_val: int = 0) -> int:
+    raw = (form.get(key) or "").strip()
+    if not raw:
+        raise ValueError(f"{label} wajib diisi.")
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{label} harus berupa bilangan bulat.") from exc
+    if val < min_val:
+        raise ValueError(f"{label} minimal {min_val}.")
+    return val
+
+
+def _validasi_input_properti(form) -> dict:
+    """Validasi ketat seluruh input form Tambah/Ubah properti; raise ValueError bila salah."""
+    lokasi = (form.get("lokasi") or "").strip()
+    if not lokasi:
+        raise ValueError("Lokasi kabupaten/kota wajib dipilih.")
+
+    luas_m2 = _parse_float_wajib(form, "luas_m2", "Luas tanah", min_val=0.0, strict_gt=True)
+
+    lb_raw = (form.get("luas_bangunan") or "").strip()
+    if lb_raw == "":
+        luas_bangunan = None
+    else:
+        luas_bangunan = _parse_float_wajib(
+            form, "luas_bangunan", "Luas bangunan", min_val=0.0, strict_gt=False
+        )
+
+    jumlah_kamar = _parse_int_wajib(form, "jumlah_kamar", "Jumlah kamar tidur", min_val=0)
+    jumlah_kamar_mandi = _parse_int_wajib(
+        form, "jumlah_kamar_mandi", "Jumlah kamar mandi", min_val=0
+    )
+    usia_bangunan = _parse_int_wajib(form, "usia_bangunan", "Usia bangunan", min_val=0)
+    harga = _parse_float_wajib(form, "harga", "Harga properti", min_val=0.0, strict_gt=True)
+
+    kategori_override = (form.get("kategori_harga") or "").strip()
+    if kategori_override not in ("", "Murah", "Mahal"):
+        raise ValueError("Kategori harga harus otomatis, Murah, atau Mahal.")
+
+    return {
+        "lokasi": lokasi,
+        "luas_m2": luas_m2,
+        "luas_bangunan": luas_bangunan,
+        "jumlah_kamar": jumlah_kamar,
+        "jumlah_kamar_mandi": jumlah_kamar_mandi,
+        "usia_bangunan": usia_bangunan,
+        "harga": harga,
+        "kategori_override": kategori_override,
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
@@ -619,5 +708,128 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
             active_menu="properti",
             **data,
         )
+
+    @bp.post("/admin/properti/tambah")
+    @login_required
+    def properti_tambah():
+        next_url = _safe_properti_next(request.form.get("next"))
+        try:
+            data = _validasi_input_properti(request.form)
+        except ValueError as err:
+            flash(str(err), "danger")
+            return redirect(next_url)
+
+        con = deps["db"]()
+        try:
+            cid = deps["city_id_for"](con, data["lokasi"])
+            kota_row = (
+                con.execute("SELECT nama FROM cities WHERE id = ?", (cid,)).fetchone()
+                if cid is not None
+                else None
+            )
+            if cid is None or kota_row is None:
+                flash("Lokasi kota tidak terdaftar atau tidak aktif.", "danger")
+                return redirect(next_url)
+
+            nama_kota = kota_row["nama"]
+            kategori = data["kategori_override"] or deps["kategori_dari_median"](
+                con, cid, data["harga"]
+            )
+            con.execute(
+                "INSERT INTO properti (sumber, lokasi, city_id, luas_m2, luas_bangunan,"
+                " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, harga, kategori_harga)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    "manual-web",
+                    nama_kota,
+                    cid,
+                    data["luas_m2"],
+                    data["luas_bangunan"],
+                    data["jumlah_kamar"],
+                    data["jumlah_kamar_mandi"],
+                    data["usia_bangunan"],
+                    data["harga"],
+                    kategori,
+                ),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+        flash("Data properti berhasil ditambahkan.", "success")
+        return redirect(next_url)
+
+    @bp.post("/admin/properti/<int:pid>/ubah")
+    @login_required
+    def properti_ubah(pid):
+        next_url = _safe_properti_next(request.form.get("next"))
+        try:
+            data = _validasi_input_properti(request.form)
+        except ValueError as err:
+            flash(str(err), "danger")
+            return redirect(next_url)
+
+        con = deps["db"]()
+        try:
+            ada = con.execute("SELECT id FROM properti WHERE id = ?", (pid,)).fetchone()
+            if ada is None:
+                flash("Data properti tidak ditemukan.", "danger")
+                return redirect(next_url)
+
+            cid = deps["city_id_for"](con, data["lokasi"])
+            kota_row = (
+                con.execute("SELECT nama FROM cities WHERE id = ?", (cid,)).fetchone()
+                if cid is not None
+                else None
+            )
+            if cid is None or kota_row is None:
+                flash("Lokasi kota tidak terdaftar atau tidak aktif.", "danger")
+                return redirect(next_url)
+
+            nama_kota = kota_row["nama"]
+            kategori = data["kategori_override"] or deps["kategori_dari_median"](
+                con, cid, data["harga"]
+            )
+            con.execute(
+                "UPDATE properti SET lokasi = ?, city_id = ?, luas_m2 = ?, luas_bangunan = ?,"
+                " jumlah_kamar = ?, jumlah_kamar_mandi = ?, usia_bangunan = ?, harga = ?,"
+                " kategori_harga = ? WHERE id = ?",
+                (
+                    nama_kota,
+                    cid,
+                    data["luas_m2"],
+                    data["luas_bangunan"],
+                    data["jumlah_kamar"],
+                    data["jumlah_kamar_mandi"],
+                    data["usia_bangunan"],
+                    data["harga"],
+                    kategori,
+                    pid,
+                ),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+        flash(f"Data properti #{pid} berhasil diperbarui.", "success")
+        return redirect(next_url)
+
+    @bp.post("/admin/properti/<int:pid>/hapus")
+    @login_required
+    def properti_hapus(pid):
+        next_url = _safe_properti_next(request.form.get("next"))
+        con = deps["db"]()
+        try:
+            cur = con.execute("DELETE FROM properti WHERE id = ?", (pid,))
+            con.commit()
+            terhapus = cur.rowcount
+        finally:
+            con.close()
+
+        if terhapus > 0:
+            flash(f"Data properti #{pid} berhasil dihapus.", "success")
+        else:
+            flash("Data properti tidak ditemukan.", "danger")
+        return redirect(next_url)
 
     return bp

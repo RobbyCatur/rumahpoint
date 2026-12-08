@@ -4,6 +4,7 @@
 {% block page_title %}Data Properti{% endblock %}
 
 {% block topbar_actions %}
+<button type="button" class="button button-accent" data-modal-open="modal-tambah-properti">+ Tambah Data</button>
 <a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
 {% endblock %}
 
@@ -249,7 +250,28 @@
             {% endif %}
           </td>
           <td class="num">
-            <span class="cell-sub">—</span>
+            <div class="row-actions">
+              <button
+                type="button"
+                class="button button-secondary button-sm"
+                data-edit-properti
+                data-id="{{ r.id }}"
+                data-lokasi="{{ r.kota_kanonik or r.lokasi }}"
+                data-luas-m2="{{ r.luas_m2 }}"
+                data-luas-bangunan="{{ '' if r.luas_bangunan is none else r.luas_bangunan }}"
+                data-kamar="{{ '' if r.jumlah_kamar is none else r.jumlah_kamar }}"
+                data-kamar-mandi="{{ '' if r.jumlah_kamar_mandi is none else r.jumlah_kamar_mandi }}"
+                data-usia="{{ '' if r.usia_bangunan is none else r.usia_bangunan }}"
+                data-harga="{{ r.harga|int }}"
+                data-kategori="{{ r.kategori_harga or '' }}">Ubah</button>
+              <button
+                type="button"
+                class="button button-danger button-sm"
+                data-delete-properti
+                data-id="{{ r.id }}"
+                data-lokasi="{{ r.lokasi }}"
+                data-harga="{{ r.harga|rupiah }}">Hapus</button>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -299,4 +321,208 @@
   </div>
   {% endif %}
 </section>
+
+<!-- Modal 1: Tambah Data Properti -->
+<div
+  class="modal-backdrop"
+  id="modal-tambah-properti"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-tambah-title"
+  aria-hidden="true"
+  {% if open_tambah_modal %}data-auto-open="true"{% endif %}>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-tambah-title">Tambah Data Properti</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('admin_panel.properti_tambah') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <div class="modal-body">
+        <div class="form-grid form-grid--2">
+          <div class="field form-span-full">
+            <label for="tambah-lokasi">Kabupaten / Kota</label>
+            <select class="select" id="tambah-lokasi" name="lokasi" required>
+              <option value="">Pilih kota kanonik...</option>
+              {% for c in cities %}
+              <option value="{{ c }}"{% if filters.kota == c %} selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tambah-luas-m2">Luas tanah (m&sup2;)</label>
+            <input class="input" id="tambah-luas-m2" name="luas_m2" type="number" min="0.1" step="0.1" required placeholder="Contoh: 120">
+          </div>
+
+          <div class="field">
+            <label for="tambah-luas-bangunan">Luas bangunan (m&sup2;, opsional)</label>
+            <input class="input" id="tambah-luas-bangunan" name="luas_bangunan" type="number" min="0" step="0.1" placeholder="Kosongkan bila tidak ada">
+          </div>
+
+          <div class="field">
+            <label for="tambah-kamar">Kamar tidur</label>
+            <input class="input" id="tambah-kamar" name="jumlah_kamar" type="number" min="0" step="1" required placeholder="Contoh: 3">
+          </div>
+
+          <div class="field">
+            <label for="tambah-kamar-mandi">Kamar mandi</label>
+            <input class="input" id="tambah-kamar-mandi" name="jumlah_kamar_mandi" type="number" min="0" step="1" required placeholder="Contoh: 2">
+          </div>
+
+          <div class="field">
+            <label for="tambah-usia">Usia bangunan (tahun)</label>
+            <input class="input" id="tambah-usia" name="usia_bangunan" type="number" min="0" step="1" required placeholder="Contoh: 5">
+          </div>
+
+          <div class="field">
+            <label for="tambah-harga">Harga (Rp)</label>
+            <input class="input" id="tambah-harga" name="harga" type="number" min="1" step="1" required placeholder="Contoh: 750000000">
+          </div>
+
+          <div class="field form-span-full">
+            <label for="tambah-kategori">Kategori harga</label>
+            <select class="select" id="tambah-kategori" name="kategori_harga">
+              <option value="">Otomatis (hitung dari median kota)</option>
+              <option value="Murah">Murah (pilih manual)</option>
+              <option value="Mahal">Mahal (pilih manual)</option>
+            </select>
+            <span class="field-hint">Bila dibiarkan otomatis, kategori Murah/Mahal dihitung dari median harga kota terpilih dan disimpan dengan sumber <code>manual-web</code>.</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="button button-accent">Simpan Data</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal 2: Ubah Data Properti -->
+<div
+  class="modal-backdrop"
+  id="modal-ubah-properti"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-ubah-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-ubah-title">Ubah Data Properti <span id="ubah-id-label"></span></h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <form
+      id="form-ubah-properti"
+      method="post"
+      action="/admin/properti/0/ubah"
+      data-action-template="/admin/properti/__ID__/ubah">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <div class="modal-body">
+        <div class="form-grid form-grid--2">
+          <div class="field form-span-full">
+            <label for="ubah-lokasi">Kabupaten / Kota</label>
+            <select class="select" id="ubah-lokasi" name="lokasi" required>
+              <option value="">Pilih kota kanonik...</option>
+              {% for c in cities %}
+              <option value="{{ c }}">{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="ubah-luas-m2">Luas tanah (m&sup2;)</label>
+            <input class="input" id="ubah-luas-m2" name="luas_m2" type="number" min="0.1" step="0.1" required>
+          </div>
+
+          <div class="field">
+            <label for="ubah-luas-bangunan">Luas bangunan (m&sup2;, opsional)</label>
+            <input class="input" id="ubah-luas-bangunan" name="luas_bangunan" type="number" min="0" step="0.1">
+          </div>
+
+          <div class="field">
+            <label for="ubah-kamar">Kamar tidur</label>
+            <input class="input" id="ubah-kamar" name="jumlah_kamar" type="number" min="0" step="1" required>
+          </div>
+
+          <div class="field">
+            <label for="ubah-kamar-mandi">Kamar mandi</label>
+            <input class="input" id="ubah-kamar-mandi" name="jumlah_kamar_mandi" type="number" min="0" step="1" required>
+          </div>
+
+          <div class="field">
+            <label for="ubah-usia">Usia bangunan (tahun)</label>
+            <input class="input" id="ubah-usia" name="usia_bangunan" type="number" min="0" step="1" required>
+          </div>
+
+          <div class="field">
+            <label for="ubah-harga">Harga (Rp)</label>
+            <input class="input" id="ubah-harga" name="harga" type="number" min="1" step="1" required>
+          </div>
+
+          <div class="field form-span-full">
+            <label for="ubah-kategori">Kategori harga</label>
+            <select class="select" id="ubah-kategori" name="kategori_harga">
+              <option value="">Hitung ulang otomatis dari median kota</option>
+              <option value="Murah">Murah (override manual)</option>
+              <option value="Mahal">Mahal (override manual)</option>
+            </select>
+            <span class="field-hint" id="ubah-kategori-hint">Biarkan otomatis agar kategori mengikuti median terbaru kota.</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="button button-primary">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal 3: Konfirmasi Hapus Data Properti -->
+<div
+  class="modal-backdrop"
+  id="modal-hapus-properti"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-hapus-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-hapus-title">Hapus Data Properti</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <form
+      id="form-hapus-properti"
+      method="post"
+      action="/admin/properti/0/hapus"
+      data-action-template="/admin/properti/__ID__/hapus">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <div class="modal-body">
+        <p class="modal-lead">Anda yakin ingin menghapus baris properti berikut? Tindakan ini tidak dapat dibatalkan.</p>
+        <dl class="delete-summary">
+          <div>
+            <dt>ID Baris</dt>
+            <dd class="cell-mono" id="hapus-ringkasan-id">—</dd>
+          </div>
+          <div>
+            <dt>Lokasi</dt>
+            <dd id="hapus-ringkasan-lokasi">—</dd>
+          </div>
+          <div>
+            <dt>Harga</dt>
+            <dd id="hapus-ringkasan-harga">—</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="button button-danger">Ya, Hapus Data</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

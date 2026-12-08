@@ -1596,6 +1596,50 @@ textarea {
   }
 }
 
+/* ---------------- Modal Property CRUD Helpers ---------------- */
+
+.form-span-full {
+  grid-column: 1 / -1;
+}
+
+.modal-lead {
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.delete-summary {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  display: grid;
+  gap: 8px;
+}
+
+.delete-summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.delete-summary dt {
+  color: var(--muted-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.delete-summary dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+}
+
 /* ---------------- Responsive ---------------- */
 
 @media (max-width: 1120px) {
