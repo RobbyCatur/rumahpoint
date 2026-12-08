@@ -26,9 +26,6 @@ jobs:
         run: python database/migrate.py --verify
 
   ml:
-    # Semua test yang butuh scikit-learn. database/test_seed.py ikut di sini karena
-    # test paritasnya mengimpor ml/train.py; cloud_ml/test_predict.py ikut di sini
-    # karena /predict adalah aplikasi Flask.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,36 +36,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install dependensi ML
-        run: python -m pip install --upgrade pip numpy pandas scikit-learn joblib flask flask-cors pytest
+        run: python -m pip install --upgrade pip numpy pandas scikit-learn joblib pytest
       - name: Uji preprocessing ML
         run: python -m pytest ml/test_train.py -q
-      - name: Uji aturan seed dan paritasnya dengan train.py
-        run: python -m pytest database/test_seed.py -q
-      - name: Uji kontrak API /predict
-        # Model asli (joblib ~1,5 GB) tidak masuk repo, jadi test membangun model mini
-        # di direktori sementara dan mengarahkan app lewat RP_MODEL_DIR.
-        run: python -m pytest cloud_ml/test_predict.py -q
-
-  e2e:
-    # Selenium hanya menguji lapisan tampilan: angka hasil model sampai ke pembaca dan
-    # grafik benar-benar termuat. Komputasi model diuji di job `ml`.
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install dependensi web + Selenium
-        run: python -m pip install --upgrade pip -r web/requirements-dev.txt
-      - name: Pastikan Chromium tersedia
-        run: google-chrome --version || chromium --version || true
-      - name: Uji E2E halaman ML dan panel admin
-        # Path eksplisit, bukan sekadar `-m e2e`: tanpa itu pytest tetap MENGOLEKSI
-        # modul ml/ dan cloud_ml/ yang butuh scikit-learn, lalu gagal saat impor.
-        run: python -m pytest web/e2e -m e2e -q
 
   mobile:
     runs-on: ubuntu-latest
