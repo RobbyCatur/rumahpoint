@@ -75,6 +75,106 @@ def ringkasan_metrics(metrics):
     }
 
 
+BULAN_PENDEK = (
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+)
+
+
+def _distribusi_kategori(murah: int, mahal: int) -> dict:
+    """Hitung jumlah dan persentase Murah vs Mahal secara aman (termasuk saat kosong)."""
+    murah_n = int(murah or 0)
+    mahal_n = int(mahal or 0)
+    total = murah_n + mahal_n
+    if total <= 0:
+        return {
+            "murah": 0,
+            "mahal": 0,
+            "total": 0,
+            "persen_murah": 0.0,
+            "persen_mahal": 0.0,
+            "rasio_murah": 0.0,
+            "rasio_mahal": 0.0,
+        }
+    rasio_murah = murah_n / total
+    rasio_mahal = mahal_n / total
+    return {
+        "murah": murah_n,
+        "mahal": mahal_n,
+        "total": total,
+        "persen_murah": round(rasio_murah * 100, 1),
+        "persen_mahal": round(rasio_mahal * 100, 1),
+        "rasio_murah": rasio_murah,
+        "rasio_mahal": rasio_mahal,
+    }
+
+
+def _label_bulan(ym: str) -> str:
+    """Ubah `YYYY-MM` menjadi label singkat `Des 26` agar rapi di sumbu X SVG."""
+    if not ym or "-" not in ym:
+        return str(ym or "")
+    bagian = ym.split("-", 1)
+    try:
+        tahun = bagian[0][-2:]
+        bulan_idx = int(bagian[1]) - 1
+        if 0 <= bulan_idx < 12:
+            return f"{BULAN_PENDEK[bulan_idx]} {tahun}"
+    except ValueError:
+        pass
+    return ym
+
+
+def _bangun_tren_svg(rows) -> dict:
+    """Siapkan koordinat batang terukur untuk inline SVG column chart responsif."""
+    if not rows:
+        return {
+            "bars": [],
+            "max_jumlah": 0,
+            "viewbox": "0 0 480 190",
+            "baseline_y": 154,
+            "mid_y": 92,
+            "top_y": 30,
+        }
+    plot_left = 14.0
+    plot_width = 452.0
+    baseline_y = 154.0
+    max_bar_h = 120.0
+    n = len(rows)
+    max_jumlah = max((int(r["jumlah"] or 0) for r in rows), default=1) or 1
+    slot_w = plot_width / n
+    bar_w = min(34.0, max(14.0, slot_w * 0.56))
+
+    bars = []
+    for idx, r in enumerate(rows):
+        jumlah = int(r["jumlah"] or 0)
+        bar_h = round((jumlah / max_jumlah) * max_bar_h, 1) if jumlah > 0 else 0.0
+        if jumlah > 0 and bar_h < 4.0:
+            bar_h = 4.0
+        x = round(plot_left + idx * slot_w + (slot_w - bar_w) / 2.0, 1)
+        y = round(baseline_y - bar_h, 1)
+        cx = round(x + bar_w / 2.0, 1)
+        bars.append({
+            "bulan": r["bulan"],
+            "label": _label_bulan(r["bulan"]),
+            "jumlah": jumlah,
+            "x": x,
+            "y": y,
+            "width": round(bar_w, 1),
+            "height": bar_h,
+            "cx": cx,
+            "val_y": round(max(y - 6.0, 14.0), 1),
+        })
+
+    return {
+        "bars": bars,
+        "max_jumlah": max_jumlah,
+        "viewbox": "0 0 480 190",
+        "baseline_y": int(baseline_y),
+        "mid_y": 94,
+        "top_y": 34,
+    }
+
+
 def _ringkasan_kesegaran(dok, total_dataset):
     """Bandingkan jumlah baris SQLite dengan jumlah baris latih di dokumentasi.json."""
     if not isinstance(dok, dict):
@@ -154,10 +254,60 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
         prediksi_row = con.execute(
             "SELECT COUNT(*) AS total,"
             " COUNT(DISTINCT user_id) AS pengguna,"
-            " MAX(created_at) AS terakhir"
+            " MAX(created_at) AS terakhir,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END), 0) AS murah,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END), 0) AS mahal"
             " FROM history"
         ).fetchone()
         prediksi = dict(prediksi_row)
+
+        kota_dataset_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT COALESCE(c.nama, p.lokasi) AS lokasi,"
+                " COUNT(*) AS jumlah_baris,"
+                " AVG(p.harga) AS rata_harga"
+                " FROM properti p"
+                " LEFT JOIN cities c ON c.id = p.city_id"
+                " GROUP BY COALESCE(c.nama, p.lokasi)"
+                " ORDER BY jumlah_baris DESC, lokasi ASC"
+                " LIMIT 8"
+            ).fetchall()
+        ]
+        max_kota_ds = max((r["jumlah_baris"] for r in kota_dataset_rows), default=1) or 1
+        for item in kota_dataset_rows:
+            item["persen_lebar"] = round((item["jumlah_baris"] / max_kota_ds) * 100, 1)
+
+        kota_prediksi_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT lokasi, COUNT(*) AS jumlah"
+                " FROM history"
+                " GROUP BY lokasi"
+                " ORDER BY jumlah DESC, lokasi ASC"
+                " LIMIT 8"
+            ).fetchall()
+        ]
+        max_kota_pred = max((r["jumlah"] for r in kota_prediksi_rows), default=1) or 1
+        for item in kota_prediksi_rows:
+            item["persen_lebar"] = round((item["jumlah"] / max_kota_pred) * 100, 1)
+
+        tren_bulanan_rows = con.execute(
+            "SELECT bulan, jumlah FROM ("
+            " SELECT strftime('%Y-%m', created_at) AS bulan, COUNT(*) AS jumlah"
+            " FROM history"
+            " WHERE created_at IS NOT NULL AND strftime('%Y-%m', created_at) IS NOT NULL"
+            " GROUP BY bulan"
+            " ORDER BY bulan DESC"
+            " LIMIT 12"
+            ") ORDER BY bulan ASC"
+        ).fetchall()
+        tren_bulanan = _bangun_tren_svg(tren_bulanan_rows)
+
+        distribusi_kategori = {
+            "dataset": _distribusi_kategori(dataset["murah"], dataset["mahal"]),
+            "prediksi": _distribusi_kategori(prediksi["murah"], prediksi["mahal"]),
+        }
 
         prediksi_terbaru = [
             dict(r)
@@ -189,6 +339,10 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
         "sesi": sesi,
         "prediksi": prediksi,
         "kesegaran": kesegaran,
+        "top_kota_dataset": kota_dataset_rows,
+        "top_kota_prediksi": kota_prediksi_rows,
+        "distribusi_kategori": distribusi_kategori,
+        "tren_bulanan": tren_bulanan,
         "prediksi_terbaru": prediksi_terbaru,
         "pengguna_terbaru": pengguna_terbaru,
     }

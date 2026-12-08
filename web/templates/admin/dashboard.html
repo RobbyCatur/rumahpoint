@@ -74,6 +74,195 @@
   </article>
 </section>
 
+<section class="grid-2 analytics-grid" aria-label="Analitik dataset dan prediksi">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Sebaran Dataset &amp; Harga Rata-Rata per Kota</h2>
+        <p class="panel-sub">8 wilayah dengan jumlah data properti terbanyak</p>
+      </div>
+      <a class="panel-link" href="/admin/properti">Jelajahi data &rarr;</a>
+    </div>
+    <div class="panel-body">
+      {% if top_kota_dataset %}
+      <div class="bar-list">
+        {% for item in top_kota_dataset %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ item.lokasi }}</span>
+            <strong>{{ item.jumlah_baris|angka }} baris &middot; rata-rata {{ item.rata_harga|rupiah_pendek }}</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ item.persen_lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada data properti</h3>
+        <p>Tambahkan baris properti untuk melihat sebaran kota dan rata-rata harga.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Distribusi Kategori Harga (Dataset vs Prediksi)</h2>
+        <p class="panel-sub">Perbandingan porsi kelas Murah dan Mahal</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="dist-stack-list">
+        {% set ds_dist = distribusi_kategori.dataset %}
+        <div class="dist-block">
+          <div class="dist-head">
+            <strong>Dataset Properti</strong>
+            <span>{{ ds_dist.total|angka }} terkategori</span>
+          </div>
+          {% if ds_dist.total > 0 %}
+          <div class="stacked-track" role="img" aria-label="Dataset: {{ ds_dist.persen_murah|desimal(1) }}% Murah, {{ ds_dist.persen_mahal|desimal(1) }}% Mahal">
+            <span class="stacked-seg stacked-seg--murah" style="width: {{ ds_dist.persen_murah }}%;"></span>
+            <span class="stacked-seg stacked-seg--mahal" style="width: {{ ds_dist.persen_mahal }}%;"></span>
+          </div>
+          <div class="dist-legend">
+            <span class="legend-item">
+              <span class="legend-dot legend-dot--murah" aria-hidden="true"></span>
+              Murah: <strong>{{ ds_dist.murah|angka }}</strong> ({{ ds_dist.rasio_murah|persen(1) }})
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot legend-dot--mahal" aria-hidden="true"></span>
+              Mahal: <strong>{{ ds_dist.mahal|angka }}</strong> ({{ ds_dist.rasio_mahal|persen(1) }})
+            </span>
+          </div>
+          {% else %}
+          <p class="field-hint">Belum ada data properti terkategori.</p>
+          {% endif %}
+        </div>
+
+        {% set pr_dist = distribusi_kategori.prediksi %}
+        <div class="dist-block">
+          <div class="dist-head">
+            <strong>Riwayat Prediksi Pengguna</strong>
+            <span>{{ pr_dist.total|angka }} terkategori</span>
+          </div>
+          {% if pr_dist.total > 0 %}
+          <div class="stacked-track" role="img" aria-label="Prediksi: {{ pr_dist.persen_murah|desimal(1) }}% Murah, {{ pr_dist.persen_mahal|desimal(1) }}% Mahal">
+            <span class="stacked-seg stacked-seg--murah" style="width: {{ pr_dist.persen_murah }}%;"></span>
+            <span class="stacked-seg stacked-seg--mahal" style="width: {{ pr_dist.persen_mahal }}%;"></span>
+          </div>
+          <div class="dist-legend">
+            <span class="legend-item">
+              <span class="legend-dot legend-dot--murah" aria-hidden="true"></span>
+              Murah: <strong>{{ pr_dist.murah|angka }}</strong> ({{ pr_dist.rasio_murah|persen(1) }})
+            </span>
+            <span class="legend-item">
+              <span class="legend-dot legend-dot--mahal" aria-hidden="true"></span>
+              Mahal: <strong>{{ pr_dist.mahal|angka }}</strong> ({{ pr_dist.rasio_mahal|persen(1) }})
+            </span>
+          </div>
+          {% else %}
+          <p class="field-hint">Belum ada riwayat prediksi berkategori Murah/Mahal.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Kota Paling Sering Diprediksi</h2>
+        <p class="panel-sub">8 lokasi teratas dari riwayat pengguna mobile</p>
+      </div>
+      <a class="panel-link" href="/admin/riwayat">Lihat riwayat &rarr;</a>
+    </div>
+    <div class="panel-body">
+      {% if top_kota_prediksi %}
+      <div class="bar-list">
+        {% for item in top_kota_prediksi %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ item.lokasi }}</span>
+            <strong>{{ item.jumlah|angka }} prediksi</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill bar-fill--ink" style="width: {{ item.persen_lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada aktivitas prediksi</h3>
+        <p>Grafik kota terpopuler akan terisi otomatis saat pengguna menyimpan hasil prediksi.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Tren Prediksi per Bulan</h2>
+        <p class="panel-sub">Aktivitas 12 bulan terakhir (inline SVG)</p>
+      </div>
+      {% if tren_bulanan.bars %}
+      <span class="badge badge--neutral">Puncak: {{ tren_bulanan.max_jumlah|angka }}/bln</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if tren_bulanan.bars %}
+      <div class="svg-chart-wrap">
+        <svg
+          class="svg-column-chart"
+          viewBox="{{ tren_bulanan.viewbox }}"
+          role="img"
+          aria-label="Grafik tren jumlah prediksi per bulan">
+          <line x1="14" y1="{{ tren_bulanan.top_y }}" x2="466" y2="{{ tren_bulanan.top_y }}" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+          <line x1="14" y1="{{ tren_bulanan.mid_y }}" x2="466" y2="{{ tren_bulanan.mid_y }}" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+          <line x1="14" y1="{{ tren_bulanan.baseline_y }}" x2="466" y2="{{ tren_bulanan.baseline_y }}" stroke="#cbd5e1" stroke-width="1"></line>
+
+          {% for b in tren_bulanan.bars %}
+          <g>
+            <rect
+              x="{{ b.x }}"
+              y="{{ b.y }}"
+              width="{{ b.width }}"
+              height="{{ b.height }}"
+              rx="4"
+              fill="#f59e0b">
+              <title>{{ b.bulan }}: {{ b.jumlah|angka }} prediksi</title>
+            </rect>
+            <text
+              x="{{ b.cx }}"
+              y="{{ b.val_y }}"
+              text-anchor="middle"
+              fill="#0f172a"
+              font-size="10.5"
+              font-weight="700">{{ b.jumlah }}</text>
+            <text
+              x="{{ b.cx }}"
+              y="174"
+              text-anchor="middle"
+              fill="#64748b"
+              font-size="10">{{ b.label }}</text>
+          </g>
+          {% endfor %}
+        </svg>
+      </div>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada tren bulanan</h3>
+        <p>Grafik batang bulanan akan muncul setelah tersedia data riwayat prediksi.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
 <section class="grid-2" aria-label="Aktivitas terbaru">
   <article class="panel">
     <div class="panel-head">
