@@ -798,34 +798,56 @@ def logout():
     return redirect(url_for("landing"))
 
 
-@app.get("/admin")
-@login_required
-def index():
+def render_admin(error=None, isian=None, status=200):
+    """Halaman panel admin. Dipakai GET /admin dan juga saat formulir ditolak.
+
+    `isian` mengembalikan nilai yang tadi diketik supaya admin tidak perlu mengetik
+    ulang tujuh kolom hanya karena satu angka salah.
+    """
     con = db()
     rows = con.execute(
         "SELECT * FROM properti ORDER BY id DESC LIMIT 100").fetchall()
     stats = ringkasan_dataset(con)
-    count = stats["total"]
     cities = city_options(con)
     con.close()
-    return render_template("admin.html", rows=rows, cities=cities, count=count,
-                           stats=stats)
+    return render_template("admin.html", rows=rows, cities=cities,
+                           count=stats["total"], stats=stats,
+                           error=error, isian=isian or {}), status
+
+
+@app.get("/admin")
+@login_required
+def index():
+    return render_admin()
 
 
 @app.post("/properti")
 @login_required
 def create():
-    data = request.form.to_dict() or (request.get_json(silent=True) or {})
+    # Dua pemakai: formulir panel (form-encoded) dan pemanggil API (JSON). Penolakan
+    # harus berbeda bentuk: manusia perlu halaman dengan banner, program perlu JSON.
+    dari_form = bool(request.form)
+    data = request.form.to_dict() if dari_form else (request.get_json(silent=True) or {})
+
+    def gagal(pesan, status=400):
+        if dari_form:
+            return render_admin(error=pesan, isian=data, status=status)
+        return jsonify({"error": pesan}), status
+
     miss = required_fields(data)
     if miss:
-        return jsonify({"error": "field hilang", "missing": miss}), 400
+        return gagal(f"Kolom wajib belum diisi: {', '.join(miss)}.")
     nilai, galat = validasi_latih(data)
     if galat:
-        return jsonify({"error": galat}), 400
+        return gagal(galat)
     harga = nilai["harga"]
     con = db()
     cid = city_id_for(con, data["lokasi"])
     if cid is None:
+        if dari_form:
+            con.close()
+            return gagal(f"Kota \"{data.get('lokasi')}\" tidak didukung. "
+                         f"Pilih salah satu dari daftar.")
         supported = ", ".join(city_options(con))
         con.close()
         return jsonify({"error": "kota tidak didukung", "didukung": supported}), 400
