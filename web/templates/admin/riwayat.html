@@ -1,0 +1,301 @@
+{% extends "admin_base.html" %}
+{% block title %}Riwayat Prediksi | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}Riwayat Prediksi{% endblock %}
+{% block page_title %}Riwayat Prediksi{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="/admin/pengguna">Kelola Pengguna</a>
+<a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<section class="summary-strip summary-strip--4" aria-label="Ringkasan riwayat prediksi">
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Total Riwayat</span>
+    <strong>{{ summary.total_cocok|angka }} prediksi</strong>
+    <span class="summary-strip-sub">
+      {% if has_active_filter %}
+      dari {{ history_total|angka }} total tersimpan
+      {% else %}
+      Lintas semua pengguna aktif
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Pengguna Unik</span>
+    <strong>{{ summary.pengguna_unik|angka }} akun</strong>
+    <span class="summary-strip-sub">Pembuat prediksi pada hasil</span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Rata-rata Estimasi</span>
+    <strong>{{ summary.rata_estimasi|rupiah_pendek if summary.rata_estimasi is not none else '—' }}</strong>
+    <span class="summary-strip-sub">
+      {% if summary.rata_estimasi is not none %}
+      {{ summary.rata_estimasi|rupiah }}
+      {% else %}
+      Belum ada data
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="summary-strip-item summary-strip-item--stack">
+    <span class="summary-strip-label">Proporsi Murah / Mahal</span>
+    <strong>{{ summary.jumlah_murah|angka }} / {{ summary.jumlah_mahal|angka }}</strong>
+    <span class="summary-strip-sub">
+      {% if proporsi.total > 0 %}
+      {{ proporsi.rasio_murah|persen(1) }} Murah &middot; {{ proporsi.rasio_mahal|persen(1) }} Mahal
+      {% else %}
+      Belum ada kategori
+      {% endif %}
+    </span>
+  </div>
+</section>
+
+{% for warn in filters.warnings %}
+<div class="alert alert--amber" role="alert">{{ warn }}</div>
+{% endfor %}
+
+<section class="panel" aria-labelledby="filter-riwayat-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="filter-riwayat-title">Filter Riwayat Prediksi</h2>
+      <p class="panel-sub">Telusuri riwayat prediksi pengguna berdasarkan akun, lokasi, kategori harga, atau rentang tanggal.</p>
+    </div>
+    {% if has_active_filter %}
+    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
+    {% endif %}
+  </div>
+
+  <div class="panel-body">
+    <form class="filter-form" method="get" action="{{ url_for('admin_panel.riwayat_list') }}">
+      <div class="filter-row-riwayat">
+        <div class="field">
+          <label for="filter-riwayat-q">Cari pengguna, lokasi, atau ID</label>
+          <input
+            class="input input-sm"
+            id="filter-riwayat-q"
+            type="text"
+            name="q"
+            value="{{ filters.q }}"
+            placeholder="Username, email, kota, atau ID">
+        </div>
+
+        <div class="field">
+          <label for="filter-riwayat-kota">Kota</label>
+          <select class="select select-sm" id="filter-riwayat-kota" name="kota">
+            <option value="">Semua kota</option>
+            {% for c in cities %}
+            <option value="{{ c }}"{% if filters.kota == c %} selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-riwayat-kategori">Kategori Harga</label>
+          <select class="select select-sm" id="filter-riwayat-kategori" name="kategori">
+            <option value="">Semua kategori</option>
+            <option value="Murah"{% if filters.kategori == 'Murah' %} selected{% endif %}>Murah</option>
+            <option value="Mahal"{% if filters.kategori == 'Mahal' %} selected{% endif %}>Mahal</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-row-riwayat-dates">
+        <div class="field">
+          <label for="filter-riwayat-dari">Dari tanggal</label>
+          <input
+            class="input input-sm"
+            id="filter-riwayat-dari"
+            type="date"
+            name="dari"
+            value="{{ filters.dari }}">
+        </div>
+
+        <div class="field">
+          <label for="filter-riwayat-sampai">Sampai tanggal</label>
+          <input
+            class="input input-sm"
+            id="filter-riwayat-sampai"
+            type="date"
+            name="sampai"
+            value="{{ filters.sampai }}">
+        </div>
+
+        <div class="field">
+          <label for="filter-riwayat-per-page">Per halaman</label>
+          <select class="select select-sm" id="filter-riwayat-per-page" name="per_page">
+            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 baris</option>
+            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 baris</option>
+            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 baris</option>
+          </select>
+        </div>
+
+        <div class="filter-actions-inline">
+          <button class="button button-primary button-sm" type="submit">Terapkan</button>
+          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="tabel-riwayat-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="tabel-riwayat-title">Daftar Riwayat Prediksi</h2>
+      <p class="panel-sub">
+        {% if total_filtered > 0 %}
+        Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} riwayat
+        {% elif history_total == 0 %}
+        Belum ada riwayat prediksi tersimpan di database
+        {% else %}
+        Tidak ada riwayat yang cocok dengan filter saat ini
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="num">ID</th>
+          <th>Waktu</th>
+          <th>Pengguna</th>
+          <th>Lokasi</th>
+          <th>Spesifikasi</th>
+          <th class="num">Estimasi Harga</th>
+          <th>Kategori</th>
+          <th class="num">Keyakinan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="num cell-mono">#{{ r.id }}</td>
+          <td>{{ r.created_at|tanggal }}</td>
+          <td>
+            {% if r.email %}
+            <a class="table-user-link" href="/admin/pengguna?q={{ r.email|urlencode }}">
+              <strong>{{ r.username or 'Pengguna' }}</strong>
+              <span class="cell-sub">{{ r.email }}</span>
+            </a>
+            {% else %}
+            <strong>{{ r.username or 'Pengguna' }}</strong>
+            <span class="cell-sub">&mdash;</span>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ r.lokasi }}</strong>
+            {% if r.provinsi %}
+            <span class="cell-sub">{{ r.provinsi }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <span>
+              LT {{ r.luas_m2|desimal(1) }} m&sup2;
+              {%- if r.luas_bangunan is not none %} &middot; LB {{ r.luas_bangunan|desimal(1) }} m&sup2;{% endif %}
+            </span>
+            <span class="cell-sub">
+              {%- if r.jumlah_kamar is not none or r.jumlah_kamar_mandi is not none -%}
+              {{ r.jumlah_kamar|angka if r.jumlah_kamar is not none else '—' }} KT / {{ r.jumlah_kamar_mandi|angka if r.jumlah_kamar_mandi is not none else '—' }} KM
+              {%- else -%}
+              KT/KM &mdash;
+              {%- endif -%}
+              {%- if r.usia_bangunan is not none %} &middot; Usia {{ r.usia_bangunan|angka }} th{% endif -%}
+            </span>
+          </td>
+          <td class="num">
+            <strong>{{ r.estimasi_harga|rupiah }}</strong>
+            {% if r.rentang_bawah is not none and r.rentang_atas is not none %}
+            <span class="cell-sub">{{ r.rentang_bawah|rupiah_pendek }} &ndash; {{ r.rentang_atas|rupiah_pendek }}</span>
+            {% elif r.rentang_bawah is not none %}
+            <span class="cell-sub">Min {{ r.rentang_bawah|rupiah_pendek }}</span>
+            {% elif r.rentang_atas is not none %}
+            <span class="cell-sub">Maks {{ r.rentang_atas|rupiah_pendek }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.kategori_harga == 'Murah' %}
+            <span class="badge badge--success">Murah</span>
+            {% elif r.kategori_harga == 'Mahal' %}
+            <span class="badge badge--amber">Mahal</span>
+            {% else %}
+            <span class="badge badge--neutral">&mdash;</span>
+            {% endif %}
+          </td>
+          <td class="num">
+            {% if r.confidence is not none %}
+            {{ r.confidence|persen(1) }}
+            {% else %}
+            &mdash;
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="pagination" aria-label="Navigasi halaman riwayat prediksi">
+    <span class="pagination-info">
+      Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} riwayat
+      (Halaman {{ page|angka }} / {{ total_pages|angka }})
+    </span>
+    <div class="pagination-controls">
+      {% if page > 1 %}
+      <a class="page-btn" href="{{ page_url(page - 1) }}">Sebelumnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Sebelumnya</span>
+      {% endif %}
+
+      {% for p in page_numbers %}
+        {% if p is none %}
+        <span class="page-ellipsis" aria-hidden="true">&hellip;</span>
+        {% elif p == page %}
+        <span class="page-btn is-active" aria-current="page">{{ p|angka }}</span>
+        {% else %}
+        <a class="page-btn" href="{{ page_url(p) }}">{{ p|angka }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page < total_pages %}
+      <a class="page-btn" href="{{ page_url(page + 1) }}">Berikutnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Berikutnya</span>
+      {% endif %}
+    </div>
+  </nav>
+  {% elif history_total == 0 %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+    </div>
+    <h3>Belum ada riwayat prediksi</h3>
+    <p>Database belum memiliki riwayat prediksi. Riwayat akan muncul di sini setelah pengguna aplikasi mobile menyimpan hasil prediksi melalui <code>POST /history</code>.</p>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+    </div>
+    <h3>Tidak ada riwayat yang cocok</h3>
+    <p>Tidak ditemukan prediksi yang sesuai dengan filter aktif. Coba ubah kata kunci, kota, kategori, atau rentang tanggal.</p>
+    {% if has_active_filter %}
+    <div class="empty-state-actions">
+      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

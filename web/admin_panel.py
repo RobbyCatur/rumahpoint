@@ -4,6 +4,7 @@ Seluruh akses database, decorator otorisasi, dan konfigurasi disuntikkan melalui
 parameter `deps` agar test (`monkeypatch.setattr(webapp, "DB", ...)`) dan
 mode WSGI tetap konsisten tanpa impor sirkular atau snapshot nilai lama.
 """
+from datetime import datetime
 import json
 import math
 import os
@@ -395,6 +396,54 @@ def _daftar_halaman_ringkas(halaman_aktif: int, total_pages: int):
     return hasil
 
 
+def _escape_like(text: str) -> str:
+    """Escape karakter wildcard SQL LIKE agar pencarian substring tetap literal."""
+    escaped = (
+        text.lower()
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
+    return f"%{escaped}%"
+
+
+def _parse_page_per_page(args):
+    """Urai parameter `page` (>=1) dan `per_page` (25|50|100) secara aman."""
+    try:
+        page = int(args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    page = max(page, 1)
+
+    try:
+        per_page = int(args.get("per_page", 25))
+    except (TypeError, ValueError):
+        per_page = 25
+    if per_page not in (25, 50, 100):
+        per_page = 25
+    return page, per_page
+
+
+def _parse_iso_date(raw_text: str, label: str):
+    """Validasi tanggal YYYY-MM-DD; kembalikan `(tanggal | None, peringatan | None)`."""
+    teks = (raw_text or "").strip()
+    if not teks:
+        return None, None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", teks):
+        return (
+            None,
+            f'Format tanggal {label} "{teks}" tidak valid (gunakan YYYY-MM-DD). Filter tanggal diabaikan.',
+        )
+    try:
+        datetime.strptime(teks, "%Y-%m-%d")
+    except ValueError:
+        return (
+            None,
+            f'Tanggal {label} "{teks}" tidak valid di kalender. Filter tanggal diabaikan.',
+        )
+    return teks, None
+
+
 def _bangun_query_properti(args):
     """Parse dan sanitasi seluruh parameter filter untuk `/admin/properti`."""
     q = (args.get("q") or "").strip()
@@ -412,18 +461,7 @@ def _bangun_query_properti(args):
     toleransi_raw = (args.get("toleransi") or "").strip()
     toleransi = toleransi_raw if (budget is not None and toleransi_raw in ("10", "20", "30")) else ""
 
-    try:
-        page = int(args.get("page", 1))
-    except (TypeError, ValueError):
-        page = 1
-    page = max(page, 1)
-
-    try:
-        per_page = int(args.get("per_page", 25))
-    except (TypeError, ValueError):
-        per_page = 25
-    if per_page not in (25, 50, 100):
-        per_page = 25
+    page, per_page = _parse_page_per_page(args)
 
     return {
         "q": q,
@@ -446,13 +484,7 @@ def _kumpulkan_data_properti(deps: dict, args):
     params = []
 
     if f["q"]:
-        escaped = (
-            f["q"].lower()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-        )
-        like_pat = f"%{escaped}%"
+        like_pat = _escape_like(f["q"])
         if f["q"].isdigit():
             where.append(
                 "(p.id = ? OR LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
@@ -693,11 +725,186 @@ def _validasi_input_properti(form) -> dict:
     }
 
 
+def _bangun_query_riwayat(args):
+    """Parse dan sanitasi parameter filter untuk `/admin/riwayat`."""
+    q = (args.get("q") or "").strip()
+    kota = (args.get("kota") or "").strip()
+    kategori = (args.get("kategori") or "").strip()
+    if kategori not in ("Murah", "Mahal"):
+        kategori = ""
+
+    dari, dari_warn = _parse_iso_date(args.get("dari"), "Dari")
+    sampai, sampai_warn = _parse_iso_date(args.get("sampai"), "Sampai")
+    warnings = [w for w in (dari_warn, sampai_warn) if w]
+    if dari and sampai and dari > sampai:
+        warnings.append(
+            "Tanggal 'Dari' lebih besar daripada tanggal 'Sampai'; sesuaikan rentang tanggal."
+        )
+
+    page, per_page = _parse_page_per_page(args)
+    return {
+        "q": q,
+        "kota": kota,
+        "kategori": kategori,
+        "dari": dari or "",
+        "sampai": sampai or "",
+        "warnings": warnings,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+def _kumpulkan_data_riwayat(deps: dict, args):
+    """Jalankan query filter lintas pengguna, agregat KPI, dan paginasi `history`."""
+    f = _bangun_query_riwayat(args)
+    where = []
+    params = []
+
+    if f["q"]:
+        like_pat = _escape_like(f["q"])
+        if f["q"].isdigit():
+            where.append(
+                "(h.id = ? OR LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
+                " OR LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'"
+                " OR LOWER(h.lokasi) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([int(f["q"]), like_pat, like_pat, like_pat])
+        else:
+            where.append(
+                "(LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
+                " OR LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'"
+                " OR LOWER(h.lokasi) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([like_pat, like_pat, like_pat])
+
+    if f["kota"]:
+        where.append("h.lokasi = ?")
+        params.append(f["kota"])
+
+    if f["kategori"]:
+        where.append("h.kategori_harga = ?")
+        params.append(f["kategori"])
+
+    if f["dari"]:
+        where.append("date(h.created_at) >= ?")
+        params.append(f["dari"])
+
+    if f["sampai"]:
+        where.append("date(h.created_at) <= ?")
+        params.append(f["sampai"])
+
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    base_from = (
+        "FROM history h"
+        " LEFT JOIN users u ON u.id = h.user_id"
+        " LEFT JOIN cities c ON c.id = h.city_id"
+    )
+
+    con = deps["db"]()
+    try:
+        kota_riwayat = {
+            r["lokasi"]
+            for r in con.execute(
+                "SELECT DISTINCT lokasi FROM history"
+                " WHERE lokasi IS NOT NULL AND TRIM(lokasi) <> ''"
+            ).fetchall()
+        }
+        cities = sorted(set(deps["city_options"](con)) | kota_riwayat)
+
+        history_total = int(
+            con.execute("SELECT COUNT(*) AS total FROM history").fetchone()["total"] or 0
+        )
+
+        agg_row = con.execute(
+            f"SELECT COUNT(*) AS total_cocok,"
+            f" COUNT(DISTINCT h.user_id) AS pengguna_unik,"
+            f" AVG(h.estimasi_harga) AS rata_estimasi,"
+            f" COALESCE(SUM(CASE WHEN h.kategori_harga='Murah' THEN 1 ELSE 0 END), 0) AS jumlah_murah,"
+            f" COALESCE(SUM(CASE WHEN h.kategori_harga='Mahal' THEN 1 ELSE 0 END), 0) AS jumlah_mahal"
+            f" {base_from}{where_sql}",
+            params,
+        ).fetchone()
+        summary = dict(agg_row)
+        total_filtered = int(summary["total_cocok"] or 0)
+
+        total_pages = total_halaman(total_filtered, f["per_page"])
+        page = min(max(f["page"], 1), total_pages)
+        offset = (page - 1) * f["per_page"]
+
+        rows = [
+            dict(r)
+            for r in con.execute(
+                f"SELECT h.id, h.user_id, h.city_id, h.lokasi, h.luas_m2, h.luas_bangunan,"
+                f" h.jumlah_kamar, h.jumlah_kamar_mandi, h.usia_bangunan,"
+                f" h.estimasi_harga, h.rentang_bawah, h.rentang_atas,"
+                f" h.kategori_harga, h.confidence, h.created_at,"
+                f" u.username, u.email, c.nama AS kota_kanonik, c.provinsi"
+                f" {base_from}{where_sql}"
+                f" ORDER BY h.id DESC LIMIT ? OFFSET ?",
+                [*params, f["per_page"], offset],
+            ).fetchall()
+        ]
+    finally:
+        con.close()
+
+    start_idx = (offset + 1) if total_filtered > 0 else 0
+    end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
+    has_active_filter = any([
+        f["q"], f["kota"], f["kategori"], f["dari"], f["sampai"],
+    ])
+
+    def page_url(target_page: int) -> str:
+        query_params = {}
+        if f["q"]:
+            query_params["q"] = f["q"]
+        if f["kota"]:
+            query_params["kota"] = f["kota"]
+        if f["kategori"]:
+            query_params["kategori"] = f["kategori"]
+        if f["dari"]:
+            query_params["dari"] = f["dari"]
+        if f["sampai"]:
+            query_params["sampai"] = f["sampai"]
+        if f["per_page"] != 25:
+            query_params["per_page"] = f["per_page"]
+        if target_page > 1:
+            query_params["page"] = target_page
+        return url_for("admin_panel.riwayat_list", **query_params)
+
+    return {
+        "rows": rows,
+        "cities": cities,
+        "filters": f,
+        "summary": summary,
+        "proporsi": _distribusi_kategori(summary["jumlah_murah"], summary["jumlah_mahal"]),
+        "history_total": history_total,
+        "total_filtered": total_filtered,
+        "has_active_filter": has_active_filter,
+        "page": page,
+        "per_page": f["per_page"],
+        "total_pages": total_pages,
+        "start_idx": start_idx,
+        "end_idx": end_idx,
+        "page_numbers": _daftar_halaman_ringkas(page, total_pages),
+        "page_url": page_url,
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
     bp.deps = deps
     login_required = deps["login_required"]
+
+    @bp.get("/admin/riwayat")
+    @login_required
+    def riwayat_list():
+        data = _kumpulkan_data_riwayat(deps, request.args)
+        return render_template(
+            "admin/riwayat.html",
+            active_menu="riwayat",
+            **data,
+        )
 
     @bp.get("/admin/properti")
     @login_required
