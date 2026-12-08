@@ -7,9 +7,10 @@ mode WSGI tetap konsisten tanpa impor sirkular atau snapshot nilai lama.
 import json
 import math
 import os
+import re
 import sqlite3
 
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, request, url_for
 
 
 def paginasi_params(args, default_limit=25, max_limit=100):
@@ -358,8 +359,265 @@ def render_dashboard(deps: dict):
     )
 
 
+def _parse_budget(raw_text: str):
+    """Urai input budget Rupiah; kembalikan `(float | None, pesan_peringatan | None)`."""
+    teks = (raw_text or "").strip()
+    if not teks:
+        return None, None
+    bersih = re.sub(r"(?i)^rp\s*", "", teks)
+    bersih = re.sub(r"[\s.,_]+", "", bersih)
+    if not bersih:
+        return None, f'Nominal budget "{teks}" tidak valid. Filter budget diabaikan.'
+    try:
+        nilai = float(bersih)
+    except ValueError:
+        return None, f'Nominal budget "{teks}" harus berupa angka Rupiah positif. Filter budget diabaikan.'
+    if not math.isfinite(nilai) or nilai <= 0:
+        return None, "Nominal budget harus lebih besar dari Rp 0. Filter budget diabaikan."
+    return nilai, None
+
+
+def _daftar_halaman_ringkas(halaman_aktif: int, total_pages: int):
+    """Susun daftar nomor halaman ringkas dengan elipsis `None` untuk paginasi SSR."""
+    if total_pages <= 7:
+        return list(range(1, total_pages + 1))
+    kandidat = {1, total_pages}
+    for p in range(max(1, halaman_aktif - 2), min(total_pages, halaman_aktif + 2) + 1):
+        kandidat.add(p)
+    hasil = []
+    sebelumnya = None
+    for p in sorted(kandidat):
+        if sebelumnya is not None and p - sebelumnya > 1:
+            hasil.append(None)
+        hasil.append(p)
+        sebelumnya = p
+    return hasil
+
+
+def _bangun_query_properti(args):
+    """Parse dan sanitasi seluruh parameter filter untuk `/admin/properti`."""
+    q = (args.get("q") or "").strip()
+    kota = (args.get("kota") or "").strip()
+    kategori = (args.get("kategori") or "").strip()
+    if kategori not in ("Murah", "Mahal"):
+        kategori = ""
+    sumber = (args.get("sumber") or "").strip()
+    if sumber not in ("manual-web", "bawaan"):
+        sumber = ""
+
+    budget_raw = (args.get("budget") or "").strip()
+    budget, budget_warning = _parse_budget(budget_raw)
+
+    toleransi_raw = (args.get("toleransi") or "").strip()
+    toleransi = toleransi_raw if (budget is not None and toleransi_raw in ("10", "20", "30")) else ""
+
+    try:
+        page = int(args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    page = max(page, 1)
+
+    try:
+        per_page = int(args.get("per_page", 25))
+    except (TypeError, ValueError):
+        per_page = 25
+    if per_page not in (25, 50, 100):
+        per_page = 25
+
+    return {
+        "q": q,
+        "kota": kota,
+        "kategori": kategori,
+        "sumber": sumber,
+        "budget": budget,
+        "budget_raw": budget_raw if budget is not None else "",
+        "budget_warning": budget_warning,
+        "toleransi": toleransi,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+def _kumpulkan_data_properti(deps: dict, args):
+    """Jalankan query filter, pencarian budget + selisih, dan paginasi `properti`."""
+    f = _bangun_query_properti(args)
+    where = []
+    params = []
+
+    if f["q"]:
+        escaped = (
+            f["q"].lower()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        like_pat = f"%{escaped}%"
+        if f["q"].isdigit():
+            where.append(
+                "(p.id = ? OR LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
+                " OR LOWER(COALESCE(c.nama, '')) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([int(f["q"]), like_pat, like_pat])
+        else:
+            where.append(
+                "(LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
+                " OR LOWER(COALESCE(c.nama, '')) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([like_pat, like_pat])
+
+    if f["kota"]:
+        where.append("(p.lokasi = ? OR c.nama = ?)")
+        params.extend([f["kota"], f["kota"]])
+
+    if f["kategori"]:
+        where.append("p.kategori_harga = ?")
+        params.append(f["kategori"])
+
+    if f["sumber"] == "manual-web":
+        where.append("p.sumber = ?")
+        params.append("manual-web")
+    elif f["sumber"] == "bawaan":
+        where.append("COALESCE(p.sumber, '') <> ?")
+        params.append("manual-web")
+
+    budget = f["budget"]
+    if budget is not None and f["toleransi"]:
+        tol_rasio = int(f["toleransi"]) / 100.0
+        where.append("p.harga BETWEEN ? AND ?")
+        params.extend([budget * (1.0 - tol_rasio), budget * (1.0 + tol_rasio)])
+
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    base_from = "FROM properti p LEFT JOIN cities c ON c.id = p.city_id"
+
+    con = deps["db"]()
+    try:
+        cities = deps["city_options"](con)
+        ringkas = con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " FROM properti"
+        ).fetchone()
+        dataset_total = int(ringkas["total"] or 0)
+        dataset_manual_web = int(ringkas["manual_web"] or 0)
+
+        if budget is not None:
+            agg = con.execute(
+                f"SELECT COUNT(*) AS total,"
+                f" MIN(ABS(p.harga - ?)) AS selisih_terdekat,"
+                f" AVG(p.harga) AS rata_harga"
+                f" {base_from}{where_sql}",
+                [budget, *params],
+            ).fetchone()
+            total_filtered = int(agg["total"] or 0)
+            budget_summary = {
+                "budget": budget,
+                "toleransi": f["toleransi"],
+                "total_cocok": total_filtered,
+                "selisih_terdekat": agg["selisih_terdekat"],
+                "rata_harga": agg["rata_harga"],
+            }
+            order_sql = "ORDER BY ABS(p.harga - ?) ASC, p.id DESC"
+            order_params = [budget]
+        else:
+            total_filtered = int(
+                con.execute(
+                    f"SELECT COUNT(*) AS total {base_from}{where_sql}", params
+                ).fetchone()["total"] or 0
+            )
+            budget_summary = None
+            order_sql = "ORDER BY p.id DESC"
+            order_params = []
+
+        total_pages = total_halaman(total_filtered, f["per_page"])
+        page = min(max(f["page"], 1), total_pages)
+        offset = (page - 1) * f["per_page"]
+
+        rows_raw = con.execute(
+            f"SELECT p.*, c.nama AS kota_kanonik {base_from}{where_sql}"
+            f" {order_sql} LIMIT ? OFFSET ?",
+            [*params, *order_params, f["per_page"], offset],
+        ).fetchall()
+    finally:
+        con.close()
+
+    rows = []
+    for r in rows_raw:
+        item = dict(r)
+        if budget is not None:
+            harga_val = float(item["harga"])
+            selisih = harga_val - budget
+            selisih_persen = (selisih / budget) * 100.0
+            if abs(selisih) < 1.0:
+                status_budget = "pas"
+            elif selisih < 0:
+                status_budget = "hemat"
+            else:
+                status_budget = "lebih"
+            item["selisih"] = selisih
+            item["selisih_persen"] = selisih_persen
+            item["status_budget"] = status_budget
+        rows.append(item)
+
+    start_idx = (offset + 1) if total_filtered > 0 else 0
+    end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
+    has_active_filter = any([
+        f["q"], f["kota"], f["kategori"], f["sumber"], budget is not None,
+    ])
+
+    def page_url(target_page: int) -> str:
+        query_params = {}
+        if f["q"]:
+            query_params["q"] = f["q"]
+        if f["kota"]:
+            query_params["kota"] = f["kota"]
+        if f["kategori"]:
+            query_params["kategori"] = f["kategori"]
+        if f["sumber"]:
+            query_params["sumber"] = f["sumber"]
+        if budget is not None:
+            query_params["budget"] = str(int(round(budget)))
+            if f["toleransi"]:
+                query_params["toleransi"] = f["toleransi"]
+        if f["per_page"] != 25:
+            query_params["per_page"] = f["per_page"]
+        if target_page > 1:
+            query_params["page"] = target_page
+        return url_for("admin_panel.properti_list", **query_params)
+
+    return {
+        "rows": rows,
+        "cities": cities,
+        "filters": f,
+        "budget_summary": budget_summary,
+        "dataset_total": dataset_total,
+        "dataset_manual_web": dataset_manual_web,
+        "total_filtered": total_filtered,
+        "has_active_filter": has_active_filter,
+        "page": page,
+        "per_page": f["per_page"],
+        "total_pages": total_pages,
+        "start_idx": start_idx,
+        "end_idx": end_idx,
+        "page_numbers": _daftar_halaman_ringkas(page, total_pages),
+        "page_url": page_url,
+        "open_tambah_modal": args.get("aksi") == "tambah",
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
-    bp.deps = deps  # Disimpan pada blueprint untuk rute Fase 2–4 tanpa state global.
+    bp.deps = deps
+    login_required = deps["login_required"]
+
+    @bp.get("/admin/properti")
+    @login_required
+    def properti_list():
+        data = _kumpulkan_data_properti(deps, request.args)
+        return render_template(
+            "admin/properti.html",
+            active_menu="properti",
+            **data,
+        )
+
     return bp

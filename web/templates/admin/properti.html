@@ -1,0 +1,302 @@
+{% extends "admin_base.html" %}
+{% block title %}Data Properti | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}Data Properti{% endblock %}
+{% block page_title %}Data Properti{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<section class="summary-strip" aria-label="Ringkasan dataset properti">
+  <div class="summary-strip-item">
+    <span class="summary-strip-label">Menampilkan hasil filter</span>
+    <strong>{{ total_filtered|angka }} baris</strong>
+  </div>
+  <div class="summary-strip-item">
+    <span class="summary-strip-label">Total dataset SQLite</span>
+    <strong>{{ dataset_total|angka }} baris</strong>
+  </div>
+  <div class="summary-strip-item">
+    <span class="summary-strip-label">Input manual panel web</span>
+    <strong>{{ dataset_manual_web|angka }} baris</strong>
+  </div>
+</section>
+
+{% if filters.budget_warning %}
+<div class="alert alert--amber" role="alert">{{ filters.budget_warning }}</div>
+{% endif %}
+
+<section class="panel" aria-labelledby="filter-properti-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="filter-properti-title">Filter &amp; Pencarian Budget</h2>
+      <p class="panel-sub">Saring data latih berdasarkan lokasi, kategori, sumber, atau kesesuaian nominal budget.</p>
+    </div>
+    {% if has_active_filter %}
+    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.properti_list') }}">Reset Semua Filter</a>
+    {% endif %}
+  </div>
+
+  <div class="panel-body">
+    <form class="filter-form" method="get" action="{{ url_for('admin_panel.properti_list') }}">
+      <div class="filter-row-main">
+        <div class="field">
+          <label for="filter-q">Cari lokasi atau ID</label>
+          <input
+            class="input input-sm"
+            id="filter-q"
+            type="text"
+            name="q"
+            value="{{ filters.q }}"
+            placeholder="Contoh: Surabaya atau 1250">
+        </div>
+
+        <div class="field">
+          <label for="filter-kota">Kota (kanonik)</label>
+          <select class="select select-sm" id="filter-kota" name="kota">
+            <option value="">Semua kota</option>
+            {% for c in cities %}
+            <option value="{{ c }}"{% if filters.kota == c %} selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-kategori">Kategori</label>
+          <select class="select select-sm" id="filter-kategori" name="kategori">
+            <option value="">Semua kategori</option>
+            <option value="Murah"{% if filters.kategori == 'Murah' %} selected{% endif %}>Murah</option>
+            <option value="Mahal"{% if filters.kategori == 'Mahal' %} selected{% endif %}>Mahal</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-sumber">Sumber</label>
+          <select class="select select-sm" id="filter-sumber" name="sumber">
+            <option value="">Semua sumber</option>
+            <option value="manual-web"{% if filters.sumber == 'manual-web' %} selected{% endif %}>manual-web</option>
+            <option value="bawaan"{% if filters.sumber == 'bawaan' %} selected{% endif %}>Bawaan dataset</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-per-page">Per halaman</label>
+          <select class="select select-sm" id="filter-per-page" name="per_page">
+            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 baris</option>
+            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 baris</option>
+            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 baris</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="budget-box">
+        <div class="budget-box-head">
+          <div>
+            <strong>Cari Berdasarkan Budget</strong>
+            <span class="field-hint">Urutkan properti dari yang paling mendekati nominal budget dan hitung selisihnya (murni SQL, tanpa ML).</span>
+          </div>
+          <div class="preset-group" role="group" aria-label="Preset nominal budget">
+            <button type="button" class="preset-chip" data-budget-preset="300000000" data-budget-target="#filter-budget">300 Jt</button>
+            <button type="button" class="preset-chip" data-budget-preset="500000000" data-budget-target="#filter-budget">500 Jt</button>
+            <button type="button" class="preset-chip" data-budget-preset="1000000000" data-budget-target="#filter-budget">1 M</button>
+            <button type="button" class="preset-chip" data-budget-preset="2000000000" data-budget-target="#filter-budget">2 M</button>
+          </div>
+        </div>
+
+        <div class="budget-row-controls">
+          <div class="field">
+            <label for="filter-budget">Target budget (Rp)</label>
+            <input
+              class="input input-sm"
+              id="filter-budget"
+              type="text"
+              inputmode="numeric"
+              name="budget"
+              value="{{ filters.budget_raw }}"
+              placeholder="Contoh: 500.000.000">
+          </div>
+
+          <div class="field">
+            <label for="filter-toleransi">Rentang toleransi</label>
+            <select class="select select-sm" id="filter-toleransi" name="toleransi">
+              <option value=""{% if not filters.toleransi %} selected{% endif %}>Semua / Terdekat</option>
+              <option value="10"{% if filters.toleransi == '10' %} selected{% endif %}>&plusmn;10%</option>
+              <option value="20"{% if filters.toleransi == '20' %} selected{% endif %}>&plusmn;20%</option>
+              <option value="30"{% if filters.toleransi == '30' %} selected{% endif %}>&plusmn;30%</option>
+            </select>
+          </div>
+
+          <div class="budget-actions">
+            <button class="button button-primary button-sm" type="submit">Terapkan Filter</button>
+            <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.properti_list') }}">Reset</a>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+{% if budget_summary %}
+<section class="freshness-banner freshness-banner--stale" aria-label="Ringkasan pencarian budget">
+  <div class="freshness-copy">
+    <div class="freshness-head">
+      <span class="badge badge--amber">Pencarian Budget Aktif</span>
+      <strong>Target {{ budget_summary.budget|rupiah }}</strong>
+      {% if budget_summary.toleransi %}
+      <span class="badge badge--neutral">Toleransi &plusmn;{{ budget_summary.toleransi }}%</span>
+      {% else %}
+      <span class="badge badge--neutral">Diurutkan terdekat</span>
+      {% endif %}
+    </div>
+    <p class="freshness-desc">
+      Ditemukan <strong>{{ budget_summary.total_cocok|angka }}</strong> properti yang cocok.
+      {% if budget_summary.total_cocok > 0 %}
+      Selisih absolut terdekat:
+      <strong>
+        {% if budget_summary.selisih_terdekat is not none and budget_summary.selisih_terdekat < 1 %}
+        Pas (Rp 0)
+        {% else %}
+        {{ budget_summary.selisih_terdekat|rupiah }}
+        {% endif %}
+      </strong>
+      &middot; Rata-rata harga hasil: <strong>{{ budget_summary.rata_harga|rupiah_pendek }}</strong>.
+      {% endif %}
+    </p>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="tabel-properti-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="tabel-properti-title">Daftar Data Properti</h2>
+      <p class="panel-sub">
+        {% if total_filtered > 0 %}
+        Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} data
+        {% else %}
+        Tidak ada baris yang cocok dengan kriteria saat ini
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="num">ID</th>
+          <th>Lokasi</th>
+          <th class="num">LT (m&sup2;)</th>
+          <th class="num">LB (m&sup2;)</th>
+          <th class="num">KT</th>
+          <th class="num">KM</th>
+          <th class="num">Usia</th>
+          <th class="num">Harga</th>
+          {% if budget_summary %}
+          <th class="num">Selisih Budget</th>
+          {% endif %}
+          <th>Kategori</th>
+          <th>Sumber</th>
+          <th class="num">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="num cell-mono">#{{ r.id }}</td>
+          <td>
+            <strong>{{ r.lokasi }}</strong>
+            {% if r.kota_kanonik and r.kota_kanonik != r.lokasi %}
+            <span class="cell-sub">Kanonik: {{ r.kota_kanonik }}</span>
+            {% endif %}
+          </td>
+          <td class="num">{{ r.luas_m2|desimal(1) }}</td>
+          <td class="num">{{ r.luas_bangunan|desimal(1) if r.luas_bangunan is not none else '—' }}</td>
+          <td class="num">{{ r.jumlah_kamar|angka }}</td>
+          <td class="num">{{ r.jumlah_kamar_mandi|angka }}</td>
+          <td class="num">{{ r.usia_bangunan|angka }}</td>
+          <td class="num">
+            <strong>{{ r.harga|rupiah }}</strong>
+            <span class="cell-sub">{{ r.harga|rupiah_pendek }}</span>
+          </td>
+          {% if budget_summary %}
+          <td class="num">
+            {% if r.status_budget == 'pas' %}
+            <span class="badge badge--success">Pas (0,0%)</span>
+            {% elif r.status_budget == 'hemat' %}
+            <span class="badge badge--success">{{ r.selisih|rupiah_pendek_bertanda }} ({{ r.selisih_persen|desimal_bertanda(1) }}%)</span>
+            {% else %}
+            <span class="badge badge--danger">{{ r.selisih|rupiah_pendek_bertanda }} ({{ r.selisih_persen|desimal_bertanda(1) }}%)</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td>
+            {% if r.kategori_harga == 'Murah' %}
+            <span class="badge badge--success">Murah</span>
+            {% elif r.kategori_harga == 'Mahal' %}
+            <span class="badge badge--amber">Mahal</span>
+            {% else %}
+            <span class="badge badge--neutral">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.sumber == 'manual-web' %}
+            <span class="badge badge--amber">manual-web</span>
+            {% else %}
+            <span class="badge badge--neutral">{{ r.sumber or 'bawaan' }}</span>
+            {% endif %}
+          </td>
+          <td class="num">
+            <span class="cell-sub">—</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="pagination" aria-label="Navigasi halaman data properti">
+    <span class="pagination-info">
+      Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} data
+      (Halaman {{ page|angka }} / {{ total_pages|angka }})
+    </span>
+    <div class="pagination-controls">
+      {% if page > 1 %}
+      <a class="page-btn" href="{{ page_url(page - 1) }}">Sebelumnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Sebelumnya</span>
+      {% endif %}
+
+      {% for p in page_numbers %}
+        {% if p is none %}
+        <span class="page-ellipsis" aria-hidden="true">&hellip;</span>
+        {% elif p == page %}
+        <span class="page-btn is-active" aria-current="page">{{ p|angka }}</span>
+        {% else %}
+        <a class="page-btn" href="{{ page_url(p) }}">{{ p|angka }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page < total_pages %}
+      <a class="page-btn" href="{{ page_url(page + 1) }}">Berikutnya</a>
+      {% else %}
+      <span class="page-btn is-disabled" aria-disabled="true">Berikutnya</span>
+      {% endif %}
+    </div>
+  </nav>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+    </div>
+    <h3>Tidak ada data properti ditemukan</h3>
+    <p>Ubah kata kunci, longgarkan rentang toleransi budget, atau reset filter untuk melihat semua baris.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

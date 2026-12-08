@@ -223,6 +223,40 @@
     return window.fetch(url, opts);
   }
 
+  /* ---------------- Budget Preset Chips ---------------- */
+
+  function normalizeDigits(value) {
+    return String(value || "").replace(/[^\d]/g, "");
+  }
+
+  function syncBudgetPresetState(input) {
+    if (!input) return;
+    const current = normalizeDigits(input.value);
+    document.querySelectorAll("[data-budget-preset]").forEach((chip) => {
+      const val = normalizeDigits(chip.getAttribute("data-budget-preset"));
+      chip.classList.toggle("is-active", Boolean(current) && current === val);
+    });
+  }
+
+  const budgetInput = document.getElementById("filter-budget");
+  if (budgetInput) {
+    syncBudgetPresetState(budgetInput);
+    budgetInput.addEventListener("input", () => syncBudgetPresetState(budgetInput));
+  }
+
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-budget-preset]");
+    if (!chip) return;
+    const targetSel = chip.getAttribute("data-budget-target") || "#filter-budget";
+    const target = document.querySelector(targetSel);
+    if (!target) return;
+    const raw = chip.getAttribute("data-budget-preset") || "";
+    const formatted = raw.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    target.value = formatted;
+    syncBudgetPresetState(target);
+    target.focus();
+  });
+
   window.AdminUI = {
     openModal,
     closeModal,
