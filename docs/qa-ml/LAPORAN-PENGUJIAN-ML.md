@@ -83,6 +83,19 @@ Konfigurasi ada di `pytest.ini`. Marker `e2e` sengaja **dikecualikan** dari run 
 (`addopts = -m "not e2e"`) supaya `python -m pytest` tetap bisa dijalankan di mesin tanpa
 browser.
 
+Di CI, test dibagi menjadi tiga job berdasarkan **dependensi**, bukan folder:
+
+| Job | Dependensi | Yang dijalankan |
+|---|---|---|
+| `backend` | flask, flask-cors | `database/test_auth.py`, `web/test_auth_api.py` |
+| `ml` | numpy, pandas, scikit-learn, joblib, flask | `ml/test_train.py`, `database/test_seed.py`, `cloud_ml/test_predict.py` |
+| `e2e` | flask, flask-cors, selenium | `pytest web/e2e -m e2e` |
+
+`database/test_seed.py` berada di job `ml` karena test paritasnya mengimpor `ml/train.py`
+(butuh scikit-learn), dan `cloud_ml/test_predict.py` ikut di sana karena `/predict` adalah
+aplikasi Flask. Job `e2e` memakai path eksplisit — tanpa itu pytest tetap **mengoleksi**
+modul `ml/` dan `cloud_ml/`, lalu gagal saat impor.
+
 ### Pengaman DB
 
 `web/e2e/conftest.py` menolak berjalan bila `webapp.DB` menunjuk
