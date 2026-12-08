@@ -65,8 +65,13 @@
         ? document.getElementById(modalOrId)
         : modalOrId;
     if (!modal) return;
+    if (modal.dataset.submitting === "true") return;
     modal.classList.remove("is-open");
     modal.setAttribute("aria-hidden", "true");
+    if (modal.dataset.reloadOnClose === "true") {
+      modal.dataset.reloadOnClose = "";
+      window.location.reload();
+    }
   }
 
   document.addEventListener("click", (event) => {
@@ -325,6 +330,250 @@
       openModal("modal-hapus-properti");
     }
   });
+
+  /* ---------------- Pending Toast After Page Reload ---------------- */
+
+  const TOAST_STORAGE_KEY = "rp_admin_pending_toast";
+  try {
+    const savedToast = window.sessionStorage.getItem(TOAST_STORAGE_KEY);
+    if (savedToast) {
+      window.sessionStorage.removeItem(TOAST_STORAGE_KEY);
+      const parsed = JSON.parse(savedToast);
+      if (parsed && parsed.message) {
+        toast(parsed.message, parsed.type || "neutral");
+      }
+    }
+  } catch {
+    // Abaikan bila sessionStorage tidak tersedia
+  }
+
+  function queueReloadToast(message, type = "success") {
+    try {
+      window.sessionStorage.setItem(
+        TOAST_STORAGE_KEY,
+        JSON.stringify({ message, type })
+      );
+    } catch {
+      // Abaikan bila sessionStorage diblokir
+    }
+  }
+
+  /* ---------------- Modals Manajemen Pengguna (/api/users/*) ---------------- */
+
+  function setModalError(el, message) {
+    if (!el) return;
+    if (!message) {
+      el.textContent = "";
+      el.hidden = true;
+      return;
+    }
+    el.textContent = message;
+    el.hidden = false;
+  }
+
+  function setButtonLoading(btn, loading, idleText, loadingText) {
+    if (!btn) return;
+    btn.disabled = loading;
+    btn.textContent = loading ? loadingText : idleText;
+  }
+
+  async function readJsonSafe(response) {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  }
+
+  let pendingUserStatus = null;
+  let pendingUserReset = null;
+
+  document.addEventListener("click", (event) => {
+    const toggleBtn = event.target.closest("[data-user-toggle]");
+    if (toggleBtn && !toggleBtn.disabled) {
+      const uid = toggleBtn.getAttribute("data-id") || "";
+      const username = toggleBtn.getAttribute("data-username") || "";
+      const email = toggleBtn.getAttribute("data-email") || "";
+      const sesi = toggleBtn.getAttribute("data-sesi") || "0";
+      const nextActive = toggleBtn.getAttribute("data-next-active") === "true";
+
+      pendingUserStatus = { id: uid, username, email, nextActive };
+
+      const titleEl = document.getElementById("status-pengguna-title");
+      const leadEl = document.getElementById("status-pengguna-lead");
+      const confirmBtn = document.getElementById("btn-confirm-status");
+      const errorEl = document.getElementById("status-pengguna-error");
+      setModalError(errorEl, "");
+
+      if (titleEl) {
+        titleEl.textContent = nextActive ? "Aktifkan Akun Pengguna" : "Nonaktifkan Akun Pengguna";
+      }
+      if (leadEl) {
+        leadEl.textContent = nextActive
+          ? "Mengaktifkan kembali akun ini memungkinkan pengguna masuk ke aplikasi dan memakai token baru dengan kata sandi yang tersimpan."
+          : "Menonaktifkan akun ini akan langsung mencabut seluruh sesi login aktif, memblokir rotasi refresh token, serta mencegah login baru.";
+      }
+      if (confirmBtn) {
+        confirmBtn.className = nextActive
+          ? "button button-primary"
+          : "button button-danger";
+        confirmBtn.textContent = nextActive ? "Ya, Aktifkan" : "Ya, Nonaktifkan";
+        confirmBtn.disabled = false;
+      }
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val || "—";
+      };
+      setText("status-ringkasan-id", uid ? `#${uid}` : "—");
+      setText("status-ringkasan-username", username);
+      setText("status-ringkasan-email", email);
+      setText("status-ringkasan-sesi", `${sesi} sesi`);
+
+      openModal("modal-status-pengguna");
+      return;
+    }
+
+    const resetBtn = event.target.closest("[data-user-reset]");
+    if (resetBtn && !resetBtn.disabled) {
+      const uid = resetBtn.getAttribute("data-id") || "";
+      const username = resetBtn.getAttribute("data-username") || "";
+      const email = resetBtn.getAttribute("data-email") || "";
+      const sesi = resetBtn.getAttribute("data-sesi") || "0";
+
+      pendingUserReset = { id: uid, username, email };
+
+      const errorEl = document.getElementById("reset-confirm-error");
+      const confirmBtn = document.getElementById("btn-confirm-reset");
+      setModalError(errorEl, "");
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Buat Sandi Sementara";
+      }
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val || "—";
+      };
+      setText("reset-ringkasan-id", uid ? `#${uid}` : "—");
+      setText("reset-ringkasan-username", username);
+      setText("reset-ringkasan-email", email);
+      setText("reset-ringkasan-sesi", `${sesi} sesi`);
+
+      openModal("modal-reset-sandi-confirm");
+    }
+  });
+
+  const confirmStatusBtn = document.getElementById("btn-confirm-status");
+  if (confirmStatusBtn) {
+    confirmStatusBtn.addEventListener("click", async () => {
+      if (!pendingUserStatus || !pendingUserStatus.id) return;
+      const modal = document.getElementById("modal-status-pengguna");
+      if (modal && modal.dataset.submitting === "true") return;
+
+      const errorEl = document.getElementById("status-pengguna-error");
+      setModalError(errorEl, "");
+
+      const { id, username, nextActive } = pendingUserStatus;
+      const idleLabel = nextActive ? "Ya, Aktifkan" : "Ya, Nonaktifkan";
+      if (modal) modal.dataset.submitting = "true";
+      setButtonLoading(confirmStatusBtn, true, idleLabel, "Menyimpan...");
+
+      try {
+        const res = await csrfFetch(`/api/users/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: { is_active: nextActive },
+        });
+        const data = await readJsonSafe(res);
+        if (!res.ok) {
+          const msg = data.error || `Gagal memperbarui status akun (HTTP ${res.status}).`;
+          setModalError(errorEl, msg);
+          toast(msg, "danger");
+          return;
+        }
+
+        const aksiLabel = nextActive ? "diaktifkan" : "dinonaktifkan";
+        queueReloadToast(`Akun ${username || `#${id}`} berhasil ${aksiLabel}.`, "success");
+        if (modal) modal.dataset.submitting = "";
+        closeModal(modal);
+        window.location.reload();
+      } catch {
+        const msg = "Gagal terhubung ke server. Periksa koneksi lalu coba lagi.";
+        setModalError(errorEl, msg);
+        toast(msg, "danger");
+      } finally {
+        if (modal) modal.dataset.submitting = "";
+        setButtonLoading(confirmStatusBtn, false, idleLabel, "Menyimpan...");
+      }
+    });
+  }
+
+  const confirmResetBtn = document.getElementById("btn-confirm-reset");
+  if (confirmResetBtn) {
+    confirmResetBtn.addEventListener("click", async () => {
+      if (!pendingUserReset || !pendingUserReset.id) return;
+      const modalConfirm = document.getElementById("modal-reset-sandi-confirm");
+      if (modalConfirm && modalConfirm.dataset.submitting === "true") return;
+
+      const errorEl = document.getElementById("reset-confirm-error");
+      setModalError(errorEl, "");
+
+      const { id, username, email } = pendingUserReset;
+      const idleLabel = "Buat Sandi Sementara";
+      if (modalConfirm) modalConfirm.dataset.submitting = "true";
+      setButtonLoading(confirmResetBtn, true, idleLabel, "Memproses...");
+
+      try {
+        const res = await csrfFetch(`/api/users/${encodeURIComponent(id)}/reset-password`, {
+          method: "POST",
+        });
+        const data = await readJsonSafe(res);
+        if (!res.ok) {
+          const msg = data.error || `Gagal mereset kata sandi (HTTP ${res.status}).`;
+          setModalError(errorEl, msg);
+          toast(msg, "danger");
+          return;
+        }
+
+        if (modalConfirm) modalConfirm.dataset.submitting = "";
+        closeModal(modalConfirm);
+
+        const setText = (elId, val) => {
+          const el = document.getElementById(elId);
+          if (el) el.textContent = val || "—";
+        };
+        setText("reset-hasil-username", username);
+        setText("reset-hasil-email", email);
+        setText("reset-hasil-password", data.password_sementara || "");
+        setText(
+          "reset-hasil-catatan",
+          data.catatan
+            ? `Catatan server: ${data.catatan}. Salin sandi di atas sebelum menutup jendela ini.`
+            : "Sandi ini hanya ditampilkan sekali dan seluruh sesi akun telah dicabut."
+        );
+
+        const copyBtn = document.getElementById("btn-copy-temp-password");
+        if (copyBtn) {
+          copyBtn.dataset.originalLabel = "Salin Sandi";
+          copyBtn.textContent = "Salin Sandi";
+        }
+
+        const modalHasil = document.getElementById("modal-reset-sandi-hasil");
+        if (modalHasil) {
+          modalHasil.dataset.reloadOnClose = "true";
+        }
+        openModal("modal-reset-sandi-hasil");
+        toast(`Sandi sementara untuk ${username || `#${id}`} berhasil dibuat.`, "success");
+      } catch {
+        const msg = "Gagal terhubung ke server. Periksa koneksi lalu coba lagi.";
+        setModalError(errorEl, msg);
+        toast(msg, "danger");
+      } finally {
+        if (modalConfirm) modalConfirm.dataset.submitting = "";
+        setButtonLoading(confirmResetBtn, false, idleLabel, "Memproses...");
+      }
+    });
+  }
 
   window.AdminUI = {
     openModal,

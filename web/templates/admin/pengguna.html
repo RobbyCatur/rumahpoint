@@ -276,4 +276,137 @@
   </div>
   {% endif %}
 </section>
+
+<!-- Modal 1: Konfirmasi Ubah Status Aktif Pengguna -->
+<div
+  class="modal-backdrop"
+  id="modal-status-pengguna"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="status-pengguna-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="status-pengguna-title">Ubah Status Akun</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--danger modal-alert" id="status-pengguna-error" role="alert" hidden></div>
+      <p class="modal-lead" id="status-pengguna-lead">Konfirmasi perubahan status akun pengguna berikut.</p>
+      <dl class="delete-summary">
+        <div>
+          <dt>ID Akun</dt>
+          <dd class="cell-mono" id="status-ringkasan-id">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Username</dt>
+          <dd id="status-ringkasan-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="status-ringkasan-email">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Sesi Aktif Saat Ini</dt>
+          <dd id="status-ringkasan-sesi">0 sesi</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+      <button type="button" class="button button-danger" id="btn-confirm-status">Konfirmasi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Konfirmasi Reset Sandi Pengguna -->
+<div
+  class="modal-backdrop"
+  id="modal-reset-sandi-confirm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reset-confirm-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="reset-confirm-title">Reset Kata Sandi Pengguna</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert--danger modal-alert" id="reset-confirm-error" role="alert" hidden></div>
+      <p class="modal-lead">
+        Reset sandi <strong>tidak mengirim email</strong>. Sistem akan membuat sandi sementara sekali tampil untuk Anda sampaikan melalui kanal aman, sekaligus mencabut seluruh sesi login aktif akun ini.
+      </p>
+      <dl class="delete-summary">
+        <div>
+          <dt>ID Akun</dt>
+          <dd class="cell-mono" id="reset-ringkasan-id">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Username</dt>
+          <dd id="reset-ringkasan-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="reset-ringkasan-email">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Sesi Aktif yang Akan Dicabut</dt>
+          <dd id="reset-ringkasan-sesi">0 sesi</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+      <button type="button" class="button button-accent" id="btn-confirm-reset">Buat Sandi Sementara</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Hasil Sandi Sementara Sekali Tampil -->
+<div
+  class="modal-backdrop"
+  id="modal-reset-sandi-hasil"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reset-hasil-title"
+  aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 class="modal-title" id="reset-hasil-title">Sandi Sementara Berhasil Dibuat</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <dl class="delete-summary">
+        <div>
+          <dt>Username</dt>
+          <dd id="reset-hasil-username">&mdash;</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="reset-hasil-email">&mdash;</dd>
+        </div>
+      </dl>
+
+      <div class="temp-password-wrap">
+        <span class="summary-strip-label">Kata Sandi Sementara</span>
+        <div class="temp-password-box">
+          <code class="temp-password-code" id="reset-hasil-password">&mdash;</code>
+          <button
+            type="button"
+            class="button button-secondary button-sm"
+            id="btn-copy-temp-password"
+            data-copy-target="#reset-hasil-password">Salin Sandi</button>
+        </div>
+      </div>
+
+      <div class="alert alert--amber modal-alert-bottom" id="reset-hasil-catatan" role="status">
+        Sandi ini hanya ditampilkan sekali dan seluruh sesi aktif akun telah dicabut. Salin sekarang sebelum menutup jendela ini.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button button-primary" data-modal-close>Selesai &amp; Muat Ulang</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
