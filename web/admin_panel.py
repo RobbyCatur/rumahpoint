@@ -1024,11 +1024,246 @@ def _kumpulkan_data_pengguna(deps: dict, args):
     }
 
 
+def _bangun_query_model(args):
+    """Parse dan sanitasi parameter filter & pengurutan untuk `/admin/model`."""
+    q = (args.get("q") or "").strip()
+    flt = (args.get("filter") or "").strip()
+    if flt not in ("r2_negatif", "aman"):
+        flt = ""
+    urut = (args.get("urut") or "").strip()
+    if urut not in ("n_desc", "r2_desc", "r2_asc", "mae_asc", "nama_asc"):
+        urut = "n_desc"
+    page, per_page = _parse_page_per_page(args)
+    return {
+        "q": q,
+        "filter": flt,
+        "urut": urut,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+def _kumpulkan_data_model(deps: dict, args):
+    """Kumpulkan metrik model, provenance, kesegaran DB, dan evaluasi kota."""
+    f = _bangun_query_model(args)
+    root_dir = deps.get("ROOT") or os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))
+    )
+    metrics_raw = muat_metrics_json(root_dir)
+    metrics = ringkasan_metrics(metrics_raw)
+    metrics_tersedia = bool(
+        metrics
+        and (
+            metrics["random_forest"]
+            or metrics["baseline_linreg"]
+            or metrics["klasifikasi"]
+            or metrics["per_kota"]
+        )
+    )
+
+    dok_loader = deps.get("load_dokumentasi")
+    dok_raw = dok_loader() if dok_loader else None
+    dok = dok_raw if isinstance(dok_raw, dict) else None
+
+    con = deps["db"]()
+    try:
+        ds_row = con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " FROM properti"
+        ).fetchone()
+        total_db = int(ds_row["total"] or 0)
+        manual_web = int(ds_row["manual_web"] or 0)
+    finally:
+        con.close()
+
+    kesegaran = _ringkasan_kesegaran(dok, total_db)
+    if kesegaran["tersedia"]:
+        status_kesegaran = "sinkron" if kesegaran["sinkron"] else "perlu_retrain"
+    else:
+        status_kesegaran = "belum_ada"
+
+    rf = (metrics["random_forest"] if metrics else None) or {}
+    lin = (metrics["baseline_linreg"] if metrics else None) or {}
+    cls = (metrics["klasifikasi"] if metrics else None) or {}
+
+    cm_raw = cls.get("confusion_matrix")
+    labels_raw = cls.get("labels")
+    confusion = None
+    if (
+        isinstance(cm_raw, list)
+        and len(cm_raw) == 2
+        and all(isinstance(r, list) and len(r) == 2 for r in cm_raw)
+        and isinstance(labels_raw, list)
+        and len(labels_raw) == 2
+    ):
+        matrix = []
+        total_cm = 0
+        for row in cm_raw:
+            baris_angka = []
+            for val in row:
+                try:
+                    num_val = int(val)
+                except (TypeError, ValueError):
+                    num_val = 0
+                baris_angka.append(num_val)
+                total_cm += num_val
+            matrix.append(baris_angka)
+        confusion = {
+            "labels": [str(labels_raw[0]), str(labels_raw[1])],
+            "matrix": matrix,
+            "total": total_cm,
+        }
+
+    all_cities = []
+    for item in (metrics["per_kota"] if metrics else []):
+        try:
+            n_val = int(item.get("n") or 0)
+        except (TypeError, ValueError):
+            n_val = 0
+        r2_val = item.get("r2")
+        mae_val = item.get("mae_rupiah")
+        if r2_val is not None and r2_val < 0:
+            status_kode = "r2_negatif"
+            status_label = "R² Negatif"
+        elif n_val >= 100 and r2_val is not None and r2_val >= 0:
+            status_kode = "aman"
+            status_label = "Aman (n≥100)"
+        else:
+            status_kode = "tipis"
+            status_label = "Sampel Tipis"
+        all_cities.append({
+            "kota": item["kota"],
+            "n": n_val,
+            "mae_rupiah": mae_val,
+            "r2": r2_val,
+            "status_kode": status_kode,
+            "status_label": status_label,
+        })
+
+    city_summary = {
+        "total_kota": len(all_cities),
+        "kota_r2_negatif": sum(
+            1 for c in all_cities if c["r2"] is not None and c["r2"] < 0
+        ),
+        "kota_aman": sum(1 for c in all_cities if c["n"] >= 100),
+    }
+
+    filtered = list(all_cities)
+    if f["q"]:
+        q_low = f["q"].lower()
+        filtered = [c for c in filtered if q_low in c["kota"].lower()]
+    if f["filter"] == "r2_negatif":
+        filtered = [c for c in filtered if c["r2"] is not None and c["r2"] < 0]
+    elif f["filter"] == "aman":
+        filtered = [
+            c for c in filtered
+            if c["n"] >= 100 and c["r2"] is not None and c["r2"] >= 0
+        ]
+
+    if f["urut"] == "r2_desc":
+        filtered.sort(
+            key=lambda c: (
+                c["r2"] is None,
+                -(c["r2"] if c["r2"] is not None else 0.0),
+                -c["n"],
+                c["kota"].lower(),
+            )
+        )
+    elif f["urut"] == "r2_asc":
+        filtered.sort(
+            key=lambda c: (
+                c["r2"] is None,
+                c["r2"] if c["r2"] is not None else 0.0,
+                -c["n"],
+                c["kota"].lower(),
+            )
+        )
+    elif f["urut"] == "mae_asc":
+        filtered.sort(
+            key=lambda c: (
+                c["mae_rupiah"] is None,
+                c["mae_rupiah"] if c["mae_rupiah"] is not None else 0.0,
+                -c["n"],
+                c["kota"].lower(),
+            )
+        )
+    elif f["urut"] == "nama_asc":
+        filtered.sort(key=lambda c: c["kota"].lower())
+    else:
+        filtered.sort(key=lambda c: (-c["n"], c["kota"].lower()))
+
+    total_filtered = len(filtered)
+    total_pages = total_halaman(total_filtered, f["per_page"])
+    page = min(max(f["page"], 1), total_pages)
+    offset = (page - 1) * f["per_page"]
+    rows = filtered[offset : offset + f["per_page"]]
+    start_idx = (offset + 1) if total_filtered > 0 else 0
+    end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
+    has_active_filter = any([f["q"], f["filter"], f["urut"] != "n_desc"])
+
+    def page_url(target_page: int) -> str:
+        query_params = {}
+        if f["q"]:
+            query_params["q"] = f["q"]
+        if f["filter"]:
+            query_params["filter"] = f["filter"]
+        if f["urut"] != "n_desc":
+            query_params["urut"] = f["urut"]
+        if f["per_page"] != 25:
+            query_params["per_page"] = f["per_page"]
+        if target_page > 1:
+            query_params["page"] = target_page
+        return url_for("admin_panel.model_metrik", **query_params)
+
+    provenance = (dok.get("provenance") or {}) if dok else {}
+    ringkasan_dok = (dok.get("ringkasan") or {}) if dok else {}
+    evaluasi_jujur = (dok.get("evaluasi_jujur") or {}) if dok else {}
+
+    return {
+        "metrics_tersedia": metrics_tersedia,
+        "rf": rf,
+        "lin": lin,
+        "cls": cls,
+        "confusion": confusion,
+        "dok": dok,
+        "provenance": provenance,
+        "ringkasan_dok": ringkasan_dok,
+        "evaluasi_jujur": evaluasi_jujur,
+        "total_db": total_db,
+        "manual_web": manual_web,
+        "kesegaran": kesegaran,
+        "status_kesegaran": status_kesegaran,
+        "city_summary": city_summary,
+        "rows": rows,
+        "filters": f,
+        "total_filtered": total_filtered,
+        "has_active_filter": has_active_filter,
+        "page": page,
+        "per_page": f["per_page"],
+        "total_pages": total_pages,
+        "start_idx": start_idx,
+        "end_idx": end_idx,
+        "page_numbers": _daftar_halaman_ringkas(page, total_pages),
+        "page_url": page_url,
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
     bp.deps = deps
     login_required = deps["login_required"]
+
+    @bp.get("/admin/model")
+    @login_required
+    def model_metrik():
+        data = _kumpulkan_data_model(deps, request.args)
+        return render_template(
+            "admin/model.html",
+            active_menu="model",
+            **data,
+        )
 
     @bp.get("/admin/pengguna")
     @login_required
