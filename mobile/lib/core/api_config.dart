@@ -1,22 +1,25 @@
 /// Alamat backend web (auth, riwayat, statistik).
 ///
-/// Bukan cloud ML: prediksi memakai [mlBaseUrl]. Nilai bawaan cocok untuk
-/// desktop atau perangkat dengan `adb reverse tcp:8080 tcp:8080`; emulator
-/// Android memakai `--dart-define=API_URL=http://10.0.2.2:8080`. Kalau port
-/// 8080 di mesin pengembang sudah dipakai layanan lain, jalankan backend di
-/// port lain (`PORT=8085 python web/app.py`) dan sesuaikan `API_URL`.
+/// Bukan cloud ML: prediksi memakai [mlBaseUrl]. Nilai bawaan kini menunjuk
+/// ke server deploy `https://rumahpoint.soraven.web.id`. Untuk pengembangan
+/// lokal, timpa dengan `--dart-define=API_URL=http://127.0.0.1:8080`
+/// (device fisik + `adb reverse tcp:8080 tcp:8080`) atau
+/// `--dart-define=API_URL=http://10.0.2.2:8080` (emulator).
 const String apiBaseUrl = String.fromEnvironment(
   'API_URL',
-  defaultValue: 'http://127.0.0.1:8080',
+  defaultValue: 'https://rumahpoint.soraven.web.id',
 );
 
 /// Alamat cloud ML (`POST /predict`).
 ///
-/// Emulator Android memakai `--dart-define=ML_URL=http://10.0.2.2:8081`;
-/// perangkat fisik cukup `adb reverse tcp:8081 tcp:8081`.
+/// Nilai bawaan kini menunjuk ke server deploy `https://ml.soraven.web.id`.
+/// Untuk pengembangan lokal, timpa dengan
+/// `--dart-define=ML_URL=http://127.0.0.1:8081` (device fisik +
+/// `adb reverse tcp:8081 tcp:8081`) atau
+/// `--dart-define=ML_URL=http://10.0.2.2:8081` (emulator).
 const String mlBaseUrl = String.fromEnvironment(
   'ML_URL',
-  defaultValue: 'http://127.0.0.1:8081',
+  defaultValue: 'https://ml.soraven.web.id',
 );
 
 /// Ringkasan alamat yang benar-benar dipakai build ini.
