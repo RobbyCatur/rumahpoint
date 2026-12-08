@@ -33,17 +33,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
       );
       return (result: BudgetResultModel.fromApiJson(data), failure: null);
     } on DioException catch (e) {
-      final pesanServer = e.response?.data is Map
-          ? (e.response!.data as Map)['error']?.toString()
-          : null;
-      return (
-        result: null,
-        failure: NetworkFailure(
-          pesanServer ??
-              'Tidak bisa menghubungi layanan rekomendasi. Periksa koneksi '
-                  'internetmu, lalu coba lagi.',
-        ),
-      );
+      return (result: null, failure: NetworkFailure(_pesan(e)));
     } catch (_) {
       return (
         result: null,
@@ -52,5 +42,29 @@ class BudgetRepositoryImpl implements BudgetRepository {
         ),
       );
     }
+  }
+
+  String _pesan(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == 404 || status == 405) {
+      return 'Fitur budget belum tersedia di server. Coba lagi nanti.';
+    }
+    if (status != null && status >= 500) {
+      return 'Layanan rekomendasi sedang bermasalah. Coba lagi nanti.';
+    }
+    final body = e.response?.data;
+    if (body is Map && body['error'] is String) {
+      return body['error'] as String;
+    }
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout) {
+      return 'Layanan rekomendasi terlalu lama merespons. Coba lagi.';
+    }
+    if (e.type == DioExceptionType.connectionError) {
+      return 'Tidak bisa menghubungi layanan rekomendasi. '
+          'Periksa koneksi lalu coba lagi.';
+    }
+    return 'Rekomendasi belum berhasil diproses. Coba lagi nanti.';
   }
 }

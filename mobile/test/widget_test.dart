@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rumahpoint/core/failures.dart';
+import 'package:rumahpoint/core/ui/app_widgets.dart';
 
 import 'support/auth_fakes.dart';
 
@@ -72,14 +73,14 @@ void main() {
       find.widgetWithText(TextFormField, 'Kata sandi'),
       'rahasia123',
     );
-    await tester.tap(find.text('Masuk Sekarang'));
+    await tester.tap(find.widgetWithText(AppButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(fake.loginCalls, 1);
     expect(fake.lastEmail, 'budi@rumahpoint.id');
     expect(fake.lastPassword, 'rahasia123');
     expect(find.text('Selamat Datang'), findsNothing);
-    expect(find.text('Cari properti dari budgetmu'), findsOneWidget);
+    expect(find.text('Cari dari budget'), findsOneWidget);
   });
 
   testWidgets('Login gagal menampilkan pesan dari server dan tetap di form', (
@@ -100,7 +101,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Kata sandi'),
       'salahsekali',
     );
-    await tester.tap(find.text('Masuk Sekarang'));
+    await tester.tap(find.widgetWithText(AppButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.text('email atau kata sandi salah'), findsOneWidget);
@@ -114,7 +115,7 @@ void main() {
     final fake = await pumpAplikasi(tester);
     await bukaLogin(tester);
 
-    await tester.tap(find.text('Daftar Akun'));
+    await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -133,14 +134,14 @@ void main() {
       find.widgetWithText(TextFormField, 'Konfirmasi kata sandi'),
       'rahasia123',
     );
-    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.tap(find.text('Buat akun'));
     await tester.pumpAndSettle();
 
     expect(fake.registerCalls, 1);
     expect(fake.lastUsername, 'budi.santoso');
     expect(find.text('Verifikasi Email'), findsOneWidget);
     expect(
-      find.textContaining('Kami mengirim kode 6 digit ke budi@rumahpoint.id'),
+      find.textContaining('Kode 6 digit terkirim ke budi@rumahpoint.id'),
       findsOneWidget,
     );
 
@@ -153,7 +154,7 @@ void main() {
 
     expect(fake.verifyCalls, 1);
     expect(fake.lastCode, '123456');
-    expect(find.text('Cari properti dari budgetmu'), findsOneWidget);
+    expect(find.text('Cari dari budget'), findsOneWidget);
   });
 
   testWidgets('Kode verifikasi salah menampilkan pesan dari server', (
@@ -166,7 +167,7 @@ void main() {
     await pumpAplikasi(tester, auth: fake);
     await bukaLogin(tester);
 
-    await tester.tap(find.text('Daftar Akun'));
+    await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Username'),
@@ -184,7 +185,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Konfirmasi kata sandi'),
       'rahasia123',
     );
-    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.tap(find.text('Buat akun'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -209,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fake.googleCalls, 1);
-    expect(find.text('Cari properti dari budgetmu'), findsOneWidget);
+    expect(find.text('Cari dari budget'), findsOneWidget);
   });
 
   testWidgets('Lupa password meminta kode lalu menyimpan sandi baru', (
@@ -219,15 +220,15 @@ void main() {
     final fake = await pumpAplikasi(tester);
     await bukaLogin(tester);
 
-    await tester.tap(find.text('Lupa password?'));
+    await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
-    expect(find.text('Lupa Password'), findsOneWidget);
+    expect(find.text('Lupa kata sandi'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Alamat email'),
       'budi@rumahpoint.id',
     );
-    await tester.tap(find.text('Kirim Kode'));
+    await tester.tap(find.text('Kirim kode'));
     await tester.pumpAndSettle();
 
     expect(fake.resetRequestCalls, 1);
@@ -245,7 +246,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Konfirmasi kata sandi baru'),
       'sandi-baru-123',
     );
-    await tester.tap(find.text('Simpan Sandi Baru'));
+    await tester.tap(find.text('Simpan sandi'));
     await tester.pumpAndSettle();
 
     expect(fake.resetPasswordCalls, 1);
@@ -281,13 +282,13 @@ void main() {
     useTallSurface(tester);
     await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    expect(find.text('Cari properti dari budgetmu'), findsOneWidget);
+    expect(find.text('Cari dari budget'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
-    await tester.tap(find.text('Cari properti dari budgetmu'));
+    await tester.tap(find.text('Cari dari budget'));
     await tester.pumpAndSettle();
-    expect(find.text('Mulai dari budgetmu'), findsOneWidget);
+    expect(find.text('Cari dari budget'), findsOneWidget);
     tester.appRouter.pop();
     await tester.pumpAndSettle();
     tester.appRouter.push('/prediksi');

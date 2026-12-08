@@ -20,9 +20,7 @@ class BudgetResultScreen extends ConsumerWidget {
         body: AppEmptyState(
           icon: Icons.payments_outlined,
           title: 'Belum ada rekomendasi',
-          message:
-              'Tentukan budget dan lokasi dulu untuk melihat pilihan '
-              'yang masuk akal di rentang harga itu.',
+          message: 'Isi budget dan lokasi untuk mulai.',
           action: AppButton(
             label: 'Atur budget',
             onPressed: () => context.go('/budget'),
@@ -43,14 +41,9 @@ class BudgetResultScreen extends ConsumerWidget {
               AppNote(tone: AppNoteTone.warning, message: result.peringatan!),
             ],
             if (result.modeTepat && result.prediksi != null)
-              _ExactSection(result: result, prediksi: result.prediksi!)
+              _ExactSection(prediksi: result.prediksi!)
             else ...[
-              SectionHeader(
-                title: '${result.opsi.length} pilihan di sekitar budget',
-                subtitle:
-                    'Harga adalah estimasi model untuk spesifikasi di '
-                    'tiap kartu, bukan harga listing.',
-              ),
+              SectionHeader(title: '${result.opsi.length} pilihan'),
               for (var i = 0; i < result.opsi.length; i++) ...[
                 if (i > 0) const SizedBox(height: 10),
                 _OptionCard(opsi: result.opsi[i]),
@@ -61,16 +54,9 @@ class BudgetResultScreen extends ConsumerWidget {
                   tone: AppNoteTone.info,
                   icon: Icons.zoom_out_map_rounded,
                   title: 'Variasi harga terbatas',
-                  message:
-                      'Budget ini hanya masuk ke satu kombinasi ukuran '
-                      'yang wajar di wilayah tersebut. Coba budget lain untuk '
-                      'melihat pilihan yang lebih beragam.',
+                  message: 'Hanya satu kombinasi sesuai. Coba ubah budget.',
                 ),
               ],
-            ],
-            if (result.profil.n > 0) ...[
-              const SizedBox(height: 18),
-              _ProfileNote(profil: result.profil, lokasi: result.lokasi),
             ],
             const SizedBox(height: 22),
             AppButton(
@@ -81,8 +67,7 @@ class BudgetResultScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Perkiraan ini dihitung dari data properti di wilayah '
-              'pilihanmu dan dapat dipakai sebagai patokan awal.',
+              'Estimasi model, bukan harga listing.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppTone.of(context).textMuted,
@@ -114,66 +99,21 @@ class _BudgetHeader extends StatelessWidget {
           ).textTheme.headlineMedium?.copyWith(color: tone.text),
         ),
         const SizedBox(height: 4),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 340 ||
-                MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-            final lokasi = Text(
-              result.provinsi.isEmpty
-                  ? result.lokasi
-                  : '${result.lokasi}, ${result.provinsi}',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: tone.textMuted),
-            );
-            final badge = StatusBadge(
-              label: result.modeTepat
-                  ? 'Spesifikasi'
-                  : '${result.opsi.length} pilihan',
-              tone: StatusBadgeTone.neutral,
-            );
-
-            if (compact) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 16,
-                        color: tone.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(child: lokasi),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  badge,
-                ],
-              );
-            }
-
-            return Row(
-              children: [
-                Icon(Icons.location_on_outlined, size: 16, color: tone.textMuted),
-                const SizedBox(width: 4),
-                Expanded(child: lokasi),
-                badge,
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        Text(
-          result.modeTepat
-              ? 'Harga untuk spesifikasi yang kamu isi, dibandingkan dengan '
-                    'budget.'
-              : 'Disusun dari nilai tipikal kota, lalu dihitung ulang oleh '
-                    'model prediksi.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: tone.textMuted, height: 1.5),
+        Row(
+          children: [
+            Icon(Icons.location_on_outlined, size: 16, color: tone.textMuted),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                result.provinsi.isEmpty
+                    ? result.lokasi
+                    : '${result.lokasi}, ${result.provinsi}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: tone.textMuted),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -181,17 +121,13 @@ class _BudgetHeader extends StatelessWidget {
 }
 
 class _ExactSection extends StatelessWidget {
-  const _ExactSection({required this.result, required this.prediksi});
+  const _ExactSection({required this.prediksi});
 
-  final BudgetResult result;
   final BudgetPrediction prediksi;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    final posisiTone = prediksi.posisi == 'di_atas'
-        ? AppNoteTone.warning
-        : AppNoteTone.positive;
     final warna = prediksi.posisi == 'di_atas'
         ? tone.negative
         : prediksi.posisi == 'di_bawah'
@@ -201,10 +137,7 @@ class _ExactSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(
-          title: 'Perkiraan harga',
-          subtitle: 'Berdasarkan spesifikasi dan lokasi yang kamu isi.',
-        ),
+        const SectionHeader(title: 'Perkiraan harga'),
         AppCard(
           variant: AppCardVariant.highlight,
           padding: const EdgeInsets.all(20),
@@ -256,24 +189,6 @@ class _ExactSection extends StatelessWidget {
               _SpecGrid(spesifikasi: prediksi.spesifikasi),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        AppNote(
-          tone: posisiTone,
-          icon: prediksi.posisi == 'di_atas'
-              ? Icons.info_outline_rounded
-              : Icons.check_circle_outline_rounded,
-          message:
-              'Spesifikasi yang kamu isi dipakai dalam prediksi. '
-              'Detail yang kosong diisi dengan nilai tipikal kota.',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Keyakinan klasifikasi ${prediksi.kategori} '
-          '${formatPersen(prediksi.confidence)}.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: tone.textMuted, height: 1.5),
         ),
       ],
     );
@@ -411,55 +326,6 @@ class _SpecGrid extends StatelessWidget {
             ],
           ),
       ],
-    );
-  }
-}
-
-class _ProfileNote extends StatelessWidget {
-  const _ProfileNote({required this.profil, required this.lokasi});
-
-  final BudgetProfile profil;
-  final String lokasi;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    final bagian = <String>[
-      if (profil.medianLuasM2 != null)
-        'LT ${formatLuas(profil.medianLuasM2!)} m²',
-      if (profil.medianLuasBangunan != null)
-        'LB ${formatLuas(profil.medianLuasBangunan!)} m²',
-      if (profil.medianKamar != null) '${profil.medianKamar} kamar tidur',
-      if (profil.medianKamarMandi != null)
-        '${profil.medianKamarMandi} kamar mandi',
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: tone.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(color: tone.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Nilai tipikal $lokasi',
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(color: tone.text),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${bagian.join(' · ')}. Dihitung dari ${profil.n} baris data '
-            'properti di wilayah ini.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: tone.textMuted, height: 1.5),
-          ),
-        ],
-      ),
     );
   }
 }

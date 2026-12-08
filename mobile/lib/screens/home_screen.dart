@@ -41,17 +41,8 @@ class HomeScreen extends ConsumerWidget {
           children: [
             _BrandBar(onHelp: () => showTutorialPicker(context)),
             const SizedBox(height: 28),
-            PageIntro(
-              eyebrow: sapaan,
-              title: 'Cari rumah dengan cara yang paling pas.',
-              subtitle:
-                  'Mulai dari budget yang kamu punya, atau cek harga '
-                  'rumah yang sedang kamu incar.',
-            ),
-            const SectionHeader(
-              title: 'Pilih cara mulai',
-              topSpace: AppSpace.xl,
-            ),
+            PageIntro(eyebrow: sapaan, title: 'Cari rumah'),
+            const SizedBox(height: 20),
             _BudgetTeaserCard(onTap: () => context.push('/budget')),
             const SizedBox(height: 12),
             _PredictionCard(onTap: () => context.push('/prediksi')),
@@ -79,8 +70,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Hasil prediksi pertama akan muncul di sini, lengkap '
-                      'dengan harga dan kategorinya.',
+                      'Hasil prediksimu akan tersimpan di sini.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: tone.textMuted,
                         height: 1.5,
@@ -88,7 +78,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     AppButton(
-                      label: 'Coba prediksi sekarang',
+                      label: 'Coba prediksi',
                       variant: AppButtonVariant.outline,
                       onPressed: () => context.push('/prediksi'),
                     ),
@@ -105,13 +95,11 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             const SizedBox(height: 24),
-            AppNote(
-              tone: AppNoteTone.info,
-              icon: Icons.info_outline_rounded,
-              message:
-                  'Estimasi RumahPoint berasal dari model data properti. '
-                  'Angka ini panduan awal, bukan penilaian resmi atau jaminan '
-                  'harga jual.',
+            Text(
+              'Estimasi sebagai panduan, bukan penilaian resmi.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),
           ],
         ),
@@ -213,23 +201,14 @@ class _BudgetTeaserCard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Sesuaikan dengan budget',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: tone.tintText),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Cari properti dari budgetmu',
+            'Cari dari budget',
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(color: tone.text, fontSize: 20),
           ),
           const SizedBox(height: 6),
           Text(
-            'Tentukan budget dan lokasi. RumahPoint menyusun hingga tiga pilihan '
-            'harga di sekitar budget itu, lengkap dengan perkiraan luas dan '
-            'jumlah kamar.',
+            'Pilihan spesifikasi sesuai budget dan lokasi.',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: tone.textSoft, height: 1.55),
@@ -260,14 +239,7 @@ class _PredictionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Valuasi harga',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium?.copyWith(color: tone.accent),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Cek harga sebuah rumah',
+                  'Cek harga rumah',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: tone.text,
                     fontWeight: FontWeight.w700,
@@ -275,8 +247,7 @@ class _PredictionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Isi luas tanah, kamar, kondisi, dan lokasi. Lihat estimasi '
-                  'harga beserta kategori Murah atau Mahal.',
+                  'Estimasi harga dari detail properti.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: tone.textMuted,
                     height: 1.5,

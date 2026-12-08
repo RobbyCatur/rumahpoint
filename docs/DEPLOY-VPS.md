@@ -325,6 +325,22 @@ pm2 restart rumahpoint-cloud        # muat model baru
 
 ### Memperbarui fitur budget
 
+**Verifikasi 9 Desember 2026:** layanan ML hidup, tetapi awalnya
+`POST /recommend-budget` membalas 404 karena kode di VPS masih versi
+`72b7970`. Pemeriksaan `/health` saja tidak membuktikan fitur baru sudah terpasang.
+`cloud_ml/app.py` dan `cloud_ml/model/profil_kota.json` dari commit `16dc7ac`
+kemudian dipasang dan `rumahpoint-cloud` di-restart. Database pengguna dan
+artefak joblib yang berjalan tetap dipertahankan. Cadangan kode sebelumnya
+beserta manifest sumber ada di
+`/root/backups/rumahpoint/budget-20261208T234629Z/`.
+
+Melalui `https://ml.soraven.web.id`, uji budget saja, detail sebagian, detail
+lengkap, dan `/predict` semuanya membalas 200. Spesifikasi yang sama juga
+menghasilkan harga yang sama saat budget diubah. Checkout Git VPS masih di
+`72b7970` dengan dua berkas ML tersebut diperbarui secara terbatas; periksa
+diff dan cadangkan database produksi sebelum pembaruan repo menyeluruh.
+Backend web belum diperbarui karena Google OAuth dan SMTP belum dikonfigurasi.
+
 Bangun profil kota di laptop dari DB yang dipakai untuk pembaruan model.
 
 ```bash
@@ -363,6 +379,13 @@ lima kamar tidur, serta tiga kamar mandi tetap tercantum pada `spesifikasi`.
 Nilai positif menunjukkan kekurangan budget, nilai negatif menunjukkan sisa budget,
 dan `selisih_persen` memakai budget sebagai pembagi.
 Status deploy dan hasil model asli perlu dicatat setelah pemeriksaan ini dijalankan.
+
+Sesudah restart, beri waktu hingga dua menit untuk kesiapan model besar sebelum
+menyatakan pembaruan gagal. Ulangi pemeriksaan kesehatan selama proses memuat,
+lalu uji `POST /recommend-budget` melalui localhost **dan** domain publik.
+Respons 404/405 berarti rute fitur belum tersedia; 5xx berarti gangguan layanan;
+timeout berarti permintaan belum selesai. Ketiganya perlu dibedakan dari
+kegagalan koneksi perangkat.
 
 ## 8. Checklist verifikasi
 
