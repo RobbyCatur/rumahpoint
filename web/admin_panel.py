@@ -702,7 +702,7 @@ def _parse_int_wajib(form, key: str, label: str, *, min_val: int = 0) -> int:
     return val
 
 
-def _validasi_input_properti(form) -> dict:
+def _validasi_input_properti(form, validasi_latih=None) -> dict:
     """Validasi ketat seluruh input form Tambah/Ubah properti; raise ValueError bila salah."""
     lokasi = (form.get("lokasi") or "").strip()
     if not lokasi:
@@ -724,6 +724,24 @@ def _validasi_input_properti(form) -> dict:
     )
     usia_bangunan = _parse_int_wajib(form, "usia_bangunan", "Usia bangunan", min_val=0)
     harga = _parse_float_wajib(form, "harga", "Harga properti", min_val=0.0, strict_gt=True)
+
+    if validasi_latih is not None:
+        nilai_latih, galat = validasi_latih({
+            "luas_m2": luas_m2,
+            "luas_bangunan": luas_bangunan,
+            "jumlah_kamar": jumlah_kamar,
+            "jumlah_kamar_mandi": jumlah_kamar_mandi,
+            "usia_bangunan": usia_bangunan,
+            "harga": harga,
+        })
+        if galat:
+            raise ValueError(galat)
+        luas_m2 = nilai_latih["luas_m2"]
+        luas_bangunan = nilai_latih["luas_bangunan"]
+        jumlah_kamar = nilai_latih["jumlah_kamar"]
+        jumlah_kamar_mandi = nilai_latih["jumlah_kamar_mandi"]
+        usia_bangunan = nilai_latih["usia_bangunan"]
+        harga = nilai_latih["harga"]
 
     kategori_override = (form.get("kategori_harga") or "").strip()
     if kategori_override not in ("", "Murah", "Mahal"):
@@ -1452,7 +1470,7 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
     def properti_tambah():
         next_url = _safe_properti_next(request.form.get("next"))
         try:
-            data = _validasi_input_properti(request.form)
+            data = _validasi_input_properti(request.form, deps.get("validasi_latih"))
         except ValueError as err:
             flash(str(err), "danger")
             return redirect(next_url)
@@ -1502,7 +1520,7 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
     def properti_ubah(pid):
         next_url = _safe_properti_next(request.form.get("next"))
         try:
-            data = _validasi_input_properti(request.form)
+            data = _validasi_input_properti(request.form, deps.get("validasi_latih"))
         except ValueError as err:
             flash(str(err), "danger")
             return redirect(next_url)

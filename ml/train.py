@@ -6,6 +6,7 @@ Menyimpan pipeline model ke cloud_ml/model/ untuk dipakai endpoint /predict.
 """
 import json
 import os
+import re
 
 import joblib
 import numpy as np
@@ -55,15 +56,31 @@ def city_tier(n):
 MAKS_HARGA_PER_M2 = 1e8
 MIN_LUAS_TANAH = 10
 
+# Angka berpemisah ribuan titik (mis. '5.750.000.000', '1.600.000,5'). Minimal dua
+# kelompok ribuan supaya '1.600' yang ambigu tidak ikut ditafsirkan sebagai ribuan.
+_RIBUAN = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?:,\d+)?(?![\d.])")
+
 
 def _first_number(s):
-    """Ambil angka pertama dari string, mis. '68.0 m2' -> 68.0 ; sudah numerik -> apa adanya."""
+    """Ambil angka pertama dari string, mis. '68.0 m2' -> 68.0 ; sudah numerik -> apa adanya.
+
+    Angka berpemisah ribuan titik dibaca utuh: '5.750.000.000' -> 5.75e9.
+    Ambangnya minimal DUA kelompok ribuan ({2,}), karena '1.600' sendirian ambigu
+    (1600 atau 1,6?) dan sengaja tetap dibaca 1,6 seperti perilaku lama. Admin web
+    yang mengetik '1.600 m2' karena itu belum tertangani; itu keputusan terpisah.
+
+    PENTING: fungsi ini harus tetap sinkron dengan `first_number` di database/seed.py
+    (keduanya mem-parse kolom yang sama dari dua jalur berbeda).
+    """
     if pd.isna(s):
         return np.nan
     if isinstance(s, (int, float)):
         return float(s)
-    import re
-    m = re.search(r"-?\d+(?:[.,]\d+)?", str(s))
+    teks = str(s)
+    ribuan = _RIBUAN.search(teks)
+    if ribuan:
+        return float(ribuan.group(0).replace(".", "").replace(",", "."))
+    m = re.search(r"-?\d+(?:[.,]\d+)?", teks)
     return float(m.group(0).replace(",", ".")) if m else np.nan
 
 

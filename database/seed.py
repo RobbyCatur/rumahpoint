@@ -41,11 +41,25 @@ MIN_LUAS_TANAH = 10
 TAHUN_ACUAN = datetime.date.today().year
 MAKS_UMUR = TAHUN_ACUAN - 1900
 
+# Angka berpemisah ribuan titik (mis. '5.750.000.000', '1.600.000,5'). Minimal dua
+# kelompok ribuan supaya '1.600' yang ambigu tidak ikut ditafsirkan sebagai ribuan.
+_RIBUAN = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?:,\d+)?(?![\d.])")
+
 
 def first_number(s):
+    """Ambil angka pertama dari string. Harus sinkron dengan `_first_number` di ml/train.py.
+
+    Angka berpemisah ribuan titik dibaca utuh: '5.750.000.000' -> 5.75e9.
+    Ambangnya minimal DUA kelompok ribuan ({2,}) karena '1.600' sendirian ambigu
+    (1600 atau 1,6?) dan sengaja tetap dibaca 1,6 seperti perilaku lama.
+    """
     if s in (None, ""):
         return None
-    m = re.search(r"-?\d+(?:[.,]\d+)?", str(s))
+    teks = str(s)
+    ribuan = _RIBUAN.search(teks)
+    if ribuan:
+        return float(ribuan.group(0).replace(".", "").replace(",", "."))
+    m = re.search(r"-?\d+(?:[.,]\d+)?", teks)
     return float(m.group(0).replace(",", ".")) if m else None
 
 

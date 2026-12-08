@@ -556,7 +556,7 @@ def test_properti_crud_csrf_validasi_dan_anti_open_redirect(client):
             "next": "https://evil.example/phish",
             "lokasi": "Surabaya",
             "luas_m2": "150",
-            "luas_bangunan": "110",
+            "luas_bangunan": "0",
             "jumlah_kamar": "3",
             "jumlah_kamar_mandi": "2",
             "usia_bangunan": "4",
@@ -577,13 +577,17 @@ def test_properti_crud_csrf_validasi_dan_anti_open_redirect(client):
     assert total_sekarang == 4
     assert baru["sumber"] == "manual-web"
     assert baru["lokasi"] == "Surabaya"
-    assert baru["luas_bangunan"] == 110.0
+    assert baru["luas_bangunan"] is None
     assert baru["kategori_harga"] == "Mahal"
 
     # Input invalid & kota tidak didukung tidak pernah 500 dan tidak menambah baris
     kasus_invalid = [
         {"lokasi": "Surabaya", "luas_m2": "bukan-angka", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
         {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "-1000"},
+        {"lokasi": "Surabaya", "luas_m2": "9.9", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "100", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "10000000001"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "51", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
+        {"lokasi": "Surabaya", "luas_m2": "120", "luas_bangunan": "100001", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
         {"lokasi": "Kota Fiktif", "luas_m2": "120", "jumlah_kamar": "3", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
         {"lokasi": "Surabaya", "luas_m2": "120", "jumlah_kamar": "2.5", "jumlah_kamar_mandi": "2", "usia_bangunan": "5", "harga": "400000000"},
     ]
