@@ -890,11 +890,155 @@ def _kumpulkan_data_riwayat(deps: dict, args):
     }
 
 
+def _bangun_query_pengguna(args):
+    """Parse dan sanitasi parameter filter untuk `/admin/pengguna`."""
+    q = (args.get("q") or "").strip()
+    role = (args.get("role") or "").strip().lower()
+    if role not in ("user", "admin"):
+        role = ""
+    status = (args.get("status") or "").strip().lower()
+    if status not in ("aktif", "nonaktif"):
+        status = ""
+    page, per_page = _parse_page_per_page(args)
+    return {
+        "q": q,
+        "role": role,
+        "status": status,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+def _kumpulkan_data_pengguna(deps: dict, args):
+    """Jalankan query filter pengguna, ringkasan akun, sesi aktif, dan paginasi."""
+    f = _bangun_query_pengguna(args)
+    where = []
+    params = []
+
+    if f["q"]:
+        like_pat = _escape_like(f["q"])
+        if f["q"].isdigit():
+            where.append(
+                "(u.id = ? OR LOWER(u.username) LIKE ? ESCAPE '\\'"
+                " OR LOWER(u.email) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([int(f["q"]), like_pat, like_pat])
+        else:
+            where.append(
+                "(LOWER(u.username) LIKE ? ESCAPE '\\'"
+                " OR LOWER(u.email) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([like_pat, like_pat])
+
+    if f["role"]:
+        where.append("u.role = ?")
+        params.append(f["role"])
+
+    if f["status"] == "aktif":
+        where.append("u.is_active = 1")
+    elif f["status"] == "nonaktif":
+        where.append("u.is_active = 0")
+
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+
+    con = deps["db"]()
+    try:
+        summary_row = con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COALESCE(SUM(CASE WHEN is_active=1 THEN 1 ELSE 0 END), 0) AS aktif,"
+            " COALESCE(SUM(CASE WHEN is_active=0 THEN 1 ELSE 0 END), 0) AS nonaktif,"
+            " COALESCE(SUM(CASE WHEN role='admin' THEN 1 ELSE 0 END), 0) AS admin"
+            " FROM users"
+        ).fetchone()
+        total_sesi_aktif = int(
+            con.execute(
+                "SELECT COUNT(*) AS c FROM refresh_tokens"
+                " WHERE revoked_at IS NULL AND expires_at > datetime('now')"
+            ).fetchone()["c"] or 0
+        )
+        summary = {
+            **dict(summary_row),
+            "total_sesi_aktif": total_sesi_aktif,
+        }
+
+        total_filtered = int(
+            con.execute(
+                f"SELECT COUNT(*) AS total FROM users u{where_sql}", params
+            ).fetchone()["total"] or 0
+        )
+
+        total_pages = total_halaman(total_filtered, f["per_page"])
+        page = min(max(f["page"], 1), total_pages)
+        offset = (page - 1) * f["per_page"]
+
+        rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT u.id, u.username, u.email, u.role, u.is_active,"
+                " u.created_at, u.last_login_at,"
+                " (SELECT COUNT(*) FROM refresh_tokens r"
+                "  WHERE r.user_id = u.id AND r.revoked_at IS NULL"
+                "    AND r.expires_at > datetime('now')) AS sesi_aktif,"
+                " (SELECT COUNT(*) FROM history h WHERE h.user_id = u.id) AS jumlah_riwayat"
+                f" FROM users u{where_sql}"
+                " ORDER BY CASE WHEN u.role='admin' THEN 0 ELSE 1 END, u.id DESC"
+                " LIMIT ? OFFSET ?",
+                [*params, f["per_page"], offset],
+            ).fetchall()
+        ]
+    finally:
+        con.close()
+
+    start_idx = (offset + 1) if total_filtered > 0 else 0
+    end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
+    has_active_filter = any([f["q"], f["role"], f["status"]])
+
+    def page_url(target_page: int) -> str:
+        query_params = {}
+        if f["q"]:
+            query_params["q"] = f["q"]
+        if f["role"]:
+            query_params["role"] = f["role"]
+        if f["status"]:
+            query_params["status"] = f["status"]
+        if f["per_page"] != 25:
+            query_params["per_page"] = f["per_page"]
+        if target_page > 1:
+            query_params["page"] = target_page
+        return url_for("admin_panel.pengguna_list", **query_params)
+
+    return {
+        "rows": rows,
+        "filters": f,
+        "summary": summary,
+        "current_admin_id": deps["id_admin"](),
+        "total_filtered": total_filtered,
+        "has_active_filter": has_active_filter,
+        "page": page,
+        "per_page": f["per_page"],
+        "total_pages": total_pages,
+        "start_idx": start_idx,
+        "end_idx": end_idx,
+        "page_numbers": _daftar_halaman_ringkas(page, total_pages),
+        "page_url": page_url,
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
     bp.deps = deps
     login_required = deps["login_required"]
+
+    @bp.get("/admin/pengguna")
+    @login_required
+    def pengguna_list():
+        data = _kumpulkan_data_pengguna(deps, request.args)
+        return render_template(
+            "admin/pengguna.html",
+            active_menu="pengguna",
+            **data,
+        )
 
     @bp.get("/admin/riwayat")
     @login_required

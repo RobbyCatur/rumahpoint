@@ -1586,6 +1586,10 @@ textarea {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.summary-strip--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .summary-strip-item--stack {
   display: grid;
   gap: 3px;
@@ -1617,10 +1621,24 @@ textarea {
   align-items: end;
 }
 
+.filter-row-pengguna {
+  display: grid;
+  grid-template-columns: 1.6fr 0.9fr 0.9fr 0.8fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
 .filter-actions-inline {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-cell-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -1637,6 +1655,18 @@ textarea {
   text-underline-offset: 3px;
 }
 
+.table-inline-link {
+  color: var(--amber-strong);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.table-inline-link:hover {
+  color: var(--amber-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .empty-state-actions {
   margin-top: 14px;
 }
@@ -1647,8 +1677,10 @@ textarea {
   }
 
   .summary-strip--4,
+  .summary-strip--5,
   .filter-row-riwayat,
-  .filter-row-riwayat-dates {
+  .filter-row-riwayat-dates,
+  .filter-row-pengguna {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1656,9 +1688,11 @@ textarea {
 @media (max-width: 640px) {
   .summary-strip,
   .summary-strip--4,
+  .summary-strip--5,
   .filter-row-main,
   .filter-row-riwayat,
   .filter-row-riwayat-dates,
+  .filter-row-pengguna,
   .budget-row-controls {
     grid-template-columns: 1fr;
   }
