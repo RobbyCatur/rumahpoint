@@ -10,9 +10,27 @@ import math
 import os
 import re
 import sqlite3
+import sys
 from urllib.parse import parse_qsl, urlencode, urlparse
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+try:
+    from database import auth as auth_mod
+except ImportError:
+    _akar_repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if _akar_repo not in sys.path:
+        sys.path.insert(0, _akar_repo)
+    from database import auth as auth_mod
 
 
 def paginasi_params(args, default_limit=25, max_limit=100):
@@ -1249,11 +1267,142 @@ def _kumpulkan_data_model(deps: dict, args):
     }
 
 
+def _kumpulkan_data_pengaturan(deps: dict) -> dict:
+    """Ambil profil admin aktif (non-secret) dan indikator keamanan runtime."""
+    uid = deps["id_admin"]()
+    con = deps["db"]()
+    try:
+        admin_row = (
+            con.execute(
+                "SELECT id, username, email, role, is_active, created_at, last_login_at"
+                " FROM users WHERE id = ?",
+                (uid,),
+            ).fetchone()
+            if uid is not None
+            else None
+        )
+        sesi_akun_aktif = (
+            int(
+                con.execute(
+                    "SELECT COUNT(*) AS c FROM refresh_tokens"
+                    " WHERE user_id = ? AND revoked_at IS NULL"
+                    " AND expires_at > datetime('now')",
+                    (uid,),
+                ).fetchone()["c"]
+                or 0
+            )
+            if uid is not None
+            else 0
+        )
+        total_admin_aktif = int(
+            con.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE role='admin' AND is_active=1"
+            ).fetchone()["c"]
+            or 0
+        )
+        total_sesi_aktif = int(
+            con.execute(
+                "SELECT COUNT(*) AS c FROM refresh_tokens"
+                " WHERE revoked_at IS NULL AND expires_at > datetime('now')"
+            ).fetchone()["c"]
+            or 0
+        )
+    finally:
+        con.close()
+
+    admin_user = dict(admin_row) if admin_row is not None else None
+    maks_email, jendela_email = auth_mod.BATAS_LOGIN_EMAIL
+    maks_ip, jendela_ip = auth_mod.BATAS_LOGIN_IP
+    batas_rate_limit = (
+        f"{maks_email} percobaan / {max(1, jendela_email // 60)} menit per email, "
+        f"{maks_ip} / {max(1, jendela_ip // 60)} menit per IP"
+    )
+
+    keamanan = {
+        "cookie_secure": bool(current_app.config.get("SESSION_COOKIE_SECURE")),
+        "cookie_httponly": bool(current_app.config.get("SESSION_COOKIE_HTTPONLY")),
+        "cookie_samesite": current_app.config.get("SESSION_COOKIE_SAMESITE") or "Tidak disetel",
+        "total_admin_aktif": total_admin_aktif,
+        "total_sesi_aktif": total_sesi_aktif,
+        "batas_rate_limit": batas_rate_limit,
+    }
+
+    return {
+        "admin_user": admin_user,
+        "sesi_akun_aktif": sesi_akun_aktif,
+        "keamanan": keamanan,
+        "min_panjang_sandi": auth_mod.PANJANG_MIN_SANDI,
+    }
+
+
 def create_admin_blueprint(deps: dict) -> Blueprint:
     """Bangun Blueprint `admin_panel` dengan dependensi terinjeksi."""
     bp = Blueprint("admin_panel", __name__)
     bp.deps = deps
     login_required = deps["login_required"]
+
+    @bp.get("/admin/pengaturan")
+    @login_required
+    def pengaturan_view():
+        data = _kumpulkan_data_pengaturan(deps)
+        if data["admin_user"] is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return render_template(
+            "admin/pengaturan.html",
+            active_menu="pengaturan",
+            **data,
+        )
+
+    @bp.post("/admin/pengaturan/sandi")
+    @login_required
+    def pengaturan_ganti_sandi():
+        target_url = url_for("admin_panel.pengaturan_view")
+        sandi_lama = request.form.get("sandi_lama") or ""
+        sandi_baru = request.form.get("sandi_baru") or ""
+        konfirmasi_sandi = request.form.get("konfirmasi_sandi") or ""
+
+        if not sandi_lama or not sandi_baru or not konfirmasi_sandi:
+            flash("Semua kolom kata sandi wajib diisi.", "danger")
+            return redirect(target_url)
+
+        if sandi_baru != konfirmasi_sandi:
+            flash("Konfirmasi kata sandi baru tidak cocok.", "danger")
+            return redirect(target_url)
+
+        if sandi_baru == sandi_lama:
+            flash("Kata sandi baru tidak boleh sama dengan kata sandi lama.", "danger")
+            return redirect(target_url)
+
+        uid = deps["id_admin"]()
+        if uid is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        con = deps["db"]()
+        try:
+            user = auth_mod.ambil_user(con, user_id=uid)
+            if user is None:
+                flash("Akun admin aktif tidak ditemukan.", "danger")
+                return redirect(target_url)
+
+            if not auth_mod.sandi_benar(con, uid, sandi_lama):
+                flash("Kata sandi lama tidak sesuai.", "danger")
+                return redirect(target_url)
+
+            try:
+                auth_mod.ganti_sandi(con, user["email"], sandi_baru)
+            except ValueError as err:
+                flash(str(err).capitalize() + ".", "danger")
+                return redirect(target_url)
+        finally:
+            con.close()
+
+        flash(
+            "Kata sandi berhasil diperbarui. Seluruh sesi API/perangkat aktif akun ini telah dicabut.",
+            "success",
+        )
+        return redirect(target_url)
 
     @bp.get("/admin/model")
     @login_required

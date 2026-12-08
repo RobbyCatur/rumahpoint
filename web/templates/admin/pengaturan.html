@@ -1,0 +1,248 @@
+{% extends "admin_base.html" %}
+{% block title %}Pengaturan Admin | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}Pengaturan{% endblock %}
+{% block page_title %}Pengaturan &amp; Profil Admin{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="{{ url_for('admin_panel.pengguna_list') }}">Kelola Pengguna</a>
+<a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<section class="grid-2" aria-label="Profil admin dan ganti kata sandi">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Profil Admin Aktif</h2>
+        <p class="panel-sub">Identitas akun pengelola yang sedang masuk ke panel web</p>
+      </div>
+      <span class="badge badge--amber">{{ admin_user.role }}</span>
+    </div>
+
+    <div class="panel-body">
+      <div class="profile-summary-head">
+        <span class="profile-avatar" aria-hidden="true">{{ (admin_user.username or 'A')[0] }}</span>
+        <div class="profile-identity">
+          <div class="profile-name-row">
+            <strong>{{ admin_user.username }}</strong>
+            {% if admin_user.is_active %}
+            <span class="badge badge--success">Aktif</span>
+            {% else %}
+            <span class="badge badge--danger">Nonaktif</span>
+            {% endif %}
+          </div>
+          <span class="profile-email">{{ admin_user.email }}</span>
+        </div>
+      </div>
+
+      <dl class="kv-list">
+        <div class="kv-row">
+          <dt>ID Akun</dt>
+          <dd class="cell-mono">#{{ admin_user.id }}</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Role Akses</dt>
+          <dd><span class="badge badge--amber">{{ admin_user.role }}</span></dd>
+        </div>
+        <div class="kv-row">
+          <dt>Tanggal Dibuat</dt>
+          <dd>{{ admin_user.created_at|tanggal }}</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Login Terakhir (API)</dt>
+          <dd>{{ admin_user.last_login_at|tanggal if admin_user.last_login_at else 'Belum tercatat' }}</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Sesi API Aktif Akun Ini</dt>
+          <dd><strong>{{ sesi_akun_aktif|angka }} sesi</strong></dd>
+        </div>
+      </dl>
+
+      <div class="profile-actions">
+        <a class="button button-danger" href="{{ url_for('logout') }}">Keluar dari Panel</a>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Ganti Kata Sandi</h2>
+        <p class="panel-sub">Perbarui kata sandi akun admin Anda menggunakan kebijakan keamanan utama</p>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <form class="password-change-form" method="post" action="{{ url_for('admin_panel.pengaturan_ganti_sandi') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="sandi-lama">Kata sandi saat ini</label>
+          <div class="input-password">
+            <input
+              class="input"
+              id="sandi-lama"
+              type="password"
+              name="sandi_lama"
+              placeholder="Masukkan kata sandi lama"
+              required
+              autocomplete="current-password">
+            <button
+              class="password-toggle"
+              type="button"
+              data-toggle-password="#sandi-lama"
+              aria-pressed="false"
+              aria-label="Tampilkan kata sandi">
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                <line x1="2" y1="2" x2="22" y2="22"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="sandi-baru">Kata sandi baru</label>
+          <div class="input-password">
+            <input
+              class="input"
+              id="sandi-baru"
+              type="password"
+              name="sandi_baru"
+              placeholder="Minimal {{ min_panjang_sandi }} karakter"
+              minlength="{{ min_panjang_sandi }}"
+              required
+              autocomplete="new-password">
+            <button
+              class="password-toggle"
+              type="button"
+              data-toggle-password="#sandi-baru"
+              aria-pressed="false"
+              aria-label="Tampilkan kata sandi">
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                <line x1="2" y1="2" x2="22" y2="22"></line>
+              </svg>
+            </button>
+          </div>
+          <span class="field-hint">
+            Minimal {{ min_panjang_sandi }} karakter dan berbeda dari kata sandi saat ini. Mengganti sandi otomatis mencabut seluruh sesi refresh token API/mobile akun ini.
+          </span>
+        </div>
+
+        <div class="field">
+          <label for="konfirmasi-sandi">Konfirmasi kata sandi baru</label>
+          <div class="input-password">
+            <input
+              class="input"
+              id="konfirmasi-sandi"
+              type="password"
+              name="konfirmasi_sandi"
+              placeholder="Ulangi kata sandi baru"
+              minlength="{{ min_panjang_sandi }}"
+              required
+              autocomplete="new-password">
+            <button
+              class="password-toggle"
+              type="button"
+              data-toggle-password="#konfirmasi-sandi"
+              aria-pressed="false"
+              aria-label="Tampilkan kata sandi">
+              <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                <line x1="2" y1="2" x2="22" y2="22"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="password-form-actions">
+          <button class="button button-primary" type="submit">Simpan Kata Sandi Baru</button>
+        </div>
+      </form>
+    </div>
+  </article>
+</section>
+
+<section class="panel" aria-labelledby="keamanan-runtime-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="keamanan-runtime-title">Ringkasan Keamanan &amp; Konfigurasi Runtime</h2>
+      <p class="panel-sub">Indikator proteksi sesi panel dan status autentikasi saat ini (read-only, tanpa nilai rahasia)</p>
+    </div>
+    <span class="badge badge--neutral">Read-Only</span>
+  </div>
+
+  <div class="panel-body">
+    <dl class="security-grid">
+      <div class="security-item">
+        <dt>Cookie HttpOnly</dt>
+        <dd>
+          {% if keamanan.cookie_httponly %}
+          <span class="badge badge--success">Aktif</span>
+          {% else %}
+          <span class="badge badge--danger">Nonaktif</span>
+          {% endif %}
+        </dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Cookie SameSite</dt>
+        <dd><span class="badge badge--neutral cell-mono">{{ keamanan.cookie_samesite }}</span></dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Cookie Secure (HTTPS)</dt>
+        <dd>
+          {% if keamanan.cookie_secure %}
+          <span class="badge badge--success">Aktif</span>
+          {% else %}
+          <span class="badge badge--amber">Nonaktif (Mode HTTP Lokal)</span>
+          {% endif %}
+        </dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Proteksi CSRF Panel</dt>
+        <dd><span class="badge badge--success">Aktif</span></dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Rate-Limit Login DB</dt>
+        <dd>
+          <span class="badge badge--success">Aktif</span>
+          <span class="security-sub">{{ keamanan.batas_rate_limit }}</span>
+        </dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Jumlah Admin Aktif</dt>
+        <dd><strong>{{ keamanan.total_admin_aktif|angka }} admin</strong></dd>
+      </div>
+
+      <div class="security-item">
+        <dt>Total Sesi Aktif (Semua Pengguna)</dt>
+        <dd><strong>{{ keamanan.total_sesi_aktif|angka }} sesi</strong></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+{% endblock %}
