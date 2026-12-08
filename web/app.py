@@ -14,9 +14,11 @@ from flask_cors import CORS
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 AKAR = os.path.dirname(BASE)
-if AKAR not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
-    sys.path.insert(0, AKAR)
+for jalur in (BASE, AKAR):
+    if jalur not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
+        sys.path.insert(0, jalur)
 
+from admin_panel import create_admin_blueprint  # noqa: E402
 from database.auth import (BATAS_DAFTAR_IP, BATAS_LOGIN_EMAIL, BATAS_LOGIN_IP,  # noqa: E402
                            BATAS_REFRESH_IP, STATUS_DAUR_ULANG, STATUS_NONAKTIF,
                            STATUS_OK, STATUS_PENGGUNAAN_ULTANG, ambil_user,
@@ -65,6 +67,18 @@ def city_id_for(con, nama):
     except sqlite3.OperationalError:
         return None
     return r["id"] if r else None
+
+
+def kategori_dari_median(con, city_id, harga):
+    """Hitung kategori Murah/Mahal dari median harga kota kanonik."""
+    med = con.execute(
+        "SELECT harga FROM properti WHERE city_id=?", (city_id,)).fetchall()
+    vals = sorted(r[0] for r in med)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    m = vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+    return "Mahal" if harga >= m else "Murah"
 
 # Akun admin berasal dari tabel `users` (dibuat dari env ADMIN_EMAIL/ADMIN_USERNAME/
 # ADMIN_PASSWORD oleh database/auth.py). Panel yang hanya mengirim satu kolom password
@@ -1243,6 +1257,20 @@ def stats():
         "riwayat_per_bulan": per_bulan,
         "riwayat_kategori": kategori,
     })
+
+
+app.register_blueprint(create_admin_blueprint({
+    "db": db,
+    "login_required": login_required,
+    "admin_required": admin_required,
+    "id_admin": id_admin,
+    "city_options": city_options,
+    "city_id_for": city_id_for,
+    "kategori_dari_median": kategori_dari_median,
+    "ringkasan_dataset": ringkasan_dataset,
+    "load_dokumentasi": load_dok,
+    "ROOT": AKAR,
+}))
 
 
 if __name__ == "__main__":
