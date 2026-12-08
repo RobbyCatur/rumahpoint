@@ -147,7 +147,9 @@ def cek_csrf_panel():
     if not session.get("admin"):
         return None
     if request.headers.get("Authorization", "").startswith("Bearer "):
-        return None
+        klaim = klaim_access()
+        if klaim and klaim.get("role") == "admin" and identitas_aktif(klaim):
+            return None
     if (
         request.path == "/admin/login"
         or request.path == "/history"

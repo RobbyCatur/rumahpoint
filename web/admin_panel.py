@@ -33,22 +33,6 @@ except ImportError:
     from database import auth as auth_mod
 
 
-def paginasi_params(args, default_limit=25, max_limit=100):
-    """Urai parameter `page` & `limit` menjadi `(page, limit, offset)` yang aman."""
-    try:
-        page = int(args.get("page", 1))
-    except (TypeError, ValueError):
-        page = 1
-    try:
-        limit = int(args.get("limit", default_limit))
-    except (TypeError, ValueError):
-        limit = default_limit
-    page = max(page, 1)
-    limit = min(max(limit, 1), max_limit)
-    offset = (page - 1) * limit
-    return page, limit, offset
-
-
 def total_halaman(total, limit):
     """Hitung jumlah halaman minimal 1 untuk paginasi tabel."""
     if not total or total <= 0:
@@ -1180,7 +1164,10 @@ def _kumpulkan_data_model(deps: dict, args):
         "kota_r2_negatif": sum(
             1 for c in all_cities if c["r2"] is not None and c["r2"] < 0
         ),
-        "kota_aman": sum(1 for c in all_cities if c["n"] >= 100),
+        "kota_aman": sum(
+            1 for c in all_cities
+            if c["n"] >= 100 and c["r2"] is not None and c["r2"] >= 0
+        ),
     }
 
     filtered = list(all_cities)

@@ -874,14 +874,22 @@ def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, mon
     assert "Data evaluasi kota belum tersedia" in r_rusak.get_data(as_text=True)
 
     # Partial metrics.json (mis. hanya regression_by_city) tetap aman 200 tanpa UndefinedError
+    # sekaligus memastikan kota n >= 100 dengan R2 < 0 tidak dihitung ke kota_aman.
     (root_kosong / "ml" / "metrics.json").write_text(
-        '{"regression_by_city": {"Surabaya": {"n": 120, "mae_rupiah": 300000000, "r2": 0.65}}}',
+        '{"regression_by_city": {"Surabaya": {"n": 120, "mae_rupiah": 300000000, "r2": 0.65},'
+        ' "Depok": {"n": 150, "mae_rupiah": 450000000, "r2": -0.25}}}',
         encoding="utf-8",
     )
     r_parsial = client.get("/admin/model")
     assert r_parsial.status_code == 200
-    rows_parsial = parse_data_table_rows(r_parsial.get_data(as_text=True), table_index=-1)
-    assert len(rows_parsial) == 1 and len(rows_parsial[0]) == 5 and rows_parsial[0][0] == "Surabaya"
+    html_parsial = r_parsial.get_data(as_text=True)
+    assert "1 kota n &ge; 100 &middot; 1 kota R&sup2; &lt; 0" in html_parsial
+    rows_parsial = parse_data_table_rows(html_parsial, table_index=-1)
+    assert len(rows_parsial) == 2 and len(rows_parsial[0]) == 5
+    rows_parsial_aman = parse_data_table_rows(
+        client.get("/admin/model?filter=aman").get_data(as_text=True), table_index=-1
+    )
+    assert len(rows_parsial_aman) == 1 and rows_parsial_aman[0][0] == "Surabaya"
 
 
 def test_pencarian_angka_ekstrem_dan_unicode_tidak_pernah_500(client):
@@ -966,3 +974,71 @@ def test_pengaturan_dan_ganti_sandi_cabut_sesi_dan_blokir_sandi_lama(client):
     assert r_login_baru.status_code == 302
     assert urlparse(r_login_baru.headers["Location"]).path == "/admin"
     assert client.get("/admin").status_code == 200
+
+
+def test_csrf_pengecualian_bearer_wajib_token_admin_aktif_saat_cookie_ada(client):
+    u_user = daftar_user_api(client, username="rina", email="rina@example.com", password="sandi-rina-88")
+    user_id = u_user["user"]["id"]
+    admin_api = client.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASS})
+    assert admin_api.status_code == 200
+    admin_bearer = admin_api.get_json()["access_token"]
+
+    assert login_admin(client).status_code == 302
+
+    # Header Bearer palsu + cookie admin aktif tanpa CSRF token -> wajib 403
+    r_palsu_form = client.post(
+        "/admin/properti/tambah",
+        data={
+            "lokasi": "Surabaya",
+            "luas_m2": "120",
+            "luas_bangunan": "90",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "5",
+            "harga": "500000000",
+        },
+        headers={"Authorization": "Bearer token-palsu"},
+        follow_redirects=False,
+    )
+    assert r_palsu_form.status_code == 403
+
+    r_palsu_api = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": "Bearer token-palsu"},
+    )
+    assert r_palsu_api.status_code == 403
+
+    # Bearer user biasa (bukan admin) + cookie admin aktif tanpa CSRF token -> wajib 403
+    r_user_bearer = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": f"Bearer {u_user['access_token']}"},
+    )
+    assert r_user_bearer.status_code == 403
+
+    # Bearer admin valid & aktif tanpa CSRF token -> diizinkan
+    r_ok_api = client.patch(
+        f"/api/users/{user_id}",
+        json={"is_active": False},
+        headers={"Authorization": f"Bearer {admin_bearer}"},
+    )
+    assert r_ok_api.status_code == 200
+    assert r_ok_api.get_json()["is_active"] is False
+
+    r_ok_form = client.post(
+        "/admin/properti/tambah",
+        data={
+            "lokasi": "Surabaya",
+            "luas_m2": "120",
+            "luas_bangunan": "90",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "5",
+            "harga": "500000000",
+        },
+        headers={"Authorization": f"Bearer {admin_bearer}"},
+        follow_redirects=False,
+    )
+    assert r_ok_form.status_code == 302
+    assert urlparse(r_ok_form.headers["Location"]).path == "/admin/properti"
