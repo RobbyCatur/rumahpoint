@@ -462,7 +462,7 @@ def test_tambah_data_latih_menolak_bukan_angka(client):
     """Dulu 'abc' lolos ke float() dan menghasilkan 500, bukan 400."""
     _masuk_panel(client)
     r = client.post("/properti", data=_data_latih(luas_m2="abc"))
-    assert r.status_code == 400 and "luas_m2" in r.get_json()["error"]
+    assert r.status_code == 400 and "luas_m2" in r.get_data(as_text=True)
 
 
 def test_tambah_data_latih_menolak_luas_terlalu_kecil(client):
@@ -471,26 +471,72 @@ def test_tambah_data_latih_menolak_luas_terlalu_kecil(client):
     _masuk_panel(client)
     sebelum = _hitung_properti()
     r = client.post("/properti", data=_data_latih(luas_m2="1.600"))
-    assert r.status_code == 400 and "minimal 10" in r.get_json()["error"]
+    assert r.status_code == 400 and "minimal 10" in r.get_data(as_text=True)
     assert _hitung_properti() == sebelum
 
 
 def test_tambah_data_latih_menolak_harga_per_m2_ekstrem(client):
     _masuk_panel(client)
     r = client.post("/properti", data=_data_latih(luas_m2="20", harga="99000000000"))
-    assert r.status_code == 400 and "harga per m2" in r.get_json()["error"]
+    assert r.status_code == 400 and "harga per m2" in r.get_data(as_text=True)
 
 
 def test_tambah_data_latih_menolak_kamar_tidak_masuk_akal(client):
     _masuk_panel(client)
     r = client.post("/properti", data=_data_latih(jumlah_kamar="405000000"))
-    assert r.status_code == 400 and "maksimal" in r.get_json()["error"]
+    assert r.status_code == 400 and "maksimal" in r.get_data(as_text=True)
 
 
 def test_tambah_data_latih_menolak_kamar_pecahan(client):
     _masuk_panel(client)
     r = client.post("/properti", data=_data_latih(jumlah_kamar="2.5"))
-    assert r.status_code == 400 and "bilangan bulat" in r.get_json()["error"]
+    assert r.status_code == 400 and "bilangan bulat" in r.get_data(as_text=True)
+
+
+def test_penolakan_form_kembali_ke_halaman_dengan_banner(client):
+    """Admin yang salah ketik tidak boleh melihat JSON mentah di tab browser."""
+    _masuk_panel(client)
+    r = client.post("/properti", data=_data_latih(luas_m2="1.6"))
+    assert r.status_code == 400
+    assert r.headers["Content-Type"].startswith("text/html")
+    html = r.get_data(as_text=True)
+    assert 'class="callout callout--danger"' in html
+    assert "Data belum tersimpan." in html
+    assert "minimal 10" in html
+
+
+def test_penolakan_form_mempertahankan_isian(client):
+    """Isian yang tadi diketik dikembalikan, jadi admin tidak mengetik ulang 7 kolom."""
+    _masuk_panel(client)
+    r = client.post("/properti", data=_data_latih(
+        luas_m2="1.6", harga="900000000", jumlah_kamar="3"))
+    html = r.get_data(as_text=True)
+    assert 'value="1.6"' in html
+    assert 'value="900000000"' in html
+    assert 'value="3"' in html
+
+
+def test_penolakan_api_tetap_json(client):
+    """Pemanggil API (JSON, bukan formulir) tetap menerima JSON, bukan HTML."""
+    r = client.post("/properti", json=_data_latih(luas_m2="1.6"),
+                    headers=bearer(client, admin_token(client)))
+    assert r.status_code == 400
+    assert r.headers["Content-Type"].startswith("application/json")
+    assert "minimal 10" in r.get_json()["error"]
+
+
+def test_kota_tidak_dikenal_beda_bentuk_per_pemakai(client):
+    """Formulir: banner HTML. API: JSON lengkap dengan daftar kota yang didukung."""
+    _masuk_panel(client)
+    r = client.post("/properti", data=_data_latih(lokasi="Atlantis"))
+    assert r.status_code == 400
+    assert r.headers["Content-Type"].startswith("text/html")
+    assert "tidak didukung" in r.get_data(as_text=True)
+    r = client.post("/properti", json=_data_latih(lokasi="Atlantis"),
+                    headers=bearer(client, admin_token(client)))
+    assert r.status_code == 400
+    assert r.get_json()["error"] == "kota tidak didukung"
+    assert "Bekasi" in r.get_json()["didukung"]
 
 
 def test_ubah_data_latih_menolak_nilai_tidak_sah(client):
