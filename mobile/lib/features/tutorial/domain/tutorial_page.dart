@@ -9,7 +9,11 @@ enum TutorialPage {
 
   /// Kunci SharedPreferences. Naikkan versinya bila isi panduan berubah
   /// agar pengguna lama ikut melihat panduan yang baru.
-  String get storageKey => 'rp_tutorial_v1_$name';
+  ///
+  /// `v2` (3 Des 2026): panduan berubah dari popup tengah ber-blur menjadi
+  /// coach-mark yang menyorot fitur, jadi pengguna yang sudah melihat versi
+  /// lama perlu melihat versi ini sekali.
+  String get storageKey => 'rp_tutorial_v2_$name';
 
   String get label => switch (this) {
     TutorialPage.beranda => 'Beranda',

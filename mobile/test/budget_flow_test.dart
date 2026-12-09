@@ -142,9 +142,9 @@ Future<void> _openBudget(
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
   SharedPreferences.setMockInitialValues({
-    'rp_tutorial_v1_beranda': true,
-    'rp_tutorial_v1_riwayat': true,
-    'rp_tutorial_v1_profil': true,
+    'rp_tutorial_v2_beranda': true,
+    'rp_tutorial_v2_riwayat': true,
+    'rp_tutorial_v2_profil': true,
     if (smallDark) 'rp_theme_mode_v2': 'dark',
     if (savedLocation)
       'rp_preferensi_wilayah': jsonEncode({
