@@ -1,4 +1,4 @@
 flask
 flask-cors
-# Verifikasi Google ID token (/auth/google). Menarik `requests` + `cryptography`.
-google-auth
+# Verifikasi Google ID token dengan transport HTTP requests (/auth/google).
+google-auth[requests]
