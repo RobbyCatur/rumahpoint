@@ -7,6 +7,8 @@ import '../../../../core/ui/app_widgets.dart';
 import '../../../../theme.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../prediction/presentation/providers/prediction_providers.dart';
+import '../../../tutorial/domain/tutorial_target.dart';
+import '../../../tutorial/presentation/tutorial_anchors.dart';
 import '../../../tutorial/presentation/tutorial_picker.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
@@ -23,6 +25,9 @@ class ProfileScreen extends ConsumerWidget {
     final tone = AppTone.of(context);
     final userState = ref.watch(userProvider);
     final wilayah = ref.watch(wilayahPreferenceProvider);
+    // Key stabil untuk panduan: `TutorialOverlay` mengukur posisi menu yang
+    // sedang dijelaskan lewat key ini.
+    final anchors = ref.read(tutorialAnchorsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -78,6 +83,7 @@ class ProfileScreen extends ConsumerWidget {
                 title: 'Akun',
                 children: [
                   AppMenuRow(
+                    key: anchors.keyFor(TutorialTarget.profilInfoPribadi),
                     icon: Icons.person_outline_rounded,
                     label: 'Informasi pribadi',
                     description: 'Nama, foto, email, dan sandi',
@@ -117,12 +123,14 @@ class ProfileScreen extends ConsumerWidget {
                 title: 'Bantuan',
                 children: [
                   AppMenuRow(
+                    key: anchors.keyFor(TutorialTarget.profilPanduan),
                     icon: Icons.menu_book_outlined,
                     label: 'Panduan aplikasi',
                     description: 'Cara memakai prediksi dan rekomendasi',
                     onTap: () => showTutorialPicker(context),
                   ),
                   AppMenuRow(
+                    key: anchors.keyFor(TutorialTarget.profilBantuan),
                     icon: Icons.help_outline_rounded,
                     label: 'Bantuan dan ketentuan',
                     description: 'FAQ, privasi, dan disclaimer',

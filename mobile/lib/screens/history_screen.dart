@@ -8,6 +8,8 @@ import '../features/prediction/domain/entities/prediction.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
 import '../features/prediction/presentation/widgets/history_filter_dialog.dart';
 import '../features/prediction/presentation/widgets/share_result_sheet.dart';
+import '../features/tutorial/domain/tutorial_target.dart';
+import '../features/tutorial/presentation/tutorial_anchors.dart';
 import '../theme.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -115,6 +117,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final anchors = ref.read(tutorialAnchorsProvider);
     final history = ref.watch(predictionControllerProvider).history;
     final items = _applyFilter(history);
     final groups = _groupByMonth(items);
@@ -139,6 +142,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                 child: TextField(
+                  key: anchors.keyFor(TutorialTarget.riwayatCari),
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _query = v),
                   style: TextStyle(color: tone.text, fontSize: 14),
@@ -196,6 +200,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ),
                       const Spacer(),
                       OutlinedButton.icon(
+                        key: anchors.keyFor(TutorialTarget.riwayatFilter),
                         onPressed: () => _openFilter(history),
                         icon: const Icon(Icons.tune_rounded, size: 17),
                         label: Text(
@@ -272,7 +277,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               ),
                               for (var i = 0; i < g.items.length; i++) ...[
                                 if (i > 0) const SizedBox(height: 8),
-                                _HistoryCard(p: g.items[i]),
+                                _HistoryCard(
+                                  key: gi == 0 && i == 0
+                                      ? anchors.keyFor(
+                                          TutorialTarget.riwayatKartu,
+                                        )
+                                      : null,
+                                  p: g.items[i],
+                                ),
                               ],
                             ],
                           );
@@ -288,7 +300,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _HistoryCard extends ConsumerWidget {
-  const _HistoryCard({required this.p});
+  const _HistoryCard({super.key, required this.p});
 
   final Prediction p;
 

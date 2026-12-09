@@ -8,6 +8,8 @@ import '../features/auth/presentation/providers/auth_providers.dart';
 import '../features/prediction/domain/entities/prediction.dart';
 import '../features/prediction/domain/share_text.dart';
 import '../features/prediction/presentation/providers/prediction_providers.dart';
+import '../features/tutorial/domain/tutorial_target.dart';
+import '../features/tutorial/presentation/tutorial_anchors.dart';
 import '../features/tutorial/presentation/tutorial_picker.dart';
 import '../theme.dart';
 
@@ -33,6 +35,9 @@ class HomeScreen extends ConsumerWidget {
         : namaLengkap.split(RegExp(r'\s+')).first;
     final sapaan = nama == null ? _sapaan() : '${_sapaan()}, $nama';
     final terbaru = history.reversed.take(3).toList();
+    // Key stabil untuk panduan: `TutorialOverlay` mengukur posisi widget yang
+    // sedang dijelaskan lewat key ini.
+    final anchors = ref.read(tutorialAnchorsProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -43,57 +48,69 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 28),
             PageIntro(eyebrow: sapaan, title: 'Cari rumah'),
             const SizedBox(height: 20),
-            _BudgetTeaserCard(onTap: () => context.push('/budget')),
-            const SizedBox(height: 12),
-            _PredictionCard(onTap: () => context.push('/prediksi')),
-            SectionHeader(
-              title: 'Terakhir dihitung',
-              topSpace: AppSpace.xl,
-              action: history.isEmpty
-                  ? null
-                  : TextButton(
-                      onPressed: () => context.go('/riwayat'),
-                      child: const Text('Lihat semua'),
-                    ),
+            _BudgetTeaserCard(
+              key: anchors.keyFor(TutorialTarget.kartuBudget),
+              onTap: () => context.push('/budget'),
             ),
-            if (terbaru.isEmpty)
-              AppCard(
-                variant: AppCardVariant.muted,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Belum ada perhitungan',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall?.copyWith(color: tone.text),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Hasil prediksimu akan tersimpan di sini.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: tone.textMuted,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    AppButton(
-                      label: 'Coba prediksi',
-                      variant: AppButtonVariant.outline,
-                      onPressed: () => context.push('/prediksi'),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Column(
+            const SizedBox(height: 12),
+            _PredictionCard(
+              key: anchors.keyFor(TutorialTarget.kartuPrediksi),
+              onTap: () => context.push('/prediksi'),
+            ),
+            KeyedSubtree(
+              key: anchors.keyFor(TutorialTarget.riwayatTerbaru),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < terbaru.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    _RecentRow(prediction: terbaru[i]),
-                  ],
+                  SectionHeader(
+                    title: 'Terakhir dihitung',
+                    topSpace: AppSpace.xl,
+                    action: history.isEmpty
+                        ? null
+                        : TextButton(
+                            onPressed: () => context.go('/riwayat'),
+                            child: const Text('Lihat semua'),
+                          ),
+                  ),
+                  if (terbaru.isEmpty)
+                    AppCard(
+                      variant: AppCardVariant.muted,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Belum ada perhitungan',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleSmall?.copyWith(color: tone.text),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Hasil prediksimu akan tersimpan di sini.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: tone.textMuted, height: 1.5),
+                          ),
+                          const SizedBox(height: 14),
+                          AppButton(
+                            label: 'Coba prediksi',
+                            variant: AppButtonVariant.outline,
+                            onPressed: () => context.push('/prediksi'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (var i = 0; i < terbaru.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          _RecentRow(prediction: terbaru[i]),
+                        ],
+                      ],
+                    ),
                 ],
               ),
+            ),
             const SizedBox(height: 24),
             Text(
               'Estimasi sebagai panduan, bukan penilaian resmi.',
@@ -164,7 +181,7 @@ class _BrandBar extends StatelessWidget {
 /// Kartu fitur budget. Satu-satunya kartu berwarna penuh di Beranda, karena
 /// ini jalur yang paling sering dipakai orang yang belum punya rumah incaran.
 class _BudgetTeaserCard extends StatelessWidget {
-  const _BudgetTeaserCard({required this.onTap});
+  const _BudgetTeaserCard({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
@@ -220,7 +237,7 @@ class _BudgetTeaserCard extends StatelessWidget {
 }
 
 class _PredictionCard extends StatelessWidget {
-  const _PredictionCard({required this.onTap});
+  const _PredictionCard({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
