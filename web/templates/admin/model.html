@@ -39,7 +39,7 @@
     {% if status_kesegaran == 'perlu_retrain' %}
     <a class="button button-secondary button-sm" href="#panduan-retrain">Panduan Retrain &darr;</a>
     {% else %}
-    <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.properti_list') }}">Data Properti &rarr;</a>
+    <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.properti_list') }}">Data properti</a>
     {% endif %}
   </div>
 </section>
@@ -53,7 +53,7 @@
 <section class="kpi-grid" aria-label="Ringkasan metrik model produksi">
   <article class="kpi-card">
     <p class="kpi-label">R&sup2; Regresi (Random Forest)</p>
-    <p class="kpi-value">{{ rf.r2|desimal(4) if metrics_tersedia else '—' }}</p>
+    <p class="kpi-value">{{ rf.r2|desimal(4) if metrics_tersedia else 'Belum ada' }}</p>
     <p class="kpi-meta">
       {% if metrics_tersedia %}
       Baseline Linear Regression: {{ lin.r2|desimal(4) }}
@@ -65,7 +65,7 @@
 
   <article class="kpi-card">
     <p class="kpi-label">MAE Harga (Random Forest)</p>
-    <p class="kpi-value">{{ rf.mae_rupiah|rupiah_pendek if metrics_tersedia else '—' }}</p>
+    <p class="kpi-value">{{ rf.mae_rupiah|rupiah_pendek if metrics_tersedia else 'Belum ada' }}</p>
     <p class="kpi-meta">
       {% if metrics_tersedia %}
       {{ rf.mae_rupiah|rupiah }} (MAE log10: {{ rf.mae_log10|desimal(4) }})
@@ -77,7 +77,7 @@
 
   <article class="kpi-card">
     <p class="kpi-label">Akurasi Klasifikasi Kategori</p>
-    <p class="kpi-value">{{ cls.accuracy|persen(2) if metrics_tersedia else '—' }}</p>
+    <p class="kpi-value">{{ cls.accuracy|persen(2) if metrics_tersedia else 'Belum ada' }}</p>
     <p class="kpi-meta">
       {% if metrics_tersedia %}
       F1-Score {{ cls.f1|persen(2) }} &middot; Murah / Mahal
@@ -89,7 +89,7 @@
 
   <article class="kpi-card">
     <p class="kpi-label">Kota Terevaluasi</p>
-    <p class="kpi-value">{{ city_summary.total_kota|angka if metrics_tersedia else '—' }}</p>
+    <p class="kpi-value">{{ city_summary.total_kota|angka if metrics_tersedia else 'Belum ada' }}</p>
     <p class="kpi-meta">
       {% if metrics_tersedia %}
       {{ city_summary.kota_aman|angka }} kota n &ge; 100 &middot; {{ city_summary.kota_r2_negatif|angka }} kota R&sup2; &lt; 0
@@ -288,20 +288,20 @@
       <dl class="kv-list">
         <div class="kv-row">
           <dt>Mesin Pelatihan</dt>
-          <dd>{{ provenance.mesin or '—' }}</dd>
+          <dd>{{ provenance.mesin or 'Tidak tercatat' }}</dd>
         </div>
         <div class="kv-row">
           <dt>Waktu Pembuatan</dt>
-          <dd>{{ dok.dibuat_pada|tanggal if dok else '—' }}</dd>
+          <dd>{{ dok.dibuat_pada|tanggal if dok else 'Belum ada' }}</dd>
         </div>
         <div class="kv-row">
           <dt>Versi Pustaka</dt>
           <dd class="cell-mono">
-            Python {{ provenance.python or '—' }} &middot;
-            sklearn {{ provenance.sklearn or '—' }} &middot;
-            numpy {{ provenance.numpy or '—' }} &middot;
-            pandas {{ provenance.pandas or '—' }} &middot;
-            joblib {{ provenance.joblib or '—' }}
+            Python {{ provenance.python or 'Tidak tercatat' }} &middot;
+            sklearn {{ provenance.sklearn or 'Tidak tercatat' }} &middot;
+            numpy {{ provenance.numpy or 'Tidak tercatat' }} &middot;
+            pandas {{ provenance.pandas or 'Tidak tercatat' }} &middot;
+            joblib {{ provenance.joblib or 'Tidak tercatat' }}
           </dd>
         </div>
         <div class="kv-row">
@@ -318,7 +318,7 @@
               (seed {{ split.random_state }})
               {% endif %}
             {% else %}
-            —
+            Belum tercatat
             {% endif %}
           </dd>
         </div>
@@ -327,7 +327,7 @@
           <dd>
             {% if provenance.sha256_price_regression %}
             <code class="hash-chip" title="{{ provenance.sha256_price_regression }}">{{ provenance.sha256_price_regression[:16] }}&hellip;</code>
-            {% else %}—{% endif %}
+            {% else %}Tidak tercatat{% endif %}
           </dd>
         </div>
         <div class="kv-row">
@@ -335,7 +335,7 @@
           <dd>
             {% if provenance.sha256_kategori_classifier %}
             <code class="hash-chip" title="{{ provenance.sha256_kategori_classifier }}">{{ provenance.sha256_kategori_classifier[:16] }}&hellip;</code>
-            {% else %}—{% endif %}
+            {% else %}Tidak tercatat{% endif %}
           </dd>
         </div>
         <div class="kv-row">
@@ -343,7 +343,7 @@
           <dd>
             {% if provenance.sha256_meta %}
             <code class="hash-chip" title="{{ provenance.sha256_meta }}">{{ provenance.sha256_meta[:16] }}&hellip;</code>
-            {% else %}—{% endif %}
+            {% else %}Tidak tercatat{% endif %}
           </dd>
         </div>
         <div class="kv-row">
@@ -351,7 +351,7 @@
           <dd>
             {% if provenance.md5_tabel_properti %}
             <code class="hash-chip" title="{{ provenance.md5_tabel_properti }}">{{ provenance.md5_tabel_properti[:16] }}&hellip;</code>
-            {% else %}—{% endif %}
+            {% else %}Tidak tercatat{% endif %}
           </dd>
         </div>
       </dl>

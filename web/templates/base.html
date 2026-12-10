@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Rumah Point{% endblock %}</title>
   <meta name="description" content="{% block description %}Rumah Point memperkirakan harga rumah di Indonesia dari data properti yang bisa diperiksa.{% endblock %}">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23F59E0B'/%3E%3Cpath d='M5 11l7-5.8L19 11v8h-5v-5h-4v5H5z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23F59E0B'/%3E%3Cpath d='M5 11l7-5.8L19 11v8h-5v-5h-4v5H5z' fill='%231c2320'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
 </head>
 <body>
@@ -21,15 +21,16 @@
         </span>
         <span class="brand-text">
           <strong>Rumah Point</strong>
-          <small>Perkiraan harga properti</small>
+          <small>Taksiran harga properti</small>
         </span>
       </a>
 
       <nav class="site-nav" aria-label="Navigasi utama">
         <a href="{{ url_for('landing') }}#cara-kerja">Cara kerja</a>
-        <a href="{{ url_for('dokumentasi') }}"{% if request.endpoint in ('dokumentasi', 'dokumentasi_perbandingan') %} class="is-active" aria-current="page"{% endif %}>Dokumentasi model</a>
+        <a href="{{ url_for('dokumentasi') }}"{% if request.endpoint == 'dokumentasi' %} class="is-active" aria-current="page"{% endif %}>Dokumentasi model</a>
+        <a href="{{ url_for('dokumentasi_perbandingan') }}"{% if request.endpoint == 'dokumentasi_perbandingan' %} class="is-active" aria-current="page"{% endif %}>Perbandingan</a>
         {% if session.get('admin') %}
-          <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} class="is-active" aria-current="page"{% endif %}>Dashboard</a>
+          <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} class="is-active" aria-current="page"{% endif %}>Panel admin</a>
           <a class="nav-cta" href="{{ url_for('logout') }}">Keluar</a>
         {% endif %}
       </nav>
@@ -42,13 +43,16 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <span>&copy; 2026 Rumah Point. PBL Teknik Informatika Polinema.</span>
+      <div>
+        <span>&copy; 2026 Rumah Point. PBL Teknik Informatika Polinema.</span><br>
+        <span>Perkiraan dari model statistik, bukan penilaian resmi atau harga transaksi.</span>
+      </div>
       <span class="footer-links">
         <a href="{{ url_for('dokumentasi') }}">Dokumentasi model</a>
         <a href="{{ url_for('dokumentasi_perbandingan') }}">Perbandingan model</a>
         <a href="{{ url_for('landing') }}#cara-kerja">Cara kerja</a>
         {% if session.get('admin') %}
-        <a href="{{ url_for('index') }}">Dashboard dataset</a>
+        <a href="{{ url_for('index') }}">Panel admin</a>
         {% endif %}
       </span>
     </div>

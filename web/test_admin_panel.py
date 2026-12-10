@@ -32,6 +32,7 @@ ADMIN_ROUTES = (
     "/admin/properti",
     "/admin/riwayat",
     "/admin/pengguna",
+    "/admin/kualitas",
     "/admin/model",
     "/admin/pengaturan",
 )
@@ -119,11 +120,19 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("JWT_SECRET", JWT_SECRET_UJI)
     monkeypatch.setenv("ADMIN_EMAIL", ADMIN_EMAIL)
     monkeypatch.setenv("ADMIN_PASSWORD", ADMIN_PASS)
+    terkirim = []
+
+    def kirim_palsu(email, kode, purpose):
+        terkirim.append({"email": email.lower(), "kode": kode, "purpose": purpose})
+
+    monkeypatch.setattr(webapp, "kirim_kode_email", kirim_palsu)
     con = auth.koneksi(db)
     auth.pastikan_admin(con)
     con.close()
     webapp.app.config.update(TESTING=True)
-    return webapp.app.test_client()
+    c = webapp.app.test_client()
+    c.terkirim = terkirim
+    return c
 
 
 def login_admin(client, email=ADMIN_EMAIL, password=ADMIN_PASS):
@@ -240,7 +249,13 @@ def daftar_user_api(client, username="ratna", email="ratna@example.com", passwor
         json={"username": username, "email": email, "password": password},
     )
     assert r.status_code == 201
-    return r.get_json()
+    kode = next(
+        item["kode"] for item in reversed(client.terkirim)
+        if item["email"] == email.lower()
+    )
+    verif = client.post("/auth/verify-email", json={"email": email, "kode": kode})
+    assert verif.status_code == 200, verif.get_json()
+    return verif.get_json()
 
 
 def _parse_id_desimal(teks: str) -> float:
@@ -388,7 +403,45 @@ def test_dashboard_kpi_dan_render_history_kosong_maupun_terisi(client):
     assert "Belum ada riwayat prediksi" not in html_isi
 
 
-# ------------------------------------------------------------------ 3. Data Properti
+# ------------------------------------------------------------------ 3. Kualitas Data
+
+
+def test_kualitas_data_kosong_bucket_dan_daftar_wilayah_tipis(client):
+    assert login_admin(client).status_code == 302
+
+    r_kosong = client.get("/admin/kualitas")
+    assert r_kosong.status_code == 200
+    assert "Belum ada data untuk diukur" in r_kosong.get_data(as_text=True)
+
+    for i in range(105):
+        tambah_properti_db(
+            webapp.DB,
+            kota="Surabaya",
+            harga=400_000_000 + i * 1_000_000,
+            kategori_harga="Murah" if i < 52 else "Mahal",
+        )
+    for i in range(5):
+        tambah_properti_db(
+            webapp.DB,
+            kota="Bekasi",
+            harga=350_000_000 + i * 10_000_000,
+            kategori_harga="Murah",
+            luas_bangunan=None if i == 0 else 80.0,
+        )
+
+    r = client.get("/admin/kualitas")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "1 wilayah tipis" in html
+
+    rows = parse_data_table_rows(html)
+    assert len(rows) == 1
+    assert rows[0][0] == "Bekasi"
+    assert rows[0][1] == "5"
+    assert rows[0][2] == "95"
+
+
+# ------------------------------------------------------------------ 4. Data Properti
 
 
 def test_properti_filter_dan_paginasi_serta_clamping(client):

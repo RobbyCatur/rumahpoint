@@ -1,117 +1,166 @@
 {% extends "base.html" %}
-{% block title %}Rumah Point | Perkiraan Harga Rumah Berbasis Data{% endblock %}
-{% block description %}Dapatkan gambaran harga rumah dan kategori harga berdasarkan data properti, luas, jumlah kamar, kondisi, dan lokasi di Indonesia.{% endblock %}
+{% block title %}Rumah Point | Taksiran Harga Rumah dari Data Properti{% endblock %}
+{% block description %}Masukkan luas, kamar, kondisi, dan lokasi. Rumah Point memperkirakan harga rumah dan menandai kategori Murah atau Mahal di kota yang sama.{% endblock %}
 
 {% block content %}
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="kicker">Gambaran harga rumah berbasis data</p>
-      <h1>Pahami perkiraan harga rumah dengan lebih terarah.</h1>
-      <p class="hero-lead">Rumah Point menggunakan luas tanah dan bangunan, jumlah kamar, kondisi, serta lokasi untuk memperkirakan harga dan kategori relatif di kota yang dipilih.</p>
-      <ul class="hero-points" aria-label="Informasi yang digunakan">
-        <li>Luas rumah</li>
+      <p class="kicker">Taksiran harga rumah · Random Forest</p>
+      <h1>Harga rumah, dibaca dari data yang bisa Anda periksa.</h1>
+      <p class="hero-lead">Isi luas tanah dan bangunan, jumlah kamar, kondisi, dan lokasi. Model memperkirakan harga dalam Rupiah, lalu menandai apakah angka itu tergolong Murah atau Mahal dibanding harga tengah di kota yang sama.</p>
+      <ul class="hero-points" aria-label="Informasi yang dipakai model">
+        <li>Luas tanah dan bangunan</li>
         <li>Jumlah kamar</li>
         <li>Kondisi bangunan</li>
-        <li>Lokasi</li>
+        <li>Kabupaten atau kota</li>
       </ul>
       <div class="hero-actions">
-        <a class="button button-primary" href="{{ url_for('dokumentasi') }}">Pelajari model</a>
-        <a class="text-link" href="#cara-kerja">Cara kerjanya</a>
+        <a class="button button-primary" href="{{ url_for('dokumentasi') }}">Baca dokumentasi model</a>
+        <a class="text-link" href="#cara-kerja">Lihat cara kerja</a>
       </div>
-      <p class="hero-note">Hasil adalah perkiraan awal, bukan penilaian resmi atau harga transaksi.</p>
+      <p class="hero-note">Hasil adalah perkiraan awal dari model statistik. Bukan penilaian resmi, harga transaksi, atau nasihat investasi.</p>
     </div>
 
     <aside class="snapshot" aria-labelledby="snapshot-title">
       <div class="snapshot-top">
-        <p>Ringkasan model</p>
-        {% if fakta %}<span class="status-badge">Tersedia</span>{% endif %}
+        <p>Lembar ringkasan model</p>
+        {% if fakta %}<span class="status-badge">Diuji {{ fakta.uji|angka }} baris</span>{% endif %}
       </div>
-      <h2 id="snapshot-title">Dua model Random Forest</h2>
+      <h2 id="snapshot-title">Dua Random Forest, dua jawaban.</h2>
       {% if fakta %}
-      <p>Satu model memperkirakan harga; satu lagi mengelompokkan harga sebagai Murah atau Mahal dibandingkan harga tengah di kota yang sama.</p>
+      <p>Satu model memperkirakan harga. Satu model mengelompokkan harga sebagai Murah atau Mahal relatif terhadap median kota.</p>
       <dl class="snapshot-grid">
         <div>
-          <dt>Akurasi kategori</dt>
+          <dt>Akurasi kategori Murah/Mahal</dt>
           <dd>{{ fakta.akurasi|persen(2) }}</dd>
         </div>
         <div>
-          <dt>R² harga (log10)</dt>
+          <dt>R&sup2; harga (skala log10)</dt>
           <dd>{{ fakta.r2|desimal(4) }}</dd>
         </div>
         <div>
-          <dt>Rata-rata selisih harga</dt>
+          <dt>Rata-rata selisih perkiraan</dt>
           <dd>{{ fakta.mae_rupiah|rupiah_pendek }}</dd>
         </div>
         <div>
-          <dt>Wilayah dengan data memadai</dt>
-          <dd>{{ fakta.aman }}/{{ fakta.entitas }}</dd>
+          <dt>Wilayah dengan 100 data atau lebih</dt>
+          <dd>{{ fakta.aman }} dari {{ fakta.entitas }}</dd>
         </div>
       </dl>
-      <p class="snapshot-note">Diukur pada {{ fakta.uji|angka }} data uji yang tidak dipakai saat pelatihan. <a href="{{ url_for('dokumentasi') }}#evaluasi">Lihat cara membaca hasilnya</a>.</p>
+      <p class="snapshot-note">Angka diukur pada data uji yang tidak dipakai saat pelatihan. <a href="{{ url_for('dokumentasi') }}#evaluasi">Cara membaca angka ini</a>.</p>
       {% else %}
-      <p>Ringkasan performa belum tersedia. Dokumentasi model akan menampilkan hasilnya setelah laporan dibuat.</p>
+      <p>Ringkasan performa belum tersedia. Jalankan <code>ml/laporan.py</code> agar halaman ini menampilkan hasil pengujian terbaru.</p>
       {% endif %}
     </aside>
   </div>
 </section>
 
 <section class="section" id="cara-kerja">
-  <div class="wrap">
+  <div class="wrap section-split">
     <div class="section-head">
       <p class="kicker">Cara kerja</p>
-      <h2>Dari detail rumah menjadi gambaran harga.</h2>
-      <p class="section-lead">Ikuti tiga langkah sederhana untuk memahami hasil dan konteksnya.</p>
+      <h2>Dari detail rumah menjadi satu angka dan satu kategori.</h2>
+      <p class="section-lead">Prediksi berjalan langsung dari aplikasi Android ke layanan model. Panel web memegang data latih dan riwayat, bukan perhitungan prediksi.</p>
     </div>
     <ol class="steps">
       <li class="step">
-        <span class="step-number">1</span>
-        <h3>Masukkan detail properti</h3>
-        <p>Isi luas tanah dan bangunan, jumlah kamar, kondisi bangunan, serta kabupaten atau kota.</p>
+        <span class="step-number" aria-hidden="true">01</span>
+        <div>
+          <h3>Isi detail rumah</h3>
+          <p>Luas tanah, luas bangunan, jumlah kamar tidur dan kamar mandi, kondisi Baru atau Bekas, lalu pilih kabupaten atau kota.</p>
+        </div>
       </li>
       <li class="step">
-        <span class="step-number">2</span>
-        <h3>Model mengolah data</h3>
-        <p>Model Random Forest menganalisis informasi yang diberikan untuk memperkirakan harga dan kategori harga.</p>
+        <span class="step-number" aria-hidden="true">02</span>
+        <div>
+          <h3>Aplikasi memanggil layanan model</h3>
+          <p>Data dikirim ke layanan prediksi. Model mengubah masukan menjadi fitur yang sama dengan saat pelatihan, termasuk pengisian luas bangunan yang kosong dengan nilai median.</p>
+        </div>
       </li>
       <li class="step">
-        <span class="step-number">3</span>
-        <h3>Pahami hasilnya</h3>
-        <p>Lihat perkiraan dalam Rupiah, kategori harga, dan catatan tentang ketersediaan data di wilayah tersebut.</p>
+        <span class="step-number" aria-hidden="true">03</span>
+        <div>
+          <h3>Anda menerima dua hasil</h3>
+          <p>Perkiraan harga dalam Rupiah dan kategori Murah atau Mahal. Bila wilayah itu punya kurang dari 100 data, hasil disertai peringatan cakupan.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step-number" aria-hidden="true">04</span>
+        <div>
+          <h3>Simpan dan buka lagi</h3>
+          <p>Hasil masuk ke riwayat akun Anda. Riwayat bisa difilter menurut kategori, bulan, dan lokasi saat ingin membandingkan beberapa perkiraan.</p>
+        </div>
       </li>
     </ol>
   </div>
 </section>
 
 <section class="section section--surface" id="evaluasi">
-  <div class="wrap">
+  <div class="wrap section-split">
     <div class="section-head">
-      <p class="kicker">Performa</p>
-      <h2>Hasil pengujian, disajikan terbuka.</h2>
-      <p class="section-lead">Angka ini berasal dari data yang tidak digunakan saat pelatihan. Hasil tetap dapat berbeda untuk setiap wilayah dan kondisi rumah.</p>
+      <p class="kicker">Seberapa dekat perkiraannya</p>
+      <h2>Angka uji, termasuk yang tidak enak dilihat.</h2>
+      {% if fakta %}
+      <p class="section-lead">Model diuji pada {{ fakta.uji|angka }} baris yang tidak dipakai saat pelatihan. Setengah perkiraan meleset tidak lebih dari {{ fakta.p50|desimal(2) }}&times; harga aktual, tetapi sebagian tetap jauh.</p>
+      <p class="stat-note">Rentang &plusmn;25% yang tampil di aplikasi hanya menutupi {{ fakta.pita|desimal(2) }}% harga aktual. Untuk mencakup 90% diperlukan rentang sekitar 2&times;. <a href="{{ url_for('dokumentasi') }}#evaluasi">Lihat grafik dan metodenya</a>.</p>
+      {% else %}
+      <p class="section-lead">Ringkasan evaluasi belum tersedia.</p>
+      {% endif %}
     </div>
+
     {% if fakta %}
-    <dl class="stat-grid">
-      <div class="stat">
-        <dt>Separuh perkiraan</dt>
-        <dd>&le; {{ fakta.p50|desimal(2) }}&times;</dd>
+    {% set p50_pos = ((fakta.p50 - 1) / 2 * 100)|round(1) %}
+    {% set p75_pos = (((fakta.p75 or fakta.p50) - 1) / 2 * 100)|round(1) %}
+    {% set p90_pos = ((fakta.p90 - 1) / 2 * 100)|round(1) %}
+    <div class="accuracy-panel">
+      <div class="accuracy-top">
+        <strong>&le; {{ fakta.p50|desimal(2) }}&times;</strong>
+        <span>Selisih tengah antara perkiraan dan harga aktual pada data uji.</span>
       </div>
-      <div class="stat">
-        <dt>9 dari 10 prediksi</dt>
-        <dd>&le; {{ fakta.p90|desimal(2) }}&times;</dd>
+
+      <div class="band" role="img" aria-label="Pada 1,18 kali meleset 50 persen prediksi, 1,47 kali 75 persen, dan 2,08 kali 90 persen. Sumbu dari 1 sampai 3 kali.">
+        <div class="band-track">
+          <span class="band-fill" style="width: {{ p90_pos }}%;"></span>
+          <span class="band-marker" style="left: {{ p50_pos }}%;">
+            <span class="band-label">50% &middot; {{ fakta.p50|desimal(2) }}&times;</span>
+            <span class="band-pin"></span>
+          </span>
+          <span class="band-marker" style="left: {{ p75_pos }}%;">
+            <span class="band-label">75% &middot; {{ fakta.p75|desimal(2) }}&times;</span>
+            <span class="band-pin"></span>
+          </span>
+          <span class="band-marker" style="left: {{ p90_pos }}%;">
+            <span class="band-label">90% &middot; {{ fakta.p90|desimal(2) }}&times;</span>
+            <span class="band-pin"></span>
+          </span>
+        </div>
+        <div class="band-scale" aria-hidden="true">
+          <span>1&times;</span>
+          <span>2&times;</span>
+          <span>3&times;</span>
+        </div>
       </div>
-      <div class="stat">
-        <dt>Harga aktual dalam rentang &plusmn;25%</dt>
-        <dd>{{ fakta.pita|desimal(2) }}%</dd>
-      </div>
-      <div class="stat">
-        <dt>Wilayah dengan minimal 100 data</dt>
-        <dd>{{ fakta.aman }} dari {{ fakta.entitas }}</dd>
-      </div>
-    </dl>
-    <p class="stat-note">Angka pengali menunjukkan jarak perkiraan dari harga aktual; bukan rentang jaminan. <a href="{{ url_for('dokumentasi') }}#evaluasi">Pelajari metode dan grafik pengujian</a>.</p>
-    {% else %}
-    <p class="section-lead">Ringkasan evaluasi belum tersedia.</p>
+
+      <dl class="stat-grid" aria-label="Ringkasan galat pengujian">
+        <div class="stat">
+          <dt>Meleset lebih dari 3&times;</dt>
+          <dd>{{ fakta.lebih_3x|desimal(2) }}%</dd>
+        </div>
+        <div class="stat">
+          <dt>Harga aktual dalam &plusmn;25%</dt>
+          <dd>{{ fakta.pita|desimal(2) }}%</dd>
+        </div>
+        <div class="stat">
+          <dt>Akurasi kategori Murah/Mahal</dt>
+          <dd>{{ fakta.akurasi|persen(2) }}</dd>
+        </div>
+        <div class="stat">
+          <dt>Rata-rata selisih perkiraan</dt>
+          <dd>{{ fakta.mae_rupiah|rupiah_pendek }}</dd>
+        </div>
+      </dl>
+    </div>
     {% endif %}
   </div>
 </section>
@@ -119,55 +168,60 @@
 <section class="section" id="data">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">Data</p>
-      <h2>Data dari enam sumber, diproses dengan aturan yang konsisten.</h2>
-      <p class="section-lead">Sebelum digunakan untuk melatih model, data properti diperiksa dan dibersihkan.</p>
+      <p class="kicker">Data latih</p>
+      <h2>Enam sumber, satu aturan pembersihan.</h2>
+      {% if fakta %}
+      <p class="section-lead">Dari {{ fakta.baris_mentah|angka }} baris yang terkumpul, {{ fakta.baris_latih|angka }} dipakai melatih model. {{ fakta.baris_dibuang|angka }} baris dibuang karena harga per meter tidak masuk akal atau luas tanah di bawah 10 m&sup2;.</p>
+      {% endif %}
     </div>
+
     <div class="split-layout">
       <div>
         {% if fakta %}
-        <p>Dari {{ fakta.baris_mentah|angka }} baris yang terkumpul, {{ fakta.baris_latih|angka }} lolos penyaringan dan digunakan untuk melatih model. Data tersebut mencakup {{ fakta.nama_lokasi }} kota.</p>
-        <ul class="data-list">
+        {% set maks = (fakta.sumber|map(attribute='baris')|max) or 1 %}
+        <ul class="data-list" aria-label="Jumlah baris per sumber">
           {% for s in fakta.sumber %}
           <li class="data-row">
             <span>{{ s.sumber }}</span>
-            <strong>{{ s.baris|angka }}</strong>
+            <span class="source-meter" aria-hidden="true"><span style="width: {{ (s.baris / maks * 100)|round(1) }}%;"></span></span>
+            <strong>{{ s.baris|angka }} baris</strong>
           </li>
           {% endfor %}
         </ul>
+        <p class="stat-note">Baris yang tampil sudah melewati penyaringan. Rincian lisensi dan sumber ada di <a href="{{ url_for('dokumentasi') }}#data">bagian data dokumentasi</a>.</p>
         {% else %}
-        <p>Data sumber belum tersedia.</p>
+        <p class="section-lead">Data sumber belum tersedia.</p>
         {% endif %}
-        <p class="stat-note">Jumlah per sumber dihitung setelah penyaringan. <a href="{{ url_for('dokumentasi') }}#data">Lihat sumber, lisensi, dan proses pembersihan</a>.</p>
       </div>
+
       <aside class="panel">
-        <h2>Transparansi model</h2>
+        <h2>Yang bisa Anda periksa sendiri</h2>
         <ul class="panel-list">
-          <li>Alasan pemilihan Random Forest</li>
-          <li>Perbandingan model regresi dan klasifikasi</li>
-          <li>Visualisasi data dan galat</li>
-          <li>Hash artefak model dan versi pustaka</li>
-          <li>Langkah regenerasi dokumen</li>
+          <li>Alasan Random Forest dipilih, beserta lima model pembanding</li>
+          <li>Langkah praproses: skala log10, imputasi, dan penyaringan outlier</li>
+          <li>Sebaran galat dan matriks konfusi</li>
+          <li>Hash artefak model serta versi pustaka yang dipakai</li>
+          <li>Perintah untuk membangun ulang laporan</li>
         </ul>
-        <p class="panel-note">Angka dan grafik disajikan dari berkas laporan agar dapat diperiksa ulang.</p>
+        <p class="panel-note">Halaman dokumentasi dibangun dari berkas JSON dan SVG statis. Panel web tidak melatih model.</p>
       </aside>
     </div>
   </div>
 </section>
 
-<section class="section">
+<section class="section section--surface">
   <div class="wrap closing-grid">
     <div class="closing-card">
       <p class="kicker">Dokumentasi model</p>
-      <h2>Lihat bagaimana model menghasilkan perkiraan.</h2>
-      <p>Pelajari data, proses pengolahan, hasil pengujian, dan batasan model sebelum menggunakan estimasinya.</p>
-      <a class="button button-primary" href="{{ url_for('dokumentasi') }}">Baca dokumentasi model</a>
+      <h2>Periksa angkanya sebelum memakai hasilnya.</h2>
+      <p>Halaman dokumentasi memuat data, praproses, hasil pengujian, dan batasan model. Halaman perbandingan menampilkan lima model yang diuji dengan aturan yang sama.</p>
+      <a class="button button-primary" href="{{ url_for('dokumentasi') }}">Buka dokumentasi model</a>
     </div>
     <div class="closing-card">
       <p class="kicker">Aplikasi Android</p>
-      <span class="chip">Versi pengujian</span>
-      <h2>Pengembangan aplikasi mobile.</h2>
-      <p>Aplikasi Android saat ini digunakan untuk pengujian internal. Build untuk publik belum tersedia.</p>
+      <span class="status-badge">Versi pengujian</span>
+      <h2>Form prediksi ada di aplikasi.</h2>
+      <p>Form, hasil, dan riwayat berada di aplikasi Android. Build publik belum tersedia; aplikasi ini dipakai untuk pengujian internal.</p>
     </div>
   </div>
 </section>
