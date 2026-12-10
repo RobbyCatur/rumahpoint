@@ -120,19 +120,19 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("JWT_SECRET", JWT_SECRET_UJI)
     monkeypatch.setenv("ADMIN_EMAIL", ADMIN_EMAIL)
     monkeypatch.setenv("ADMIN_PASSWORD", ADMIN_PASS)
-    terkirim = []
-
+    # Registrasi wajib verifikasi email sejak commit sync. Jangan kirim SMTP
+    # nyata dari pengujian panel; tangkap kodenya agar tes bisa verifikasi.
+    terkirim = {}
     def kirim_palsu(email, kode, purpose):
-        terkirim.append({"email": email.lower(), "kode": kode, "purpose": purpose})
-
+        terkirim[email.lower()] = kode
     monkeypatch.setattr(webapp, "kirim_kode_email", kirim_palsu)
     con = auth.koneksi(db)
     auth.pastikan_admin(con)
     con.close()
     webapp.app.config.update(TESTING=True)
-    c = webapp.app.test_client()
-    c.terkirim = terkirim
-    return c
+    client = webapp.app.test_client()
+    client.kode_email = terkirim
+    return client
 
 
 def login_admin(client, email=ADMIN_EMAIL, password=ADMIN_PASS):
@@ -249,10 +249,7 @@ def daftar_user_api(client, username="ratna", email="ratna@example.com", passwor
         json={"username": username, "email": email, "password": password},
     )
     assert r.status_code == 201
-    kode = next(
-        item["kode"] for item in reversed(client.terkirim)
-        if item["email"] == email.lower()
-    )
+    kode = client.kode_email[email.lower()]
     verif = client.post("/auth/verify-email", json={"email": email, "kode": kode})
     assert verif.status_code == 200, verif.get_json()
     return verif.get_json()
