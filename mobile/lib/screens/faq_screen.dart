@@ -53,6 +53,20 @@ class FaqScreen extends StatelessWidget {
           'Nilai yang belum diisi dilengkapi dari nilai tipikal kota. '
           'Rekomendasi ini berupa perkiraan spesifikasi rumah.',
     ),
+    (
+      q: 'Bagaimana cara membuat akun atau masuk ke RumahPoint?',
+      a:
+          'Anda dapat mendaftar dengan username, alamat email, dan kata sandi (minimal 8 karakter), '
+          'lalu memasukkan kode verifikasi 6 digit yang dikirim ke email Anda. '
+          'Pada aplikasi Android, Anda juga bisa masuk menggunakan akun Google melalui tombol Masuk dengan Google.',
+    ),
+    (
+      q: 'Bagaimana jika saya lupa kata sandi atau masuk dengan Google?',
+      a:
+          'Gunakan tombol Lupa kata sandi? di layar masuk untuk meminta kode atur ulang ke email dan menyetel sandi baru. '
+          'Fitur Ganti sandi di Informasi pribadi berlaku bagi akun email dan kata sandi; setelah sandi diubah, seluruh sesi di perangkat lain dicabut otomatis. '
+          'Akun yang dibuat via Google Sign-In menggunakan autentikasi Google dan dapat memakai fitur Lupa kata sandi bila ingin menambahkan kata sandi.',
+    ),
   ];
 
   @override

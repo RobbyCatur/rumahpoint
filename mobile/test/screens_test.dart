@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rumahpoint/core/failures.dart';
 import 'package:rumahpoint/features/auth/presentation/providers/auth_providers.dart';
@@ -11,8 +12,10 @@ import 'package:rumahpoint/features/prediction/presentation/controllers/predicti
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
 import 'package:rumahpoint/features/user/domain/repositories/user_repository.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
+import 'package:rumahpoint/features/user/presentation/screens/help_regulation_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/personal_info_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/profile_screen.dart';
+import 'package:rumahpoint/features/user/presentation/screens/settings_screen.dart';
 import 'package:rumahpoint/screens/history_screen.dart';
 import 'package:rumahpoint/screens/result_screen.dart';
 
@@ -204,7 +207,7 @@ void main() {
   });
 
   testWidgets(
-    'ProfileScreen membuka informasi pribadi dari kartu akun dan menu',
+    'ProfileScreen menyisakan kartu profil ke informasi pribadi, Bantuan dan ketentuan, pengaturan di AppBar, serta tombol keluar',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -225,7 +228,20 @@ void main() {
       expect(find.text('Budi Santoso'), findsOneWidget);
       expect(find.text('budi@rumahpoint.id'), findsOneWidget);
 
-      // Seluruh kartu akun membuka informasi pribadi, termasuk nama dan email.
+      // Item grup Akun dan menu Panduan aplikasi sudah dihapus.
+      expect(find.text('Akun'), findsNothing);
+      expect(find.text('Informasi pribadi'), findsNothing);
+      expect(find.text('Preferensi wilayah'), findsNothing);
+      expect(find.text('Pengaturan aplikasi'), findsNothing);
+      expect(find.text('Panduan aplikasi'), findsNothing);
+
+      // Tombol pengaturan di AppBar dan tombol keluar tetap tersedia.
+      expect(find.byTooltip('Pengaturan aplikasi'), findsOneWidget);
+      expect(find.text('Keluar dari akun'), findsOneWidget);
+      expect(find.text('Bantuan'), findsOneWidget);
+      expect(find.text('Bantuan dan ketentuan'), findsOneWidget);
+
+      // Seluruh kartu profil membuka informasi pribadi, termasuk nama dan email.
       await tester.tap(find.text('Budi Santoso'));
       await tester.pumpAndSettle();
       expect(find.byType(PersonalInfoScreen), findsOneWidget);
@@ -246,13 +262,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Informasi pribadi'));
-      await tester.tap(find.text('Informasi pribadi'));
+      // Menu 'Bantuan dan ketentuan' membuka HelpRegulationScreen.
+      await tester.ensureVisible(find.text('Bantuan dan ketentuan'));
+      await tester.tap(find.text('Bantuan dan ketentuan'));
       await tester.pumpAndSettle();
-      expect(find.byType(PersonalInfoScreen), findsOneWidget);
-      expect(find.text('Budi Santoso'), findsOneWidget);
-      expect(find.text('budi@rumahpoint.id'), findsOneWidget);
-      expect(find.text('Ganti sandi'), findsOneWidget);
+      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+
+      // Ikon roda gigi di AppBar membuka SettingsScreen.
+      await tester.tap(find.byTooltip('Pengaturan aplikasi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SettingsScreen dapat mengubah gpsPriorityProvider dan tidak menampilkan Wilayah default',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(gpsPriorityProvider), isFalse);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Wilayah default'), findsNothing);
+
+      final gpsToggle = find.byType(Switch);
+      expect(gpsToggle, findsOneWidget);
+
+      await tester.tap(gpsToggle);
+      await tester.pumpAndSettle();
+
+      expect(container.read(gpsPriorityProvider), isTrue);
     },
   );
 }

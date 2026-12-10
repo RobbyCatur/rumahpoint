@@ -17,6 +17,6 @@ enum TutorialTarget {
 
   // Profil
   profilInfoPribadi,
-  profilPanduan,
+  profilPengaturan,
   profilBantuan,
 }

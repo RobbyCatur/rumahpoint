@@ -21,11 +21,11 @@ class WilayahPreferenceController extends StateNotifier<KabupatenKota?> {
 
   Future<void> _muat() async {
     final tersimpan = await _repository.baca();
-    if (tersimpan == null) return;
+    if (!mounted || tersimpan == null || state != null) return;
     final ketemu = await _cari(tersimpan.nama, tersimpan.provinsi);
     // Nama tidak dikenal lagi (data wilayah diperbarui) → biarkan null,
     // Beranda akan jatuh ke deteksi GPS seperti biasa.
-    if (ketemu != null) state = ketemu;
+    if (mounted && state == null && ketemu != null) state = ketemu;
   }
 
   /// Simpan preferensi. State diubah lebih dulu supaya layar lain langsung

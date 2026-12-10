@@ -78,24 +78,26 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
   TutorialPage.profil: [
     TutorialStep(
       icon: Icons.person_outline_rounded,
-      title: 'Kelola akun',
+      title: 'Kelola profil',
       message:
-          'Buka Informasi pribadi untuk melihat data akun, mengganti foto, '
-          'dan memperbarui sandi.',
+          'Ketuk kartu profil di atas untuk melihat data akun, mengganti '
+          'foto, dan memperbarui sandi.',
       target: TutorialTarget.profilInfoPribadi,
     ),
     TutorialStep(
-      icon: Icons.tips_and_updates_outlined,
-      title: 'Putar ulang panduan',
+      icon: Icons.settings_outlined,
+      title: 'Atur tema dan GPS',
       message:
-          'Panduan tiap halaman bisa diputar lagi kapan saja lewat menu ini.',
-      target: TutorialTarget.profilPanduan,
+          'Buka ikon pengaturan di kanan atas untuk mengganti tema aplikasi '
+          'dan mengatur prioritas lokasi GPS.',
+      target: TutorialTarget.profilPengaturan,
     ),
     TutorialStep(
       icon: Icons.help_outline_rounded,
       title: 'Bantuan dan ketentuan',
       message:
-          'Baca FAQ, kebijakan privasi, dan disclaimer lewat menu ini.',
+          'Buka Bantuan dan ketentuan untuk membaca pertanyaan umum, kontak, '
+          'dan kebijakan aplikasi.',
       target: TutorialTarget.profilBantuan,
     ),
   ],

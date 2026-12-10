@@ -16,7 +16,8 @@ class DisclaimerScreen extends StatelessWidget {
           'Sisa 49% dipengaruhi faktor yang belum tercakup dalam dataset seperti kondisi fisik '
           'bangunan, akses jalan, dan faktor lokal spesifik. '
           'Angka tersebut rata-rata seluruh wilayah: pada kabupaten/kota yang data latihnya masih sedikit, '
-          'galat estimasi membesar dan aplikasi menandainya dengan peringatan.',
+          'galat estimasi membesar dan aplikasi menandainya dengan peringatan. '
+          'Batas estimasi yang sama juga berlaku pada fitur Cari dari budget, yang menyusun perkiraan spesifikasi rumah dari profil data historis kota.',
     ),
     (
       title: 'Keterbatasan Geografis',
@@ -83,13 +84,28 @@ class DisclaimerScreen extends StatelessWidget {
             'Lakukan due diligence dan cek legalitas dokumen properti.',
           ])
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                tip,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: tone.textMuted,
-                  height: 1.6,
-                ),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '•  ',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: tone.accent,
+                      fontWeight: FontWeight.w700,
+                      height: 1.6,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      tip,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: tone.textMuted,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 32),

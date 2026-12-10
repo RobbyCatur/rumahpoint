@@ -7,23 +7,27 @@ class UserModel extends User {
     required super.nama,
     required super.email,
     super.avatarBase64,
+    super.id,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> j) => UserModel(
-        nama: (j['nama'] ?? j['username'] ?? '').toString(),
-        email: (j['email'] ?? '').toString(),
-        avatarBase64: j['avatarBase64']?.toString(),
-      );
+    id: j['id']?.toString(),
+    nama: (j['nama'] ?? j['username'] ?? '').toString(),
+    email: (j['email'] ?? '').toString(),
+    avatarBase64: j['avatarBase64']?.toString(),
+  );
 
   /// Profil dari `/auth/*` memakai `username` sebagai nama tampilan.
   factory UserModel.fromAuthJson(Map<String, dynamic> j) => UserModel(
-        nama: (j['username'] ?? j['nama'] ?? '').toString(),
-        email: (j['email'] ?? '').toString(),
-      );
+    id: j['id']?.toString(),
+    nama: (j['username'] ?? j['nama'] ?? '').toString(),
+    email: (j['email'] ?? '').toString(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'nama': nama,
-        'email': email,
-        'avatarBase64': avatarBase64,
-      };
+    'id': id,
+    'nama': nama,
+    'email': email,
+    'avatarBase64': avatarBase64,
+  };
 }

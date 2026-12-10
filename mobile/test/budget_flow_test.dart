@@ -147,10 +147,8 @@ Future<void> _openBudget(
     'rp_tutorial_v2_profil': true,
     if (smallDark) 'rp_theme_mode_v2': 'dark',
     if (savedLocation)
-      'rp_preferensi_wilayah': jsonEncode({
-        'nama': 'Bekasi',
-        'provinsi': 'Jawa Barat',
-      }),
+      'rp_preferensi_wilayah_account_email:YnVkaUBydW1haHBvaW50Lmlk':
+          jsonEncode({'nama': 'Bekasi', 'provinsi': 'Jawa Barat'}),
   });
   await pumpAplikasi(
     tester,
