@@ -340,6 +340,7 @@ def landing_fakta(dok):
         "mae_rupiah": ringkasan.get("metrik_produksi_bersih", {}).get("mae_rupiah"),
         "akurasi": ringkasan.get("klasifikasi_bersih", {}).get("accuracy"),
         "p50": galat.get("p50"),
+        "p75": galat.get("p75"),
         "p90": galat.get("p90"),
         "pita": galat.get("pita_25_persen_tertutup"),
         "lebih_3x": galat.get("persen_lebih_3x"),
