@@ -148,7 +148,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             PageIntro(
               title: _isLogin ? 'Selamat Datang' : 'Buat Akun Baru',
               subtitle: _isLogin
-                  ? null
+                  ? 'Masuk/Daftar untuk mulai memprediksi harga rumah sesuai budget'
                   : 'Verifikasi email untuk mengaktifkan akun.',
             ),
             const SizedBox(height: 24),
