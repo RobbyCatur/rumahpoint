@@ -583,8 +583,9 @@ def login_required(view):
     """
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if session.get("admin"):
-            if panel_aktif(session["admin"].get("id")):
+        admin_id = id_admin_sesi()
+        if admin_id is not None:
+            if panel_aktif(admin_id):
                 return view(*args, **kwargs)
             session.clear()
             if request.path.startswith("/api/"):
@@ -604,7 +605,8 @@ def admin_required(view):
     """Endpoint JSON khusus admin: 401 bila identitas tidak dikenal, 403 bila bukan admin."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if session.get("admin") and panel_aktif(session["admin"].get("id")):
+        admin_id = id_admin_sesi()
+        if admin_id is not None and panel_aktif(admin_id):
             return view(*args, **kwargs)
         klaim = klaim_access()
         if not klaim:
@@ -686,6 +688,21 @@ def panel_aktif(user_id):
     return baris is not None
 
 
+def id_admin_sesi():
+    """ID admin dari sesi cookie panel.
+
+    Versi panel lama menyimpan `session["admin"] = True` (boolean). Kode baru
+    mengharapkan dict ber-`id`; nilai non-dict dibuang dan sesi dikosongkan
+    supaya user diarahkan login ulang, bukan jatuh ke AttributeError.
+    """
+    nilai = session.get("admin")
+    if isinstance(nilai, dict):
+        return nilai.get("id")
+    if nilai is not None:
+        session.clear()
+    return None
+
+
 def kena_batas(con, kunci, batas, pesan):
     """None bila masih boleh; respons 429 + Retry-After bila batas tercapai."""
     maks, jendela = batas
@@ -725,7 +742,7 @@ def id_admin():
     """ID pemanggil admin, baik lewat Bearer maupun sesi cookie panel."""
     if getattr(g, "user", None):
         return int(g.user["sub"])
-    return (session.get("admin") or {}).get("id")
+    return id_admin_sesi()
 
 
 def required_fields(payload):
