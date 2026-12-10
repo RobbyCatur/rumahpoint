@@ -39,8 +39,7 @@ class OnboardingScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'Temukan gambaran rumah sesuai budget dan cek perkiraan '
-              'harganya sebelum mengambil keputusan.',
+              'Cari rumah sesuai budget dan lihat estimasi harganya.',
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: tone.textSoft,
                 height: 1.5,
@@ -50,17 +49,13 @@ class OnboardingScreen extends StatelessWidget {
             const _FeatureTile(
               icon: Icons.payments_outlined,
               title: 'Mulai dari budget',
-              description:
-                  'Pilih lokasi dan budget untuk melihat perkiraan '
-                  'harga beserta spesifikasi rumah.',
+              description: 'Pilih lokasi dan budget untuk melihat rekomendasi.',
             ),
             const SizedBox(height: 12),
             const _FeatureTile(
               icon: Icons.calculate_outlined,
               title: 'Prediksi harga properti',
-              description:
-                  'Isi luas dan jumlah kamar untuk menghitung '
-                  'estimasi harga rumah yang kamu incar.',
+              description: 'Isi luas dan jumlah kamar untuk estimasi harga.',
             ),
             const SizedBox(height: 18),
             Row(
@@ -70,8 +65,7 @@ class OnboardingScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Riwayat prediksi tersimpan di perangkat agar mudah '
-                    'dibandingkan kembali.',
+                    'Riwayat prediksi tersimpan di perangkat.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: tone.textMuted,
                       height: 1.5,
@@ -88,7 +82,7 @@ class OnboardingScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Masuk atau buat akun untuk mulai.',
+              'Masuk atau daftar untuk mulai.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),
