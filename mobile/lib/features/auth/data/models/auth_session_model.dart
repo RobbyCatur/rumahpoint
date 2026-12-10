@@ -46,18 +46,15 @@ class AuthSessionModel extends AuthSession {
       familyId: json['family_id']?.toString() ?? '',
       accessExpiresAt:
           DateTime.tryParse(json['access_expires_at']?.toString() ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
     );
   }
 
   Map<String, dynamic> toStorageJson() => {
-        'user': UserModel(
-          nama: user.nama,
-          email: user.email,
-        ).toJson(),
-        'access_token': accessToken,
-        'refresh_token': refreshToken,
-        'family_id': familyId,
-        'access_expires_at': accessExpiresAt.toUtc().toIso8601String(),
-      };
+    'user': UserModel(id: user.id, nama: user.nama, email: user.email).toJson(),
+    'access_token': accessToken,
+    'refresh_token': refreshToken,
+    'family_id': familyId,
+    'access_expires_at': accessExpiresAt.toUtc().toIso8601String(),
+  };
 }

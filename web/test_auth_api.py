@@ -75,6 +75,50 @@ def bearer(client, token):
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_account_sync_isolasi_akun_idempotensi_dan_tombstone(client):
+    a = sesi(client)
+    b = sesi(client, username="ayu", email="ayu@example.com", password="sandikuat-lagi")
+    operation = {
+        "id": "op:history:1",
+        "kind": "history",
+        "key": "local:one",
+        "value": {
+            "clientId": "local:one", "luasM2": 100.5, "luasBangunan": 80,
+            "jumlahKamar": 3, "jumlahKamarMandi": 2, "usiaBangunan": 0,
+            "kondisi": "Baru", "lokasi": "Bekasi", "provinsi": "Jawa Barat",
+            "lokasiDidukung": True, "estimasiHarga": 500000000,
+            "estimasiString": "Rp500 juta", "rentangBawah": "", "rentangAtas": "",
+            "kategori": "Murah", "confidence": 0.9,
+            "createdAt": "2026-12-10T00:00:00Z",
+        },
+        "deleted": False,
+    }
+    headers_a = bearer(client, a["access_token"])
+    headers_b = bearer(client, b["access_token"])
+
+    first = client.post("/account/sync", json={"operations": [operation]}, headers=headers_a)
+    assert first.status_code == 200, first.get_json()
+    assert first.get_json()["ack"] == [operation["id"]]
+    assert client.get("/history", headers=headers_a).get_json()["total"] == 1
+    assert client.get("/history", headers=headers_b).get_json()["total"] == 0
+
+    retry = client.post("/account/sync", json={"operations": [operation]}, headers=headers_a)
+    assert retry.status_code == 200
+    assert retry.get_json()["ack"] == [operation["id"]]
+    assert client.get("/history", headers=headers_a).get_json()["total"] == 1
+
+    tombstone = {**operation, "id": "op:history:delete", "value": None, "deleted": True}
+    deleted = client.post("/account/sync", json={"operations": [tombstone]}, headers=headers_a)
+    assert deleted.status_code == 200
+    assert client.get("/history", headers=headers_a).get_json()["total"] == 0
+    assert client.get("/account/sync", headers=headers_b).status_code == 405
+
+
+def test_account_sync_requires_authenticated_user(client):
+    response = client.post("/account/sync", json={"cursor": 0, "operations": []})
+    assert response.status_code == 401
+
+
 # ------------------------------------------------------------------ register/login
 
 def test_register_mengirim_kode_tanpa_sesi(client):

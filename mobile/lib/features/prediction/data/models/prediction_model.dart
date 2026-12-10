@@ -1,10 +1,19 @@
 import '../../domain/entities/prediction.dart';
 
+int _clientIdCounter = 0;
+
+/// Identitas lokal unik per prediksi: kunci idempoten sinkronisasi akun.
+/// Microseconds saja bisa tabrakan (dua prediksi cepat); counter menambah
+/// jaminan tanpa bergantung jam perangkat.
+String generateClientId() =>
+    'local:${DateTime.now().microsecondsSinceEpoch}:${_clientIdCounter++}';
+
 /// Representasi data luar (JSON cloud ML & cache lokal) + mapping ke entity.
 ///
 /// Semua fromJson/toMap tinggal di sini — entity tetap murni.
 class PredictionModel extends Prediction {
   const PredictionModel({
+    super.clientId,
     required super.luasM2,
     required super.luasBangunan,
     required super.jumlahKamar,
@@ -34,6 +43,7 @@ class PredictionModel extends Prediction {
     required bool lokasiDidukung,
   }) {
     return PredictionModel(
+      clientId: generateClientId(),
       luasM2: (input['luas_m2'] as num).toDouble(),
       luasBangunan: (input['luas_bangunan'] as num? ?? 0).toDouble(),
       jumlahKamar: (input['jumlah_kamar'] as num).toInt(),
@@ -55,6 +65,7 @@ class PredictionModel extends Prediction {
 
   /// Toleran terhadap cache lama yang belum punya field baru.
   factory PredictionModel.fromMap(Map<String, dynamic> m) => PredictionModel(
+        clientId: m['clientId']?.toString(),
         luasM2: (m['luasM2'] as num).toDouble(),
         luasBangunan: (m['luasBangunan'] as num? ?? 0).toDouble(),
         jumlahKamar: (m['jumlahKamar'] as num).toInt(),
@@ -76,6 +87,7 @@ class PredictionModel extends Prediction {
       );
 
   Map<String, dynamic> toMap() => {
+        if (clientId != null) 'clientId': clientId,
         'luasM2': luasM2,
         'luasBangunan': luasBangunan,
         'jumlahKamar': jumlahKamar,

@@ -6,15 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/app_widgets.dart';
 import '../../../../theme.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../prediction/presentation/providers/prediction_providers.dart';
 import '../../../tutorial/domain/tutorial_target.dart';
 import '../../../tutorial/presentation/tutorial_anchors.dart';
-import '../../../tutorial/presentation/tutorial_picker.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
 import 'help_regulation_screen.dart';
 import 'personal_info_screen.dart';
-import 'region_preference_screen.dart';
 import 'settings_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -24,9 +21,6 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tone = AppTone.of(context);
     final userState = ref.watch(userProvider);
-    final wilayah = ref.watch(wilayahPreferenceProvider);
-    // Key stabil untuk panduan: `TutorialOverlay` mengukur posisi menu yang
-    // sedang dijelaskan lewat key ini.
     final anchors = ref.read(tutorialAnchorsProvider);
 
     return Scaffold(
@@ -34,8 +28,8 @@ class ProfileScreen extends ConsumerWidget {
         title: const Text('Profil'),
         actions: [
           IconButton(
-            onPressed: () => Navigator.push(
-              context,
+            key: anchors.keyFor(TutorialTarget.profilPengaturan),
+            onPressed: () => Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
             icon: const Icon(Icons.settings_outlined),
@@ -70,9 +64,9 @@ class ProfileScreen extends ConsumerWidget {
             children: [
               const SizedBox(height: 4),
               _ProfileHeader(
+                key: anchors.keyFor(TutorialTarget.profilInfoPribadi),
                 user: user,
-                onTap: () => Navigator.push(
-                  context,
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
                     builder: (_) => const PersonalInfoScreen(),
                   ),
@@ -80,62 +74,14 @@ class ProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               AppMenuGroup(
-                title: 'Akun',
-                children: [
-                  AppMenuRow(
-                    key: anchors.keyFor(TutorialTarget.profilInfoPribadi),
-                    icon: Icons.person_outline_rounded,
-                    label: 'Informasi pribadi',
-                    description: 'Nama, foto, email, dan sandi',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PersonalInfoScreen(),
-                      ),
-                    ),
-                  ),
-                  AppMenuRow(
-                    icon: Icons.location_on_outlined,
-                    label: 'Preferensi wilayah',
-                    description: wilayah == null
-                        ? 'Belum diatur'
-                        : '${wilayah.nama}, ${wilayah.provinsi}',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const RegionPreferenceScreen(),
-                      ),
-                    ),
-                  ),
-                  AppMenuRow(
-                    icon: Icons.settings_outlined,
-                    label: 'Pengaturan aplikasi',
-                    description: 'Tema, lokasi GPS, dan mode gelap',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              AppMenuGroup(
                 title: 'Bantuan',
                 children: [
-                  AppMenuRow(
-                    key: anchors.keyFor(TutorialTarget.profilPanduan),
-                    icon: Icons.menu_book_outlined,
-                    label: 'Panduan aplikasi',
-                    description: 'Cara memakai prediksi dan rekomendasi',
-                    onTap: () => showTutorialPicker(context),
-                  ),
                   AppMenuRow(
                     key: anchors.keyFor(TutorialTarget.profilBantuan),
                     icon: Icons.help_outline_rounded,
                     label: 'Bantuan dan ketentuan',
                     description: 'FAQ, privasi, dan disclaimer',
-                    onTap: () => Navigator.push(
-                      context,
+                    onTap: () => Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute(
                         builder: (_) => const HelpRegulationScreen(),
                       ),
@@ -202,7 +148,11 @@ class ProfileScreen extends ConsumerWidget {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.user, required this.onTap});
+  const _ProfileHeader({
+    super.key,
+    required this.user,
+    required this.onTap,
+  });
 
   final User user;
   final VoidCallback onTap;

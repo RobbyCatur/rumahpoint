@@ -44,7 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final awal = switch (auth.status) {
     AuthStatus.memuat => '/memuat',
     AuthStatus.masuk => '/beranda',
-    AuthStatus.keluar => '/',
+    AuthStatus.keluar => auth.keLogin ? '/login' : '/',
   };
 
   final router = GoRouter(

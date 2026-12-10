@@ -193,10 +193,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     children: [
                       Text(
                         '${items.length} dari ${history.length} estimasi',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: tone.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: tone.textMuted),
                       ),
                       const Spacer(),
                       OutlinedButton.icon(
@@ -209,8 +206,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               : 'Filter (${_filter.activeCount})',
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor:
-                              _filter.isEmpty ? tone.textSoft : tone.accent,
+                          foregroundColor: _filter.isEmpty
+                              ? tone.textSoft
+                              : tone.accent,
                           side: BorderSide(
                             color: _filter.isEmpty
                                 ? tone.borderStrong
@@ -227,30 +225,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Expanded(
                 child: items.isEmpty
                     ? (history.isEmpty
-                        ? AppEmptyState(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Belum ada estimasi',
-                            message: 'Hasil prediksi properti akan tersimpan '
-                                'di sini supaya mudah dibuka lagi.',
-                            action: AppButton(
-                              label: 'Mulai prediksi',
-                              icon: Icons.arrow_forward_rounded,
-                              variant: AppButtonVariant.outline,
-                              onPressed: () => context.go('/prediksi'),
-                            ),
-                          )
-                        : AppEmptyState(
-                            icon: Icons.filter_alt_off_rounded,
-                            title: 'Tidak ada yang cocok',
-                            message: 'Tidak ada riwayat yang sesuai dengan '
-                                'pencarian atau filter aktif.',
-                            action: AppButton(
-                              label: 'Atur ulang filter',
-                              icon: Icons.refresh_rounded,
-                              variant: AppButtonVariant.outline,
-                              onPressed: _resetFilter,
-                            ),
-                          ))
+                          ? AppEmptyState(
+                              icon: Icons.receipt_long_outlined,
+                              title: 'Belum ada estimasi',
+                              message:
+                                  'Hasil prediksi properti akan tersimpan '
+                                  'di sini supaya mudah dibuka lagi.',
+                              action: AppButton(
+                                label: 'Mulai prediksi',
+                                icon: Icons.arrow_forward_rounded,
+                                variant: AppButtonVariant.outline,
+                                onPressed: () => context.go('/prediksi'),
+                              ),
+                            )
+                          : AppEmptyState(
+                              icon: Icons.filter_alt_off_rounded,
+                              title: 'Tidak ada yang cocok',
+                              message:
+                                  'Tidak ada riwayat yang sesuai dengan '
+                                  'pencarian atau filter aktif.',
+                              action: AppButton(
+                                label: 'Atur ulang filter',
+                                icon: Icons.refresh_rounded,
+                                variant: AppButtonVariant.outline,
+                                onPressed: _resetFilter,
+                              ),
+                            ))
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
                         itemCount: groups.length,
@@ -384,8 +384,7 @@ class _HistoryCard extends ConsumerWidget {
                 color: tone.textMuted,
                 tooltip: 'Bagikan hasil',
                 visualDensity: VisualDensity.compact,
-                constraints:
-                    const BoxConstraints(minWidth: 40, minHeight: 40),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               ),
             ],
           ),

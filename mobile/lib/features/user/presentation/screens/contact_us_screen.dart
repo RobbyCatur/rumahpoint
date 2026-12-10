@@ -84,16 +84,17 @@ class ContactUsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           Text(
-            'Melaporkan masalah',
+            'Melaporkan masalah & menghubungi pengelola',
             style: Theme.of(
               context,
             ).textTheme.titleSmall?.copyWith(color: tone.text),
           ),
           const SizedBox(height: 6),
           Text(
-            'Buka repositori proyek dan buat issue baru. Tuliskan langkah yang '
-            'kamu lakukan, hasil yang diharapkan, dan hasil yang terjadi. '
-            'Sertakan versi aplikasi serta jenis perangkat.',
+            'Untuk laporan kendala, pertanyaan ketentuan, atau permintaan '
+            'terkait akun dan penghapusan data, buka repositori proyek dan '
+            'buat issue baru (sertakan langkah kejadian, versi aplikasi, dan '
+            'jenis perangkat), atau susun draf laporan lewat tombol di bawah.',
             style: TextStyle(fontSize: 13, height: 1.6, color: tone.textMuted),
           ),
           const SizedBox(height: 14),

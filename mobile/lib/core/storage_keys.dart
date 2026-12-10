@@ -5,4 +5,9 @@
 abstract final class StorageKeys {
   static const authSession = 'rp_auth_session';
   static const profilePhoto = 'rp_profile_photo';
+  static const gpsPriority = 'rp_gps_priority';
 }
+
+/// Cache lama tanpa pemilik tidak boleh dikaitkan ke akun yang sedang masuk.
+String? accountStorageKey(String key, String? accountScope) =>
+    accountScope == null ? null : '${key}_account_$accountScope';
