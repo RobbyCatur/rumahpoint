@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/failures.dart';
+import '../../../../core/storage_keys.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/repositories/user_repository_impl.dart';
 import '../../domain/entities/user.dart';
@@ -60,5 +62,31 @@ final userProvider =
   return UserNotifier(ref.watch(userRepositoryProvider), auth.user);
 });
 
-/// Provider status prioritas lokasi GPS (mock UI state).
-final gpsPriorityProvider = StateProvider<bool>((ref) => false);
+/// Preferensi prioritas lokasi GPS untuk form prediksi, disimpan lokal.
+class GpsPriorityNotifier extends StateNotifier<bool> {
+  GpsPriorityNotifier({bool? initial}) : super(initial ?? false) {
+    if (initial == null) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(StorageKeys.gpsPriority);
+      if (!mounted || saved == null) return;
+      state = saved;
+    } catch (_) {}
+  }
+
+  Future<void> setPriority(bool value) async {
+    state = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(StorageKeys.gpsPriority, value);
+    } catch (_) {}
+  }
+}
+
+final gpsPriorityProvider =
+    StateNotifierProvider<GpsPriorityNotifier, bool>((ref) {
+  return GpsPriorityNotifier();
+});

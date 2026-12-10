@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ui/app_widgets.dart';
 import '../../../../providers/theme_provider.dart';
 import '../../../../theme.dart';
-import '../../../prediction/presentation/providers/prediction_providers.dart';
 import '../providers/user_providers.dart';
-import 'region_preference_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -16,7 +14,6 @@ class SettingsScreen extends ConsumerWidget {
     final tone = AppTone.of(context);
     final mode = ref.watch(themeModeProvider);
     final gps = ref.watch(gpsPriorityProvider);
-    final wilayah = ref.watch(wilayahPreferenceProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -108,24 +105,11 @@ class SettingsScreen extends ConsumerWidget {
               AppSwitchRow(
                 icon: Icons.my_location_rounded,
                 label: 'Prioritaskan lokasi GPS',
-                description: 'Form prediksi langsung memakai lokasi perangkat '
-                    'saat dibuka.',
+                description: 'Form prediksi harga langsung memakai lokasi '
+                    'perangkat saat dibuka.',
                 value: gps,
                 onChanged: (value) =>
-                    ref.read(gpsPriorityProvider.notifier).state = value,
-              ),
-              AppMenuRow(
-                icon: Icons.location_city_outlined,
-                label: 'Wilayah default',
-                description: wilayah == null
-                    ? 'Belum diatur'
-                    : '${wilayah.nama}, ${wilayah.provinsi}',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const RegionPreferenceScreen(),
-                  ),
-                ),
+                    ref.read(gpsPriorityProvider.notifier).setPriority(value),
               ),
             ],
           ),

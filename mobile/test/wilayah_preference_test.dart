@@ -9,7 +9,6 @@ import 'package:rumahpoint/features/prediction/data/services/location_service.da
 import 'package:rumahpoint/features/prediction/data/services/wilayah_service.dart';
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
-import 'package:rumahpoint/features/user/presentation/screens/region_preference_screen.dart';
 import 'package:rumahpoint/screens/prediction_form_screen.dart';
 
 /// GPS palsu: titik pusat Kota Malang.
@@ -19,8 +18,8 @@ class _GpsMalang extends LocationService {
       (lat: -7.9666, lng: 112.6326);
 }
 
-/// Preferensi wilayah: disimpan dari Profil, dipakai sebagai nilai awal
-/// form di Beranda.
+/// Preferensi wilayah: disimpan lewat [WilayahPreferenceController], dipakai
+/// sebagai nilai awal form prediksi.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -30,47 +29,28 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  /// Buka bottom sheet, pilih provinsi, lalu cari kab/kota (daftaranya
-  /// digulir, jadi diketik saja daripada digulir manual).
-  Future<void> pilihWilayah(
-    WidgetTester tester, {
-    required String provinsi,
-    required String kabKota,
-  }) async {
-    await tester.tap(find.text('Pilih kabupaten/kota'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(provinsi).first);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), kabKota);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, kabKota));
-    await tester.pumpAndSettle();
-  }
-
   testWidgets(
-    'Simpan di Profil → tertulis ke penyimpanan dan Beranda memakainya',
+    'Simpan preferensi wilayah → tertulis ke penyimpanan dan Beranda memakainya',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       useTallSurface(tester);
 
       final container = ProviderContainer(
-        overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+        overrides: [
+          gpsPriorityProvider.overrideWith(
+            (ref) => GpsPriorityNotifier(initial: false),
+          ),
+        ],
       );
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: RegionPreferenceScreen()),
-        ),
+      final malang = WilayahService.cari(
+        await container.read(wilayahProvider.future),
+        'Malang',
+        'Jawa Timur',
       );
-      await tester.pumpAndSettle();
-
-      await pilihWilayah(tester, provinsi: 'Jawa Timur', kabKota: 'Malang');
-      expect(find.text('Malang, Jawa Timur'), findsOneWidget);
-
-      await tester.tap(find.text('Simpan wilayah default'));
-      await tester.pumpAndSettle();
+      expect(malang, isNotNull);
+      await container.read(wilayahPreferenceProvider.notifier).simpan(malang!);
 
       final prefs = await SharedPreferences.getInstance();
       final tersimpan =
@@ -82,9 +62,12 @@ void main() {
       // Sesi baru (aplikasi ditutup lalu dibuka lagi): tree dan container
       // dibangun ulang, dan form Beranda memakai preferensi dari penyimpanan
       // — bukan deteksi GPS, bukan draft angka.
-      await tester.pumpWidget(const SizedBox());
       final containerBaru = ProviderContainer(
-        overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+        overrides: [
+          gpsPriorityProvider.overrideWith(
+            (ref) => GpsPriorityNotifier(initial: false),
+          ),
+        ],
       );
       addTearDown(containerBaru.dispose);
       await tester.pumpWidget(
@@ -109,7 +92,11 @@ void main() {
     useTallSurface(tester);
 
     final container = ProviderContainer(
-      overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+      overrides: [
+        gpsPriorityProvider.overrideWith(
+          (ref) => GpsPriorityNotifier(initial: false),
+        ),
+      ],
     );
     addTearDown(container.dispose);
 
@@ -122,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Malang, Jawa Timur'), findsOneWidget);
 
-    // Ganti preferensi di Profil → Beranda yang sedang terbuka langsung ikut.
+    // Ubah preferensi wilayah → form prediksi yang sedang terbuka langsung ikut.
     final surabaya = WilayahService.cari(
       await container.read(wilayahProvider.future),
       'Surabaya',
@@ -142,9 +129,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bekasi, Jawa Barat'), findsOneWidget);
 
-    // Sesi baru → kembali ke preferensi Profil (Surabaya), bukan Bekasi.
+    // Sesi baru → kembali ke preferensi tersimpan (Surabaya), bukan Bekasi.
     final containerBaru = ProviderContainer(
-      overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+      overrides: [
+        gpsPriorityProvider.overrideWith(
+          (ref) => GpsPriorityNotifier(initial: false),
+        ),
+      ],
     );
     addTearDown(containerBaru.dispose);
     await tester.pumpWidget(
@@ -170,7 +161,11 @@ void main() {
     useTallSurface(tester);
 
     final container = ProviderContainer(
-      overrides: [gpsPriorityProvider.overrideWith((ref) => false)],
+      overrides: [
+        gpsPriorityProvider.overrideWith(
+          (ref) => GpsPriorityNotifier(initial: false),
+        ),
+      ],
     );
     addTearDown(container.dispose);
 
@@ -218,13 +213,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Surabaya, Jawa Timur'), findsOneWidget);
 
-    // Nyalakan prioritas GPS di Profil → Beranda ikut posisi perangkat.
-    container.read(gpsPriorityProvider.notifier).state = true;
+    // Nyalakan prioritas GPS di Pengaturan → form prediksi ikut posisi perangkat.
+    await container.read(gpsPriorityProvider.notifier).setPriority(true);
     await tester.pumpAndSettle();
     expect(find.text('Malang, Jawa Timur'), findsOneWidget);
 
-    // Matikan → Beranda kembali mengikuti preferensi Profil.
-    container.read(gpsPriorityProvider.notifier).state = false;
+    // Matikan → Beranda kembali mengikuti preferensi tersimpan.
+    await container.read(gpsPriorityProvider.notifier).setPriority(false);
     await tester.pumpAndSettle();
     expect(find.text('Surabaya, Jawa Timur'), findsOneWidget);
   });

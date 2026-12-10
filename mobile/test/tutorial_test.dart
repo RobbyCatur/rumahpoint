@@ -65,41 +65,65 @@ void main() {
     expect(find.text('Panduan Beranda'), findsNothing);
   });
 
-  testWidgets('Panduan Profil tampil dan bisa diputar ulang dari menu', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(_allSeen);
-    useTallSurface(tester);
+  testWidgets(
+    'Panduan diputar ulang dari tombol bantuan di Beranda dan teks Profil sesuai',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(_allSeen);
+      useTallSurface(tester);
 
-    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+      await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    tester.appRouter.go('/profil');
-    await tester.pumpAndSettle();
+      // Karena sudah pernah dilihat, panduan otomatis tidak muncul di Beranda maupun Profil.
+      expect(find.text('Panduan Beranda'), findsNothing);
 
-    // Karena sudah pernah dilihat, panduan otomatis tidak muncul.
-    expect(find.text('Panduan Profil'), findsNothing);
+      await tester.tap(find.byTooltip('Panduan aplikasi'));
+      await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Panduan aplikasi'));
-    await tester.tap(find.text('Panduan aplikasi'));
-    await tester.pumpAndSettle();
+      expect(
+        find.text('Putar ulang panduan singkat untuk tiap halaman.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Kartu profil, pengaturan aplikasi, dan bantuan.'),
+        findsOneWidget,
+      );
 
-    expect(
-      find.text('Putar ulang panduan singkat untuk tiap halaman.'),
-      findsOneWidget,
-    );
+      await tester.tap(find.text('Panduan Profil'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Panduan Riwayat'));
-    await tester.pumpAndSettle();
+      expect(find.text('Panduan Profil'), findsOneWidget);
+      expect(find.text('Kelola profil'), findsOneWidget);
 
-    expect(find.text('Panduan Riwayat'), findsOneWidget);
-    expect(find.text('Riwayat tersimpan otomatis'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      expect(find.text('Atur tema dan GPS'), findsOneWidget);
 
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Saring dengan satu tombol'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bantuan dan ketentuan'), findsOneWidget);
 
-    await tester.tap(find.text('Lewati'));
-    await tester.pumpAndSettle();
-    expect(find.text('Panduan Riwayat'), findsNothing);
-  });
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Panduan Profil'), findsNothing);
+
+      // Putar ulang panduan halaman lain tetap berfungsi dari tombol yang sama.
+      await tester.tap(find.byTooltip('Panduan aplikasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Panduan Riwayat'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panduan Riwayat'), findsOneWidget);
+      expect(find.text('Riwayat tersimpan otomatis'), findsOneWidget);
+
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      expect(find.text('Panduan Riwayat'), findsNothing);
+
+      // Tab Profil tidak lagi menampilkan menu 'Panduan aplikasi' dan tidak auto-popup.
+      tester.appRouter.go('/profil');
+      await tester.pumpAndSettle();
+      expect(find.text('Panduan Profil'), findsNothing);
+      expect(find.text('Panduan aplikasi'), findsNothing);
+    },
+  );
 }

@@ -5,4 +5,5 @@
 abstract final class StorageKeys {
   static const authSession = 'rp_auth_session';
   static const profilePhoto = 'rp_profile_photo';
+  static const gpsPriority = 'rp_gps_priority';
 }

@@ -111,35 +111,34 @@ class AppCard extends StatelessWidget {
     final isMuted = variant == AppCardVariant.muted;
     final isHighlight = variant == AppCardVariant.highlight;
 
+    final bgColor = isHighlight
+        ? tone.tintBg
+        : isMuted
+        ? tone.surfaceAlt
+        : tone.surface;
+    final borderColor = isHighlight ? tone.tintBorder : tone.border;
     final content = Padding(padding: padding, child: child);
-    final decorated = AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      decoration: BoxDecoration(
-        color: isHighlight
-            ? tone.tintBg
-            : isMuted
-            ? tone.surfaceAlt
-            : tone.surface,
+
+    final card = Material(
+      color: bgColor,
+      animationDuration: const Duration(milliseconds: 160),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: isHighlight ? tone.tintBorder : tone.border),
+        side: BorderSide(color: borderColor),
       ),
-      child: content,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: content,
+            ),
     );
 
-    if (onTap == null) return decorated;
+    if (onTap == null) return card;
 
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: decorated,
-        ),
-      ),
-    );
+    return Semantics(button: true, label: semanticLabel, child: card);
   }
 }
 
@@ -306,11 +305,11 @@ class AppMenuGroup extends StatelessWidget {
               ).textTheme.labelMedium?.copyWith(color: tone.textMuted),
             ),
           ),
-        Container(
-          decoration: BoxDecoration(
-            color: tone.surface,
+        Material(
+          color: tone.surface,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: tone.border),
+            side: BorderSide(color: tone.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: rows),

@@ -67,24 +67,24 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
   TutorialPage.profil: [
     TutorialStep(
       icon: Icons.person_outline_rounded,
-      title: 'Kelola akun',
+      title: 'Kelola profil',
       message:
-          'Buka Informasi pribadi untuk melihat data akun, mengganti foto, '
-          'dan memperbarui sandi.',
+          'Ketuk kartu profil di atas untuk melihat data akun, mengganti '
+          'foto, dan memperbarui sandi.',
     ),
     TutorialStep(
-      icon: Icons.location_city_rounded,
-      title: 'Atur wilayah default',
+      icon: Icons.settings_outlined,
+      title: 'Atur tema dan GPS',
       message:
-          'Preferensi wilayah mengisi lokasi awal pada form prediksi dan '
-          'budget. Pilih wilayah yang paling sering kamu gunakan.',
+          'Buka ikon pengaturan di kanan atas untuk mengganti tema aplikasi '
+          'dan mengatur prioritas lokasi GPS.',
     ),
     TutorialStep(
       icon: Icons.help_outline_rounded,
-      title: 'Bantuan dan panduan',
+      title: 'Bantuan dan ketentuan',
       message:
-          'Buka Bantuan dan ketentuan untuk membaca pertanyaan umum dan '
-          'kebijakan aplikasi. Putar ulang tutorial lewat Panduan aplikasi.',
+          'Buka Bantuan dan ketentuan untuk membaca pertanyaan umum, kontak, '
+          'dan kebijakan aplikasi.',
     ),
   ],
 };
