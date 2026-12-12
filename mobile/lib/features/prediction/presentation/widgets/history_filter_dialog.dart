@@ -30,17 +30,20 @@ class HistoryFilter {
 
     final range = tanggal;
     if (range != null) {
+      final createdLocal = p.createdAt.toLocal();
       final day = DateTime(
-        p.createdAt.year,
-        p.createdAt.month,
-        p.createdAt.day,
+        createdLocal.year,
+        createdLocal.month,
+        createdLocal.day,
       );
+      final startLocal = range.start.toLocal();
       final start = DateTime(
-        range.start.year,
-        range.start.month,
-        range.start.day,
+        startLocal.year,
+        startLocal.month,
+        startLocal.day,
       );
-      final end = DateTime(range.end.year, range.end.month, range.end.day);
+      final endLocal = range.end.toLocal();
+      final end = DateTime(endLocal.year, endLocal.month, endLocal.day);
       if (day.isBefore(start) || day.isAfter(end)) return false;
     }
     return true;
@@ -67,6 +70,7 @@ Future<HistoryFilter?> showHistoryFilterDialog(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    useRootNavigator: true,
     backgroundColor: AppTone.of(context).surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
@@ -89,13 +93,25 @@ class _HistoryFilterSheet extends StatefulWidget {
 }
 
 class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
+  List<String> get _lokasiOptions {
+    final seen = <String>{};
+    return [
+      for (final s in widget.locations)
+        if (s.trim().isNotEmpty && seen.add(s)) s,
+    ];
+  }
+
   late String? _kategori = widget.initial.kategori;
 
-  late String? _lokasi = widget.locations.contains(widget.initial.lokasi)
-      ? widget.initial.lokasi
-      : null;
+  late String? _lokasi = _resolveInitialLokasi();
 
   late DateTimeRange? _tanggal = widget.initial.tanggal;
+
+  String? _resolveInitialLokasi() {
+    final initial = widget.initial.lokasi;
+    if (initial == null || initial.trim().isEmpty) return null;
+    return _lokasiOptions.contains(initial) ? initial : null;
+  }
 
   void _reset() {
     setState(() {
@@ -106,8 +122,14 @@ class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
   }
 
   void _apply() {
+    final validLokasi =
+        (_lokasi != null && _lokasiOptions.contains(_lokasi)) ? _lokasi : null;
     Navigator.of(context).pop(
-      HistoryFilter(kategori: _kategori, lokasi: _lokasi, tanggal: _tanggal),
+      HistoryFilter(
+        kategori: _kategori,
+        lokasi: validLokasi,
+        tanggal: _tanggal,
+      ),
     );
   }
 
@@ -135,6 +157,9 @@ class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final locationOptions = _lokasiOptions;
+    final selectedLokasi =
+        (_lokasi != null && locationOptions.contains(_lokasi)) ? _lokasi! : '';
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -200,22 +225,26 @@ class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: _lokasi ?? '',
+                    value: selectedLokasi,
                     isExpanded: true,
                     isDense: true,
                     items: [
                       const DropdownMenuItem<String>(
                         value: '',
-                        child: Text('Semua lokasi'),
+                        child: Text(
+                          'Semua lokasi',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      for (final l in widget.locations)
+                      for (final l in locationOptions)
                         DropdownMenuItem<String>(
                           value: l,
                           child: Text(l, overflow: TextOverflow.ellipsis),
                         ),
                     ],
                     onChanged: (v) => setState(
-                      () => _lokasi = (v == null || v.isEmpty) ? null : v,
+                      () => _lokasi =
+                          (v == null || v.trim().isEmpty) ? null : v,
                     ),
                   ),
                 ),
@@ -272,15 +301,24 @@ class _HistoryFilterSheetState extends State<_HistoryFilterSheet> {
               ),
               const SizedBox(height: 24),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  TextButton(
-                    onPressed: _reset,
-                    child: const Text('Atur ulang'),
+                  Flexible(
+                    child: TextButton(
+                      onPressed: _reset,
+                      child: const Text('Atur ulang'),
+                    ),
                   ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: _apply,
-                    child: const Text('Terapkan'),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: FilledButton(
+                      onPressed: _apply,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                      ),
+                      child: const Text('Terapkan'),
+                    ),
                   ),
                 ],
               ),
