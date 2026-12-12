@@ -143,7 +143,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Google Sign-In', skipOffstage: false),
+        find.textContaining('informasi akun Google', skipOffstage: false),
         findsOneWidget,
       );
 
@@ -157,7 +157,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DisclaimerScreen), findsOneWidget);
       expect(
-        find.textContaining('Cari dari budget', skipOffstage: false),
+        find.textContaining('Tentang Perkiraan Harga', skipOffstage: false),
         findsOneWidget,
       );
 
@@ -273,7 +273,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PersonalInfoScreen), findsOneWidget);
       expect(
-        find.textContaining('Akun Google Sign-In memakai autentikasi Google'),
+        find.textContaining('yang masuk dengan Google'),
         findsOneWidget,
       );
 

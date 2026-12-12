@@ -27,7 +27,7 @@ class _GagalKoneksi implements HttpClientAdapter {
 }
 
 void main() {
-  test('galat koneksi menyebut alamat backend yang dituju', () async {
+  test('galat koneksi memberi petunjuk memeriksa internet', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://10.0.2.2:8085'))
       ..httpClientAdapter = _GagalKoneksi();
     final datasource = AuthRemoteDatasource(dio: dio);
@@ -38,7 +38,7 @@ void main() {
         isA<AuthApiException>().having(
           (e) => e.message,
           'message',
-          contains('http://10.0.2.2:8085'),
+          contains('Periksa koneksi internetmu'),
         ),
       ),
     );
@@ -69,7 +69,7 @@ void main() {
                 .having(
                   (e) => e.message,
                   'message',
-                  'Fitur ini belum tersedia di server. Coba lagi nanti.',
+                  'Fitur ini belum tersedia sementara. Coba lagi nanti.',
                 ),
           ),
         );
@@ -169,7 +169,7 @@ void main() {
           isA<AuthApiException>().having(
             (e) => e.message,
             'message',
-            'Server terlalu lama merespons. Coba lagi.',
+            'RumahPoint terlalu lama merespons. Coba lagi.',
           ),
         ),
       );

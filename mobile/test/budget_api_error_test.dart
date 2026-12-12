@@ -37,7 +37,7 @@ void main() {
       expect(response.result, isNull);
       expect(
         response.failure?.message,
-        'Fitur budget belum tersedia di server. Coba lagi nanti.',
+        'Fitur pencarian budget belum tersedia sementara. Coba lagi nanti.',
       );
     });
   }
