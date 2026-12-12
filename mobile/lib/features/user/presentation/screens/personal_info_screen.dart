@@ -46,8 +46,9 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       context: context,
       backgroundColor: AppTone.of(context).surface,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
       builder: (context) => SafeArea(
         child: Column(
@@ -66,8 +67,10 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
             ),
             if (ref.read(userProvider).value?.avatarBase64 != null)
               ListTile(
-                leading: Icon(Icons.delete_outline_rounded,
-                    color: AppTone.of(context).negative),
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: AppTone.of(context).negative,
+                ),
                 title: Text(
                   'Hapus foto',
                   style: TextStyle(color: AppTone.of(context).negative),
@@ -82,8 +85,9 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
     if (aksi == null || !mounted) return;
 
     if (aksi == _AksiFoto.hapus) {
-      final failure =
-          await ref.read(userProvider.notifier).updateProfilePhoto(null);
+      final failure = await ref
+          .read(userProvider.notifier)
+          .updateProfilePhoto(null);
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -105,8 +109,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       );
       if (picked == null || !mounted) return;
       final encoded = base64Encode(await picked.readAsBytes());
-      final failure =
-          await owner.updateProfilePhoto(encoded);
+      final failure = await owner.updateProfilePhoto(encoded);
       if (!mounted) return;
       if (failure != null) {
         showAppSnackBar(context, failure.message, danger: true);
@@ -135,9 +138,9 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
     });
     final authNotifier = ref.read(authControllerProvider.notifier);
     final failure = await authNotifier.gantiSandi(
-          oldPassword: _lamaCtrl.text,
-          newPassword: _baruCtrl.text,
-        );
+      oldPassword: _lamaCtrl.text,
+      newPassword: _baruCtrl.text,
+    );
     if (failure != null) {
       if (!mounted) return;
       setState(() {
@@ -159,7 +162,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
         child: AlertDialog(
           title: const Text('Sandi berhasil diganti'),
           content: const Text(
-            'Semua sesi di perangkat lain sudah keluar. Masuk lagi memakai '
+            'Akun sudah keluar dari perangkat lain. Masuk lagi memakai '
             'sandi baru.',
           ),
           actions: [
@@ -218,10 +221,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                         label: 'Nama',
                         value: user.nama,
                       ),
-                      Divider(
-                        height: 1,
-                        color: AppTone.of(context).border,
-                      ),
+                      Divider(height: 1, color: AppTone.of(context).border),
                       _InfoRow(
                         icon: Icons.email_outlined,
                         label: 'Email',
@@ -248,26 +248,24 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                 const SizedBox(height: 28),
                 Text(
                   'Ganti sandi',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(color: AppTone.of(context).text),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppTone.of(context).text,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Masukkan sandi lama sebagai verifikasi. Setelah berhasil, '
                   'semua sesi perangkat dicabut.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: AppTone.of(context).textMuted),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTone.of(context).textMuted,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 const AppNote(
                   message:
-                      'Fitur ini berlaku untuk akun email dan sandi. Akun '
-                      'Google Sign-In memakai autentikasi Google dan dapat '
-                      'menggunakan menu Lupa kata sandi di layar masuk bila '
+                      'Fitur ini berlaku untuk akun email dan kata sandi. Akun '
+                      'yang masuk dengan Google dapat menggunakan menu Lupa kata sandi '
+                      'di layar masuk bila '
                       'ingin menambahkan sandi.',
                   tone: AppNoteTone.info,
                 ),
@@ -402,7 +400,9 @@ class _AvatarBesar extends StatelessWidget {
                 border: Border.all(color: tone.surface, width: 2),
               ),
               child: Icon(
-                picking ? Icons.hourglass_top_rounded : Icons.camera_alt_outlined,
+                picking
+                    ? Icons.hourglass_top_rounded
+                    : Icons.camera_alt_outlined,
                 size: 16,
                 color: tone.onPrimary,
               ),
@@ -458,18 +458,17 @@ class _InfoRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: tone.textMuted),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: tone.text,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: tone.text,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -510,9 +509,7 @@ class _SandiField extends StatelessWidget {
           onPressed: onToggle,
           tooltip: obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
           icon: Icon(
-            obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             size: 20,
           ),
         ),

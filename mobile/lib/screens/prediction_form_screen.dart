@@ -157,19 +157,17 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
           children: [
             Text(
               'Isi data properti',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(color: tone.text),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(color: tone.text),
             ),
             const SizedBox(height: 6),
             Text(
-              'Semakin lengkap datanya, semakin dekat estimasi model dengan '
-              'harga rumah sebenarnya. Kolom boleh diubah kapan saja.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: tone.textMuted, height: 1.55),
+              'Semakin lengkap data properti, semakin baik perkiraan yang ditampilkan.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: tone.textMuted,
+                height: 1.55,
+              ),
             ),
             const SizedBox(height: 20),
             WilayahField(
@@ -256,10 +254,9 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
               _kondisi == 'Baru'
                   ? 'Rumah baru atau belum pernah dihuni.'
                   : 'Rumah yang sudah pernah dihuni.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: tone.textMuted),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),
             if (state.error != null) ...[
               const SizedBox(height: 18),
@@ -272,20 +269,22 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
             ],
             const SizedBox(height: 24),
             AppButton(
-              label: state.loading ? 'Menghitung estimasi...' : 'Hitung estimasi',
+              label: state.loading
+                  ? 'Menghitung estimasi...'
+                  : 'Hitung estimasi',
               icon: state.loading ? null : Icons.calculate_outlined,
               loading: state.loading,
               onPressed: _submit,
             ),
             const SizedBox(height: 14),
             Text(
-              'Hasil adalah estimasi statistik dari data properti, bukan '
-              'penilaian resmi atau jaminan harga jual.',
+              'Hasil adalah perkiraan dari data properti, bukan penilaian resmi '
+              'atau jaminan harga jual.',
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: tone.textMuted, height: 1.5),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: tone.textMuted,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -361,9 +360,7 @@ class _AreaFieldState extends State<_AreaField> {
       children: [
         Row(
           children: [
-            Expanded(
-              child: AppFieldLabel(label: widget.label),
-            ),
+            Expanded(child: AppFieldLabel(label: widget.label)),
             SizedBox(
               width: 112,
               child: TextField(
@@ -386,8 +383,10 @@ class _AreaFieldState extends State<_AreaField> {
                 decoration: const InputDecoration(
                   isDense: true,
                   suffixText: 'm²',
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
               ),
             ),

@@ -30,7 +30,8 @@ class ResultScreen extends ConsumerWidget {
         body: AppEmptyState(
           icon: Icons.calculate_outlined,
           title: 'Belum ada hasil untuk ditampilkan',
-          message: 'Isi detail properti lebih dulu, lalu estimasi akan muncul '
+          message:
+              'Isi detail properti lebih dulu, lalu estimasi akan muncul '
               'di sini.',
           action: AppButton(
             label: 'Mulai prediksi',
@@ -71,18 +72,16 @@ class ResultScreen extends ConsumerWidget {
                         p.provinsi.isEmpty
                             ? p.lokasi
                             : '${p.lokasi}, ${p.provinsi}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(color: AppTone.of(context).text),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: AppTone.of(context).text,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         formatTanggal(p.createdAt),
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppTone.of(context).textMuted),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTone.of(context).textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -92,8 +91,8 @@ class ResultScreen extends ConsumerWidget {
                   label: p.kategori == 'Mahal'
                       ? 'Di atas median'
                       : p.kategori == 'Murah'
-                          ? 'Di bawah median'
-                          : p.kategori,
+                      ? 'Di bawah median'
+                      : p.kategori,
                   tone: StatusBadgeTone.accent,
                 ),
               ],
@@ -101,7 +100,8 @@ class ResultScreen extends ConsumerWidget {
             if (!p.lokasiDidukung) ...[
               const SizedBox(height: 14),
               const AppNote(
-                message: 'Data latih untuk wilayah ini masih terbatas, jadi '
+                message:
+                    'Data historis untuk wilayah ini masih terbatas, jadi '
                     'hasilnya bisa jauh dari harga pasar sebenarnya.',
                 tone: AppNoteTone.warning,
               ),
@@ -131,9 +131,8 @@ class ResultScreen extends ConsumerWidget {
             const _SwipeHint(),
             const SizedBox(height: 14),
             Text(
-              'Perkiraan dari model Random Forest, bukan penilaian resmi '
-              'appraisal. Rentang ±25% hanya indikasi kasar, bukan interval '
-              'statistik.',
+              'Hasil ini adalah perkiraan dari data historis, bukan penilaian '
+              'resmi atau jaminan harga jual.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppTone.of(context).textMuted,
@@ -156,10 +155,7 @@ class _SwipeHint extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _HintItem(
-            icon: Icons.arrow_back_rounded,
-            label: 'Beranda',
-          ),
+          child: _HintItem(icon: Icons.arrow_back_rounded, label: 'Beranda'),
         ),
         Expanded(
           child: _HintItem(
@@ -188,17 +184,15 @@ class _HintItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = AppTone.of(context).textMuted;
     return Row(
-      mainAxisAlignment:
-          alignRight ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisAlignment: alignRight
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
       children: [
         if (!alignRight) ...[
           Icon(icon, size: 15, color: muted),
           const SizedBox(width: 6),
         ],
-        Text(
-          'Geser ke $label',
-          style: TextStyle(fontSize: 11.5, color: muted),
-        ),
+        Text('Geser ke $label', style: TextStyle(fontSize: 11.5, color: muted)),
         if (alignRight) ...[
           const SizedBox(width: 6),
           Icon(icon, size: 15, color: muted),
@@ -220,8 +214,8 @@ class _PriceCard extends StatelessWidget {
     final confidenceLabel = p.confidence >= 0.75
         ? 'Tinggi'
         : p.confidence >= 0.5
-            ? 'Sedang'
-            : 'Rendah';
+        ? 'Sedang'
+        : 'Rendah';
 
     return AppCard(
       padding: const EdgeInsets.all(20),
@@ -230,29 +224,27 @@ class _PriceCard extends StatelessWidget {
         children: [
           Text(
             'Perkiraan harga',
-            style: Theme.of(context)
-                .textTheme
-                .labelLarge
-                ?.copyWith(color: tone.textMuted),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: tone.textMuted),
           ),
           const SizedBox(height: 6),
           Text(
             formatRupiah(p.estimasiHarga),
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: tone.text,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                ),
+              color: tone.text,
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+            ),
           ),
           if (hasRentang) ...[
             const SizedBox(height: 6),
             Text(
               'Rentang ${p.rentangBawah} sampai ${p.rentangAtas}',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: tone.textMuted),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),
           ],
           const Padding(
@@ -263,11 +255,10 @@ class _PriceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Keyakinan model',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(color: tone.text),
+                  'Tingkat perkiraan',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: tone.text),
                 ),
               ),
               StatusBadge(
@@ -288,12 +279,11 @@ class _PriceCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Seberapa yakin model membaca pola harga properti ini. Angka ini '
-            'bukan peluang harga akhir sama persis dengan perkiraan.',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: tone.textMuted, height: 1.5),
+            'Menunjukkan seberapa kuat perkiraan ini didukung oleh data yang tersedia. '
+            'Angka ini bukan jaminan bahwa harga akhir akan sama persis.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: tone.textMuted, height: 1.5),
           ),
         ],
       ),
@@ -316,16 +306,16 @@ class _DetailCard extends StatelessWidget {
         children: [
           Text(
             'Detail properti',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(color: tone.text),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: tone.text),
           ),
           const SizedBox(height: 4),
           _Row(label: 'Luas tanah', value: '${formatLuas(p.luasM2)} m²'),
           _Row(
-              label: 'Luas bangunan',
-              value: '${formatLuas(p.luasBangunan)} m²'),
+            label: 'Luas bangunan',
+            value: '${formatLuas(p.luasBangunan)} m²',
+          ),
           _Row(label: 'Kamar tidur', value: '${p.jumlahKamar}'),
           _Row(label: 'Kamar mandi', value: '${p.jumlahKamarMandi}'),
           _Row(label: 'Kondisi', value: p.kondisi, isLast: true),
@@ -355,18 +345,17 @@ class _Row extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: tone.textMuted),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: tone.textMuted),
             ),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: tone.text,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: tone.text,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

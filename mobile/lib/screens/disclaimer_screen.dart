@@ -8,31 +8,28 @@ class DisclaimerScreen extends StatelessWidget {
 
   static const _sections = [
     (
-      title: 'Tentang Model Prediksi',
+      title: 'Tentang Perkiraan Harga',
       body:
-          'RumahPoint menggunakan algoritma Random Forest yang dilatih dengan 64.483 data '
-          'properti dari 403 kabupaten/kota di Indonesia. Model ini memiliki nilai R² (koefisien determinasi) '
-          'sebesar 0,514, artinya sekitar 51% variasi harga dapat dijelaskan oleh model. '
-          'Sisa 49% dipengaruhi faktor yang belum tercakup dalam dataset seperti kondisi fisik '
-          'bangunan, akses jalan, dan faktor lokal spesifik. '
-          'Angka tersebut rata-rata seluruh wilayah: pada kabupaten/kota yang data latihnya masih sedikit, '
-          'galat estimasi membesar dan aplikasi menandainya dengan peringatan. '
-          'Batas estimasi yang sama juga berlaku pada fitur Cari dari budget, yang menyusun perkiraan spesifikasi rumah dari profil data historis kota.',
+          'RumahPoint menggunakan pola dari 64.483 data properti di 403 kabupaten atau kota Indonesia '
+          'untuk menghitung perkiraan harga. Tingkat ketepatan berbeda-beda menurut wilayah. '
+          'Hasil dapat meleset karena kondisi fisik bangunan, akses jalan, renovasi, dan faktor lokal '
+          'lainnya tidak selalu lengkap dalam data. Wilayah dengan data historis yang terbatas '
+          'akan ditandai agar Anda lebih berhati-hati.',
     ),
     (
       title: 'Keterbatasan Geografis',
       body:
-          'Dataset pelatihan tersebar di 403 kabupaten/kota dengan kepadatan yang tidak merata. '
-          'Wilayah yang jumlah data latihnya belum cukup ditandai dengan peringatan saat prediksi. '
-          'Estimasi untuk properti di luar wilayah yang pernah dilatih, atau di kecamatan yang sangat spesifik, '
-          'mungkin kurang akurat karena model melakukan ekstrapolasi di luar distribusi data latih.',
+          'Data historis tersebar di 403 kabupaten atau kota dan tidak merata. '
+          'Wilayah dengan data terbatas ditandai dengan peringatan saat hasil ditampilkan. '
+          'Perkiraan untuk wilayah atau kondisi yang sangat berbeda dari data tersedia '
+          'dapat kurang sesuai dengan harga pasar.',
     ),
     (
       title: 'Dinamika Pasar Properti',
       body:
           'Harga properti bersifat sangat dinamis dan dipengaruhi kondisi ekonomi makro, '
           'kebijakan pemerintah (BI Rate, subsidi KPR), sentiment pasar, dan faktor musiman. '
-          'Model kami dilatih pada data historis dan tidak memprediksi pergerakan harga di masa depan.',
+          'RumahPoint menggunakan data harga yang sudah ada dan tidak memprediksi pergerakan harga di masa depan.',
     ),
     (
       title: 'Bukan Penilai Resmi (KJPP)',
@@ -62,7 +59,7 @@ class DisclaimerScreen extends StatelessWidget {
           const AppNote(
             message:
                 'Hasil estimasi dari RumahPoint adalah alat bantu analisis, '
-                'bukan penilaian resmi (appraisal) yang diakui secara hukum. '
+                'bukan penilaian resmi yang diakui secara hukum. '
                 'Jangan jadikan satu-satunya dasar keputusan transaksi properti.',
             tone: AppNoteTone.warning,
           ),

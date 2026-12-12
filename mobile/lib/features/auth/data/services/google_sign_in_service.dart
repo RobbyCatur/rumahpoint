@@ -19,8 +19,8 @@ class GoogleSignInService {
     final clientId = kIsWeb ? googleWebClientId : googleServerClientId;
     if (clientId.isEmpty) {
       throw const GoogleAuthException(
-        'Google Sign-In belum dikonfigurasi. '
-        'Isi GOOGLE_SERVER_CLIENT_ID saat build.',
+        'Masuk dengan Google belum tersedia untuk versi ini. '
+        'Coba lagi nanti atau gunakan email dan kata sandi.',
       );
     }
     try {
@@ -41,8 +41,7 @@ class GoogleSignInService {
       final token = akun.authentication.idToken;
       if (token == null || token.isEmpty) {
         throw const GoogleAuthException(
-          'Google tidak mengembalikan ID token. '
-          'Periksa konfigurasi OAuth client Android.',
+          'Google tidak dapat menyelesaikan proses masuk. Coba lagi.',
         );
       }
       return token;
@@ -51,7 +50,9 @@ class GoogleSignInService {
           e.code == GoogleSignInExceptionCode.interrupted) {
         return null;
       }
-      throw GoogleAuthException('Google Sign-In gagal: ${e.description ?? e.code}');
+      throw GoogleAuthException(
+        'Google Sign-In gagal: ${e.description ?? e.code}',
+      );
     } on UnsupportedError {
       throw const GoogleAuthException(
         'Google Sign-In tidak didukung di platform ini.',

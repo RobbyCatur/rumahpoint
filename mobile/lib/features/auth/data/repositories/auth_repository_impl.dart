@@ -45,7 +45,8 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
         await _simpan(next);
         return next;
       } on AuthApiException catch (e) {
-        if (generation == _generation && (e.statusCode == 401 || e.statusCode == 403)) {
+        if (generation == _generation &&
+            (e.statusCode == 401 || e.statusCode == 403)) {
           await _hapus();
           throw const SessionExpired();
         }
@@ -53,7 +54,9 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
       }
     }();
     _refreshing = pending;
-    try { return await pending; } finally {
+    try {
+      return await pending;
+    } finally {
       if (identical(_refreshing, pending)) _refreshing = null;
     }
   }
@@ -77,11 +80,8 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
   }
 
   @override
-  Future<({
-    AuthSession? session,
-    String? emailVerifikasi,
-    Failure? failure,
-  })> register({
+  Future<({AuthSession? session, String? emailVerifikasi, Failure? failure})>
+  register({
     required String username,
     required String email,
     required String password,
@@ -93,7 +93,13 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
         email: email,
         password: password,
       );
-      if (generation != _generation) return (session: null, emailVerifikasi: null, failure: const LocalFailure('Sesi akun sudah berubah.'));
+      if (generation != _generation) {
+        return (
+          session: null,
+          emailVerifikasi: null,
+          failure: const LocalFailure('Sesi akun sudah berubah.'),
+        );
+      }
       if (data['status']?.toString() == 'verifikasi_dikirim') {
         return (
           session: null,
@@ -114,7 +120,9 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
       return (
         session: null,
         emailVerifikasi: null,
-        failure: const NetworkFailure('Respons sesi dari server tidak dikenal.'),
+        failure: const NetworkFailure(
+          'RumahPoint menerima data masuk yang tidak dapat diproses. Coba lagi.',
+        ),
       );
     } catch (_) {
       return (
@@ -132,9 +140,7 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
     required String email,
     required String code,
   }) {
-    return _jalankan(
-      () => _remote.verifyEmail(email: email, code: code),
-    );
+    return _jalankan(() => _remote.verifyEmail(email: email, code: code));
   }
 
   @override
@@ -142,16 +148,12 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
     required String email,
     required String purpose,
   }) {
-    return _tanpaSesi(
-      () => _remote.resendCode(email: email, purpose: purpose),
-    );
+    return _tanpaSesi(() => _remote.resendCode(email: email, purpose: purpose));
   }
 
   @override
   Future<Failure?> requestPasswordReset({required String email}) {
-    return _tanpaSesi(
-      () => _remote.requestPasswordReset(email: email),
-    );
+    return _tanpaSesi(() => _remote.requestPasswordReset(email: email));
   }
 
   @override
@@ -177,24 +179,33 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
     var sesi = await sessionForRequest();
     if (sesi == null || sesi.accessToken.isEmpty) {
       return const LocalFailure(
-        'Sesi tidak ditemukan. Keluar lalu masuk kembali sebelum mengganti sandi.',
+        'Informasi masuk tidak ditemukan. Keluar lalu masuk kembali sebelum mengganti sandi.',
       );
     }
     try {
       try {
-        await _remote.changePassword(accessToken: sesi.accessToken,
-          oldPassword: oldPassword, newPassword: newPassword);
+        await _remote.changePassword(
+          accessToken: sesi.accessToken,
+          oldPassword: oldPassword,
+          newPassword: newPassword,
+        );
       } on AuthApiException catch (e) {
         if (e.statusCode != 401) rethrow;
         sesi = await sessionForRequest(forceRefresh: true);
         if (sesi == null) throw const SessionExpired();
-        await _remote.changePassword(accessToken: sesi.accessToken,
-          oldPassword: oldPassword, newPassword: newPassword);
+        await _remote.changePassword(
+          accessToken: sesi.accessToken,
+          oldPassword: oldPassword,
+          newPassword: newPassword,
+        );
       }
       await _hapus();
       return null;
     } on SessionExpired {
-      return const LocalFailure('Sesi berakhir. Masuk kembali.', code: 'session_expired');
+      return const LocalFailure(
+        'Sesi masuk sudah berakhir. Masuk kembali.',
+        code: 'session_expired',
+      );
     } on AuthApiException catch (e) {
       return NetworkFailure(e.message, code: e.code);
     } catch (_) {
@@ -218,7 +229,7 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
       return (
         session: null,
         failure: const LocalFailure(
-          'Google Sign-In gagal di perangkat ini. Coba lagi atau masuk '
+          'Masuk dengan Google gagal di perangkat ini. Coba lagi atau masuk '
           'dengan email.',
         ),
       );
@@ -231,7 +242,13 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
       final session = await sessionForRequest(forceRefresh: true);
       return (session: session, failure: null);
     } on SessionExpired {
-      return (session: null, failure: const LocalFailure('Sesi berakhir.', code: 'session_expired'));
+      return (
+        session: null,
+        failure: const LocalFailure(
+          'Sesi masuk sudah berakhir.',
+          code: 'session_expired',
+        ),
+      );
     } catch (_) {
       // Offline/5xx tidak mencabut sesi; cache akun tetap tersedia.
       return (session: _current, failure: null);
@@ -256,19 +273,23 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
     final generation = ++_generation;
     try {
       final data = await aksi();
-      if (generation != _generation) return (session: null, failure: const LocalFailure('Sesi akun sudah berubah.'));
+      if (generation != _generation) {
+        return (
+          session: null,
+          failure: const LocalFailure('Sesi akun sudah berubah.'),
+        );
+      }
       final sesi = AuthSessionModel.fromApiJson(data);
       await _simpan(sesi);
       return (session: sesi, failure: null);
     } on AuthApiException catch (e) {
-      return (
-        session: null,
-        failure: NetworkFailure(e.message, code: e.code),
-      );
+      return (session: null, failure: NetworkFailure(e.message, code: e.code));
     } on FormatException {
       return (
         session: null,
-        failure: const NetworkFailure('Respons sesi dari server tidak dikenal.'),
+        failure: const NetworkFailure(
+          'RumahPoint menerima data masuk yang tidak dapat diproses. Coba lagi.',
+        ),
       );
     } catch (_) {
       return (

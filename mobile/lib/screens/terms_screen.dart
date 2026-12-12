@@ -18,7 +18,7 @@ class TermsScreen extends StatelessWidget {
     (
       title: 'Deskripsi Layanan',
       body:
-          'RumahPoint adalah aplikasi estimasi harga properti berbasis Machine Learning yang dikembangkan '
+          'RumahPoint adalah aplikasi perkiraan harga properti yang dikembangkan '
           'sebagai proyek akademik (PBL TI Polinema Semester 5). '
           'Aplikasi menyediakan layanan akun pengguna, estimasi harga properti, rekomendasi properti sesuai budget, '
           'klasifikasi kategori harga (Murah/Mahal), serta riwayat prediksi yang tersimpan di perangkat.',
@@ -28,7 +28,7 @@ class TermsScreen extends StatelessWidget {
       body:
           'Layanan RumahPoint hanya boleh digunakan untuk keperluan referensi pribadi dan non-komersial. '
           'Pengguna dilarang (a) mereproduksi atau mendistribusikan konten aplikasi tanpa izin tertulis; '
-          '(b) melakukan reverse engineering terhadap model prediksi; '
+          '(b) mencoba menyalin atau mengubah cara kerja sistem prediksi; '
           '(c) menggunakan layanan untuk tujuan yang melanggar hukum yang berlaku di Indonesia.',
     ),
     (

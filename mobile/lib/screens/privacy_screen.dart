@@ -11,33 +11,33 @@ class PrivacyScreen extends StatelessWidget {
     (
       title: 'Data yang Kami Kumpulkan',
       items: [
-        'Username, alamat email, dan kode verifikasi sementara saat pendaftaran atau atur ulang sandi, serta pengenal akun Google saat Anda masuk lewat Google Sign-In.',
-        'Parameter properti yang Anda masukkan (luas, kamar, kondisi, lokasi, atau budget) dan hasil estimasinya.',
-        'Lokasi perkiraan perangkat (opsional, atas izin Anda) untuk mendeteksi kabupaten/kota otomatis pada form prediksi harga.',
-        'Foto profil lokal yang Anda pilih dari galeri atau kamera (opsional), serta informasi sesi autentikasi (perangkat dan alamat IP yang dicatat server untuk keamanan akun).',
+        'Nama, alamat email, dan kode verifikasi saat Anda mendaftar atau mengatur ulang sandi, serta informasi akun Google saat Anda masuk dengan Google.',
+        'Data properti yang Anda masukkan (luas, jumlah kamar, kondisi, lokasi, atau budget) dan hasil estimasinya.',
+        'Lokasi perkiraan perangkat (opsional, dengan izin Anda) untuk membantu memilih kabupaten atau kota pada formulir.',
+        'Foto profil yang Anda pilih dari galeri atau kamera (opsional), serta daftar perangkat yang masuk ke akun Anda untuk menjaga keamanan.',
       ],
     ),
     (
       title: 'Cara Kami Menyimpan Data',
       items: [
-        'Riwayat prediksi dan foto profil disimpan secara lokal di perangkat Anda.',
-        'Kredensial login (token JWT) disimpan di secure storage yang terenkripsi.',
-        'Kata sandi disimpan di server dalam bentuk hash yang aman, tidak pernah dalam teks biasa.',
+        'Riwayat prediksi dan foto profil disimpan di perangkat Anda.',
+        'Informasi masuk akun disimpan dengan aman di penyimpanan khusus aplikasi.',
+        'Kata sandi disimpan dengan perlindungan aman dan tidak disimpan sebagai teks biasa.',
       ],
     ),
     (
       title: 'Penggunaan & Pembagian Data',
       items: [
-        'Parameter properti dikirim ke server prediksi untuk menghitung estimasi harga maupun rekomendasi budget. Model dilatih dari dataset properti yang dikelola tim.',
-        'Lokasi GPS hanya digunakan secara lokal untuk mencocokkan kabupaten/kota pada form dan tidak disimpan sebagai pelacakan lokasi.',
+        'Data properti dikirim untuk menghitung perkiraan harga atau pilihan sesuai budget.',
+        'Lokasi perangkat hanya digunakan untuk membantu memilih kabupaten atau kota, dan tidak disimpan sebagai riwayat perjalanan.',
         'Data tidak dijual atau dibagikan kepada pihak komersial ketiga; informasi agregat tanpa identitas dapat digunakan untuk keperluan riset akademik Polinema.',
       ],
     ),
     (
       title: 'Keamanan Data',
       items: [
-        'Komunikasi antara aplikasi dan server menggunakan HTTPS (TLS).',
-        'Sesi akun disimpan di perangkat dan dipulihkan melalui server saat aplikasi dibuka. Masuk kembali bila sesi berakhir.',
+        'Komunikasi data antara aplikasi dan layanan RumahPoint dilindungi.',
+        'Sesi akun disimpan di perangkat. Anda perlu masuk kembali jika sesi berakhir.',
         'Anda dapat menghapus riwayat lokal melalui tombol Hapus semua riwayat pada halaman Riwayat.',
       ],
     ),
@@ -46,7 +46,7 @@ class PrivacyScreen extends StatelessWidget {
       items: [
         'Anda berhak meminta penghapusan akun dan seluruh data terkait di server.',
         'Anda berhak mengakses dan menghapus riwayat prediksi lokal Anda kapan saja.',
-        'Ajukan permintaan bantuan atau penghapusan akun melalui saluran resmi proyek (repositori GitHub / laporan masalah) di halaman Tentang dan kontak.',
+        'Ajukan permintaan bantuan atau penghapusan akun melalui halaman bantuan atau kontak pengelola.',
       ],
     ),
   ];

@@ -105,7 +105,9 @@ class AuthRemoteDatasource {
       final resp = await _dio.post(path, data: data);
       final body = resp.data;
       if (body is Map) return Map<String, dynamic>.from(body);
-      throw const AuthApiException('Respons server tidak dikenal.');
+      throw const AuthApiException(
+        'RumahPoint menerima data yang tidak dapat diproses. Coba lagi.',
+      );
     } on DioException catch (e) {
       final body = e.response?.data;
       final kode = body is Map && body['code'] is String
@@ -122,7 +124,7 @@ class AuthRemoteDatasource {
   String _pesan(DioException e) {
     final status = e.response?.statusCode;
     if (status == 404 || status == 405) {
-      return 'Fitur ini belum tersedia di server. Coba lagi nanti.';
+      return 'Fitur ini belum tersedia sementara. Coba lagi nanti.';
     }
     if (status != null && status >= 500) {
       return 'Layanan akun sedang bermasalah. Coba lagi nanti.';
@@ -136,15 +138,12 @@ class AuthRemoteDatasource {
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout ||
         e.type == DioExceptionType.sendTimeout) {
-      return 'Server terlalu lama merespons. Coba lagi.';
+      return 'RumahPoint terlalu lama merespons. Coba lagi.';
     }
     if (e.type == DioExceptionType.connectionError) {
-      // Alamat ikut ditampilkan: kasus paling sering di dev adalah salah
-      // alamat (lupa `--dart-define=API_URL` di emulator, atau port backend
-      // sudah dipakai layanan lain), bukan internet yang mati.
-      return 'Tidak bisa menghubungi server ${_dio.options.baseUrl}. '
+      return 'Tidak bisa terhubung ke RumahPoint. '
           'Periksa koneksi internetmu, lalu coba lagi.';
     }
-    return 'Server sedang bermasalah. Coba lagi beberapa saat lagi.';
+    return 'RumahPoint sedang bermasalah. Coba lagi beberapa saat lagi.';
   }
 }

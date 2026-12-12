@@ -30,10 +30,14 @@ Future<void> bagikanHasilPrediksi({
 
   try {
     final hasil = switch (permintaan.aksi) {
-      AksiBagikan.bagikan =>
-        await service.bagikan(permintaan.bytes, prediction),
-      AksiBagikan.simpan =>
-        await service.simpanKeGaleri(permintaan.bytes, prediction),
+      AksiBagikan.bagikan => await service.bagikan(
+        permintaan.bytes,
+        prediction,
+      ),
+      AksiBagikan.simpan => await service.simpanKeGaleri(
+        permintaan.bytes,
+        prediction,
+      ),
     };
 
     final pesan = switch (hasil) {
@@ -93,17 +97,15 @@ class _ShareResultSheetState extends ConsumerState<_ShareResultSheet> {
       // Logo harus selesai dimuat sebelum kartu ditangkap, kalau tidak
       // gambarnya kosong.
       try {
-        await precacheImage(
-          const AssetImage('assets/rumahpoint.png'),
-          context,
-        );
+        await precacheImage(const AssetImage('assets/rumahpoint.png'), context);
       } catch (_) {
         // Logo gagal dimuat bukan alasan membatalkan; kartu tetap berguna.
       }
       await WidgetsBinding.instance.endOfFrame;
 
-      final bytes =
-          await ref.read(resultShareServiceProvider).tangkapGambar(_kunci);
+      final bytes = await ref
+          .read(resultShareServiceProvider)
+          .tangkapGambar(_kunci);
       if (!mounted) return;
       Navigator.of(context).pop((aksi: aksi, bytes: bytes));
     } on ShareException catch (e) {
@@ -223,8 +225,9 @@ class _ShareResultSheetState extends ConsumerState<_ShareResultSheet> {
                       if (!kIsWeb) ...[
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed:
-                                _sibuk ? null : () => _pilih(AksiBagikan.simpan),
+                            onPressed: _sibuk
+                                ? null
+                                : () => _pilih(AksiBagikan.simpan),
                             icon: const Icon(Icons.download_rounded, size: 18),
                             label: const Text('Simpan galeri'),
                             style: OutlinedButton.styleFrom(
@@ -239,8 +242,9 @@ class _ShareResultSheetState extends ConsumerState<_ShareResultSheet> {
                       ],
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed:
-                              _sibuk ? null : () => _pilih(AksiBagikan.bagikan),
+                          onPressed: _sibuk
+                              ? null
+                              : () => _pilih(AksiBagikan.bagikan),
                           icon: const Icon(Icons.share_rounded, size: 18),
                           label: Text(kIsWeb ? 'Unduh gambar' : 'Bagikan'),
                         ),

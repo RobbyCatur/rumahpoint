@@ -55,7 +55,7 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
     if (hasil == null) {
       showAppSnackBar(
         context,
-        'Lokasi tidak dapat diambil. Aktifkan GPS dan izin lokasi, atau '
+        'Lokasi tidak dapat ditemukan. Aktifkan lokasi perangkat dan izin lokasi, atau '
         'pilih wilayah secara manual.',
         danger: true,
       );
@@ -172,7 +172,7 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
           const SizedBox(height: 10),
           const AppNote(
             message:
-                'Data latih untuk wilayah ini masih terbatas, jadi '
+                'Data historis untuk wilayah ini masih terbatas, jadi '
                 'estimasi bisa kurang akurat.',
             tone: AppNoteTone.warning,
           ),
@@ -388,7 +388,7 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                                     ? null
                                     : Tooltip(
                                         message:
-                                            'Data latih wilayah ini masih terbatas',
+                                            'Data historis wilayah ini masih terbatas',
                                         child: Icon(
                                           Icons.info_outline_rounded,
                                           size: 17,
