@@ -8,14 +8,16 @@ enum AuthStatus { memuat, keluar, masuk }
 
 /// Status sesi yang dipakai router. Token tidak pernah masuk ke state UI.
 class AuthState {
-  const AuthState({required this.status, this.user});
+  const AuthState({required this.status, this.user, this.keLogin = false});
 
   const AuthState.memuat() : this(status: AuthStatus.memuat);
-  const AuthState.keluar() : this(status: AuthStatus.keluar);
+  const AuthState.keluar({bool keLogin = false})
+      : this(status: AuthStatus.keluar, keLogin: keLogin);
   const AuthState.masuk(User user) : this(status: AuthStatus.masuk, user: user);
 
   final AuthStatus status;
   final User? user;
+  final bool keLogin;
 
   bool get sudahMasuk => status == AuthStatus.masuk && user != null;
 }
@@ -26,10 +28,12 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   final AuthRepository _repository;
+  int _epoch = 0;
 
   Future<void> _pulihkanSesi() async {
+    final epoch = ++_epoch;
     final hasil = await _repository.restore();
-    if (!mounted) return;
+    if (!mounted || epoch != _epoch) return;
     state = hasil.session == null
         ? const AuthState.keluar()
         : AuthState.masuk(hasil.session!.user);
@@ -39,8 +43,9 @@ class AuthController extends StateNotifier<AuthState> {
     required String email,
     required String password,
   }) async {
+    final epoch = ++_epoch;
     final hasil = await _repository.login(email: email, password: password);
-    if (!mounted) return hasil.failure;
+    if (!mounted || epoch != _epoch) return hasil.failure;
     if (hasil.session == null) return hasil.failure;
     state = AuthState.masuk(hasil.session!.user);
     return null;
@@ -51,12 +56,13 @@ class AuthController extends StateNotifier<AuthState> {
     required String email,
     required String password,
   }) async {
+    final epoch = ++_epoch;
     final hasil = await _repository.register(
       username: username,
       email: email,
       password: password,
     );
-    if (!mounted) {
+    if (!mounted || epoch != _epoch) {
       return (failure: hasil.failure, emailVerifikasi: null);
     }
     if (hasil.session != null) {
@@ -72,8 +78,9 @@ class AuthController extends StateNotifier<AuthState> {
     required String email,
     required String code,
   }) async {
+    final epoch = ++_epoch;
     final hasil = await _repository.verifyEmail(email: email, code: code);
-    if (!mounted) return hasil.failure;
+    if (!mounted || epoch != _epoch) return hasil.failure;
     if (hasil.session != null) {
       state = AuthState.masuk(hasil.session!.user);
       return null;
@@ -105,23 +112,32 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   /// Ganti sandi akun aktif. Berhasil berarti semua sesi dicabut server,
-  /// termasuk sesi di perangkat ini.
+  /// namun state lokal baru dikosongkan lewat [selesaikanGantiSandi] setelah
+  /// dialog konfirmasi dibaca pengguna.
   Future<Failure?> gantiSandi({
     required String oldPassword,
     required String newPassword,
   }) async {
+    final epoch = ++_epoch;
     final failure = await _repository.changePassword(
-      oldPassword: oldPassword,
-      newPassword: newPassword,
-    );
-    if (!mounted) return failure;
-    if (failure == null) state = const AuthState.keluar();
+      oldPassword: oldPassword, newPassword: newPassword);
+    if (mounted && epoch == _epoch && failure?.code == 'session_expired') {
+      state = const AuthState.keluar(keLogin: true);
+    }
     return failure;
   }
 
+  /// Bersihkan sesi aktif setelah pengguna mengonfirmasi ganti sandi agar
+  /// router mengarahkan langsung ke layar login.
+  void selesaikanGantiSandi() {
+    if (!mounted) return;
+    state = const AuthState.keluar(keLogin: true);
+  }
+
   Future<Failure?> masukGoogle() async {
+    final epoch = ++_epoch;
     final hasil = await _repository.loginWithGoogle();
-    if (!mounted) return hasil.failure;
+    if (!mounted || epoch != _epoch) return hasil.failure;
     if (hasil.session != null) {
       state = AuthState.masuk(hasil.session!.user);
       return null;
@@ -129,11 +145,16 @@ class AuthController extends StateNotifier<AuthState> {
     return hasil.failure;
   }
 
+  void sesiBerakhir() {
+    _epoch++;
+    if (mounted) state = const AuthState.keluar(keLogin: true);
+  }
+
   Future<void> keluar() async {
     // Kegagalan logout lokal tidak perlu menahan user: router sudah
     // mengarahkan ke halaman publik, dan token refresh sudah dicoba dicabut.
+    _epoch++;
+    if (mounted) state = const AuthState.keluar();
     await _repository.logout();
-    if (!mounted) return;
-    state = const AuthState.keluar();
   }
 }

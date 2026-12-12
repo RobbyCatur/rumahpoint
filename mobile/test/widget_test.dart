@@ -318,7 +318,9 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     final draft = Map<String, dynamic>.from(
-      jsonDecode(prefs.getString('rp_draft')!),
+      jsonDecode(
+        prefs.getString('rp_draft_account_email:YnVkaUBydW1haHBvaW50Lmlk')!,
+      ),
     );
     expect(draft['lt'], 120.5);
     expect(draft['kamar'], 4);
@@ -348,7 +350,9 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     final draft = Map<String, dynamic>.from(
-      jsonDecode(prefs.getString('rp_draft')!),
+      jsonDecode(
+        prefs.getString('rp_draft_account_email:YnVkaUBydW1haHBvaW50Lmlk')!,
+      ),
     );
     expect(draft['lt'], 500.0);
     expect(draft['kamar'], 10);
@@ -387,7 +391,9 @@ void main() {
       // menampung angka, wilayah tetap bersumber dari preferensi Profil.
       final prefs = await SharedPreferences.getInstance();
       final draft = Map<String, dynamic>.from(
-        jsonDecode(prefs.getString('rp_draft')!),
+        jsonDecode(
+          prefs.getString('rp_draft_account_email:YnVkaUBydW1haHBvaW50Lmlk')!,
+        ),
       );
       expect(draft.containsKey('kabKota'), isFalse);
       expect(draft['lt'], 120.0);

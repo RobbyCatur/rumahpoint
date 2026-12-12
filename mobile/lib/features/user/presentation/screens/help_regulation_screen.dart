@@ -85,6 +85,8 @@ class HelpRegulationScreen extends StatelessWidget {
   }
 
   void _buka(BuildContext context, Widget screen) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => screen),
+    );
   }
 }

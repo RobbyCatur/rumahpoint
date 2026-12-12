@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/ui/app_widgets.dart';
@@ -96,6 +95,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
 
     setState(() => _pickingPhoto = true);
     try {
+      final owner = ref.read(userProvider.notifier);
       final picked = await ImagePicker().pickImage(
         source: aksi == _AksiFoto.kamera
             ? ImageSource.camera
@@ -106,7 +106,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       if (picked == null || !mounted) return;
       final encoded = base64Encode(await picked.readAsBytes());
       final failure =
-          await ref.read(userProvider.notifier).updateProfilePhoto(encoded);
+          await owner.updateProfilePhoto(encoded);
       if (!mounted) return;
       if (failure != null) {
         showAppSnackBar(context, failure.message, danger: true);
@@ -133,34 +133,45 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
       _menyimpanSandi = true;
       _galatSandi = null;
     });
-    final failure = await ref.read(authControllerProvider.notifier).gantiSandi(
+    final authNotifier = ref.read(authControllerProvider.notifier);
+    final failure = await authNotifier.gantiSandi(
           oldPassword: _lamaCtrl.text,
           newPassword: _baruCtrl.text,
         );
-    if (!mounted) return;
-    setState(() => _menyimpanSandi = false);
     if (failure != null) {
-      setState(() => _galatSandi = failure.message);
+      if (!mounted) return;
+      setState(() {
+        _menyimpanSandi = false;
+        _galatSandi = failure.message;
+      });
       return;
     }
+    if (!mounted) {
+      authNotifier.selesaikanGantiSandi();
+      return;
+    }
+    setState(() => _menyimpanSandi = false);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Sandi berhasil diganti'),
-        content: const Text(
-          'Semua sesi di perangkat lain sudah keluar. Masuk lagi memakai '
-          'sandi baru.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Mengerti'),
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Sandi berhasil diganti'),
+          content: const Text(
+            'Semua sesi di perangkat lain sudah keluar. Masuk lagi memakai '
+            'sandi baru.',
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
       ),
     );
-    if (mounted) context.go('/login');
+    authNotifier.selesaikanGantiSandi();
   }
 
   @override
@@ -250,6 +261,15 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                       .textTheme
                       .bodySmall
                       ?.copyWith(color: AppTone.of(context).textMuted),
+                ),
+                const SizedBox(height: 10),
+                const AppNote(
+                  message:
+                      'Fitur ini berlaku untuk akun email dan sandi. Akun '
+                      'Google Sign-In memakai autentikasi Google dan dapat '
+                      'menggunakan menu Lupa kata sandi di layar masuk bila '
+                      'ingin menambahkan sandi.',
+                  tone: AppNoteTone.info,
                 ),
                 const SizedBox(height: 14),
                 Form(

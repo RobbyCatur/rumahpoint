@@ -214,7 +214,7 @@
             {% endif %}
           </td>
           <td class="num">{{ r.luas_m2|desimal(1) }}</td>
-          <td class="num">{{ r.luas_bangunan|desimal(1) if r.luas_bangunan is not none else '—' }}</td>
+          <td class="num">{{ r.luas_bangunan|desimal(1) if r.luas_bangunan is not none else 'Belum diisi' }}</td>
           <td class="num">{{ r.jumlah_kamar|angka }}</td>
           <td class="num">{{ r.jumlah_kamar_mandi|angka }}</td>
           <td class="num">{{ r.usia_bangunan|angka }}</td>
@@ -239,7 +239,7 @@
             {% elif r.kategori_harga == 'Mahal' %}
             <span class="badge badge--amber">Mahal</span>
             {% else %}
-            <span class="badge badge--neutral">—</span>
+            <span class="badge badge--neutral">Belum ada</span>
             {% endif %}
           </td>
           <td>
@@ -506,15 +506,15 @@
         <dl class="delete-summary">
           <div>
             <dt>ID Baris</dt>
-            <dd class="cell-mono" id="hapus-ringkasan-id">—</dd>
+            <dd class="cell-mono" id="hapus-ringkasan-id">Belum dipilih</dd>
           </div>
           <div>
             <dt>Lokasi</dt>
-            <dd id="hapus-ringkasan-lokasi">—</dd>
+            <dd id="hapus-ringkasan-lokasi">Belum dipilih</dd>
           </div>
           <div>
             <dt>Harga</dt>
-            <dd id="hapus-ringkasan-harga">—</dd>
+            <dd id="hapus-ringkasan-harga">Belum dipilih</dd>
           </div>
         </dl>
       </div>

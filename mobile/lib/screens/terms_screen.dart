@@ -20,8 +20,8 @@ class TermsScreen extends StatelessWidget {
       body:
           'RumahPoint adalah aplikasi estimasi harga properti berbasis Machine Learning yang dikembangkan '
           'sebagai proyek akademik (PBL TI Polinema Semester 5). '
-          'Aplikasi menyediakan estimasi harga properti, rekomendasi sesuai budget, klasifikasi kategori harga (Murah/Mahal), '
-          'riwayat prediksi, dan preferensi wilayah.',
+          'Aplikasi menyediakan layanan akun pengguna, estimasi harga properti, rekomendasi properti sesuai budget, '
+          'klasifikasi kategori harga (Murah/Mahal), serta riwayat prediksi yang tersimpan di perangkat.',
     ),
     (
       title: 'Penggunaan yang Diizinkan',
@@ -63,7 +63,7 @@ class TermsScreen extends StatelessWidget {
       body: AppPage(
         children: [
           Text(
-            'Terakhir diperbarui 1 Oktober 2026',
+            'Terakhir diperbarui Desember 2026',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: tone.textMuted),

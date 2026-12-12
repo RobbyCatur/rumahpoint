@@ -9,31 +9,31 @@ Item yang **sudah selesai** tidak dimasukkan (union dataset, training, CRUD web 
 ## 1. Mobile
 
 - [x] ~~**[L] Struktur 3 tab (Home/Riwayat/Profile)**~~ **SELESAI** — `StatefulShellRoute` di `lib/router.dart` + `main_shell.dart`: `/beranda` (sapaan + CTA gulir ke form), `/riwayat`, `/profil`, `/` **onboarding**, `/login`, `/forgot-password`, `/hasil`. **Catatan: `GoRouter` tidak punya `redirect`** — semua rute terbuka tanpa login, jadi kartu "Login wajib untuk semua fitur" di §4 belum berupa perlakuan
-- [ ] **[M] Layar Login & Register** — UI, validasi, panggil `/auth/register|login`, error generik. **Login sudah ada tapi belum tersambung backend** (`login_screen.dart` hanya `context.go('/beranda')`, tanpa Dio); **Register belum ada layar sama sekali**
-- [ ] **[M] (kritis) Token & auto-refresh** — refresh di `flutter_secure_storage`; interceptor `dio`: 401 → refresh → retry → gagal ke Login
+- [x] ~~**[M] Layar Login & Register**~~ **SELESAI** — UI + validasi + panggil `/auth/register|login` + error generik; sesi disimpan di `flutter_secure_storage`, dipulihkan via `/auth/refresh`.
+- [x] ~~**[M] (kritis) Token & auto-refresh**~~ **SELESAI (PR #34)** — interceptor di `authenticated_api.dart`: 401 → refresh → retry → gagal ke Login; sesi disimpan di `flutter_secure_storage`
 - [x] ~~**[S] Home: sapaan + CTA "Analisis Harga Rumah"**~~ **SELESAI** (`home_screen.dart` ±800 baris)
 - [ ] **[S] Home: kartu "Analisis Terakhir" + ringkasan mini + daftar kota didukung**
 - [ ] **[S] Form: field opsional harga penawaran penjual (`harga_diminta`)** — **belum ada di mana pun**: dicek 22 Okt, kata itu tidak muncul di `mobile/lib`, `cloud_ml/app.py`, maupun `web/app.py`
 - [x] ~~**[M] Form: dropdown provinsi → kota (cascading)**~~ **SELESAI via aset** — `wilayah_service.dart` + `wilayah_field.dart` (bottom sheet provinsi→kab/kota, pencarian, 5 item terlihat); ~~"menunggu skema `provinsi`"~~ sudah terjawab `cities` + `006_all_cities.sql`
 - [x] ~~**[M] Form: deteksi kota otomatis via GPS**~~ **SELESAI, dan lebih baik dari teks kartu ini** — `LocationService.currentPosition()` (akurasi `low`, batas 10 dtk, izin ditolak → `null` → user pilih manual), lalu `WilayahService.locate()`: **uji titik GPS di dalam poligon batas kab/kota** (`assets/data/batas.json`, ±2,1 MB, kalau lebih dari satu poligon memuat yang terkecil dipilih = kota otonom di dalam kabupaten induknya) → **fallback ke centroid terdekat** (`nearest`, Euclidean). Yang **tidak** ada: batas radius ±30 km dan default "Jakarta Selatan" — jadi GPS selalu mengisi wilayah, bukan hanya saat dekat. Kalau radius itu masih diinginkan, itu pekerjaan baru.
 - [ ] **[S] (reproduktibilitas) Generator `batas.json` belum masuk repo** — asetnya ter-commit dan ikut terkemas di APK (`pubspec.yaml:78`), tetapi pembangkitnya `tools/build_batas.js` + `tools/fix_pusat.js` berstatus **belum ter-`git add`** (dan **lisensinya masih dua versi**: situs geoBoundaries menulis **CC BY 4.0**, komentar di skrip menulis "ODCL" — belum didamaikan, padahal keduanya menuntut atribusi). Akibatnya tidak ada seorang pun di tim yang bisa membangun ulang aset itu. Perlu: commit `tools/` + damaikan catatan lisensi (sudah ditulis sebagai pekerjaan di `dataset/README.md` §Aset non-data) + sebut `batas.json` di `AGENTS.md`/`README.md` (dokumen sekarang hanya menyebut `wilayah.json`)
-- [x] ~~**[S] GPS: privasi & manifest**~~ **SELESAI dengan satu deviasi** — `AndroidManifest.xml` memakai **`ACCESS_COARSE_LOCATION`** (bukan `ACCESS_FINE_LOCATION` seperti teks kartu ini) karena akurasi level kab/kota memang cukup; `INTERNET` + `usesCleartextTraffic=true` ✓. Koordinat tidak pernah dikirim ke cloud (hanya nama wilayah). **Catatan terpisah**: teks `privacy_screen.dart:86` yang menyatakan "Data prediksi Anda digunakan untuk meningkatkan akurasi model" itu **belum benar** — riwayat masih lokal dan tidak ada saluran umpan balik ke data latih.
+- [x] ~~**[S] GPS: privasi & manifest**~~ **SELESAI dengan satu deviasi** — `AndroidManifest.xml` memakai **`ACCESS_COARSE_LOCATION`** (bukan `ACCESS_FINE_LOCATION` seperti teks kartu ini) karena akurasi level kab/kota memang cukup; `INTERNET` + `usesCleartextTraffic=true` ✓. Koordinat tidak pernah dikirim ke cloud (hanya nama wilayah). **Catatan terpisah**: teks `privacy_screen.dart:86` yang menyatakan "Data prediksi Anda digunakan untuk meningkatkan akurasi model" itu **belum benar** — riwayat masih lokal dan tidak ada saluran umpan balik ke data latih. → **SEJAK PR #34/10 Des 2026**: teks privacy sudah dirombak (`privacy_screen.dart:31` kini menulis "Model dilatih dari dataset properti yang dikelola tim", tidak lagi mengklaim riwayat user dipakai melatih) dan riwayat prediksi kini **tersimpan ke server** lewat `POST /history` (masih belum di-umpan-balik ke data latih — klaim soal latih tetap tidak dibuat).
 - [ ] **[S] (kritis) Hasil: kartu perbandingan** — selisih Rp & %, verdict, keterangan + rentang ±25% + disclaimer galat model
 - [ ] **[S] Hasil: bedakan label kategori ("Posisi di pasar {kota}") vs verdict perbandingan**
 - [ ] **[S] Hasil: perluas rekomendasi rule-based sesuai arah selisih**
-- [ ] **[M] Simpan hasil ke riwayat server + fallback lokal saat offline** — sisi lokal sudah jalan, sisi server menunggu tabel `history` + API-nya
-- [ ] **[L] (kritis) Riwayat: sinkron server + cache offline** — cache lokal (`shared_preferences`) **sudah**; badge "data lokal" dan sinkron server **belum**
+- [x] ~~**[M] Simpan hasil ke riwayat server + fallback lokal saat offline**~~ **SELESAI (PR #34, 10 Des 2026)** — sisi lokal sudah jalan; sisi server kini tersambung via `POST /history` (+ interceptor auto-refresh). Riwayat prediksi tersimpan ke server dan tampil di panel admin `/admin/riwayat`.
+- [x] ~~**[L] (kritis) Riwayat: sinkron server + cache offline**~~ **SELESAI (PR #34, 10 Des 2026)** — cache lokal (`shared_preferences`) + sinkron server (`POST /history`, `web/account_sync.py`) sudah ada; DB VPS memuat riwayat prediksi nyata.
 - [x] ~~**[M] Riwayat: filter (tanggal, kota, verdict, rentang harga) + urut + grouping per bulan + cari kota**~~ **SELESAI kecuali satu** (`history_screen.dart` ±404 baris): filter **kategori**, **bulan**, **lokasi** (dropdown kota unik dari riwayat) + **cari** teks + **grouping per bulan** ✓. **Tidak ada filter rentang harga** — kalau masih diinginkan, itu kartu baru.
 - [ ] **[M] Riwayat: aksi item** — tap detail ✓, "Analisis ulang" (prefill form), swipe hapus + konfirmasi, dan ~~bagikan teks~~ → **bagikan gambar SELESAI** (kartu hasil ditangkap jadi PNG: tombol di `/hasil` + ikon di tiap kartu riwayat, `share_result_sheet.dart`). Yang ada sekarang hanya **hapus semua** (dengan konfirmasi) di level halaman
 - [x] ~~**[S] Riwayat: empty state + CTA ke form**~~ **SELESAI** — state "Belum ada riwayat" ada (`history_screen.dart:389`)
 - [x] ~~**[M] Profile: preview card (foto, nama, email disamarkan) → halaman info pribadi**~~ **SELESAI** — `profile_screen.dart` → `personal_info_screen.dart` (ringkasan + form nama/email)
-- [ ] **[M] Profile: Akun & Keamanan** — ubah kata sandi, sesi/perangkat aktif. **Baru sampai halaman "Informasi Pribadi & Sandi"**; mengganti sandi dan daftar sesi/perangkat belum ada
+- [x] ~~**[M] Profile: Akun & Keamanan**~~ **SELESAI (backend 29 Nov 2026)** — ganti sandi (`/auth/change-password`), daftar & cabut sesi/perangkat (`/auth/sessions`), dan reset sandi lewat email (`/auth/forgot-password|reset-password`) sudah terpasang di backend. **Yang masih bisa jadi kartu baru**: UI mobile untuk daftar sesi & cabut perangkat belum dihadirkan di layar.
 - [ ] **[M] Profile: Privasi & Data** — hapus semua riwayat, unduh data saya. **Hapus riwayat lokal ✓** (`Hapus Riwayat` di `history_screen.dart`); unduh data saya belum
 - [x] ~~**[M] Profile: halaman statis** — Preferensi (tema/bahasa), Bantuan/FAQ, Legal, Tentang~~ **SELESAI untuk tema + bantuan + legal** — `settings_screen.dart` (Mode Gelap), `help_regulation_screen.dart` (FAQ, Laporkan Masalah, Hubungi Kami, Syarat & Ketentuan, Kebijakan Privasi, Disclaimer). **Yang tersisa**: pilihan **bahasa** dan halaman **Tentang** (versi/tim/attribution dataset)
 - [x] ~~**[S] Profile: Logout**~~ **SELESAI** — tombol "Keluar dari Akun" (`profile_screen.dart:248`). **Opsional "hapus akun" belum**
 - [x] ~~**[S] `flutter analyze` + widget test tetap hijau**~~ **TERUS JALAN** — terkunci di test: `wilayah_service_test.dart` mengunci angka **118 wilayah didukung**; kalau training berikutnya menggeser angka, jalankan `python ml/build_wilayah.py` lalu sesuaikan test-nya (bukan dianggap regresi)
 - [ ] **[S] Teks Pengaturan menyesatkan** — `settings_screen.dart:55` menulis _"Gunakan cache SQLite (Mode Offline)"_, padahal riwayat disimpan lewat **`shared_preferences`** dan tidak ada SQLite di sisi gawai. Pilih: betulkan teksnya, atau memang implementasikan SQLite. Jangan biarkan UI mengklaim mesin yang tidak ada
-- [ ] **[S] Teks Kebijakan Privasi belum benar** — `privacy_screen.dart:86` menyatakan _"Data prediksi Anda digunakan untuk meningkatkan akurasi model"_, padahal riwayat masih lokal dan **tidak ada saluran** dari gawai ke data latih. Ini klaim hukum, bukan kosmetik: putuskan tim sebelum dibetulkan (hapus kalimatnya, atau buat saluran itu)
+- [x] ~~**[S] Teks Kebijakan Privasi belum benar**~~ **SELESAI (redesign PR #33, 10 Des 2026)** — `privacy_screen.dart` sudah dirombak; teks kini menulis "Model dilatih dari dataset properti yang dikelola tim" (baris 31), tidak lagi mengklaim "Data prediksi Anda digunakan untuk meningkatkan akurasi model". Klaim yang dulu salah itu sudah hilang.
 
 ## 2. Web — Landing
 
@@ -44,33 +44,33 @@ Item yang **sudah selesai** tidak dimasukkan (union dataset, training, CRUD web 
 
 ## 3. Web — Panel Admin
 
-- [x] ~~**[S] Halaman `/admin/login`**~~ **SELESAI versi sementara** — form + `ADMIN_PASSWORD` (env) + session cookie + logout; error sudah generik. **"Tolak akun non-admin" belum bisa dilakukan**: belum ada tabel `users`/role, jadi gerbangnya masih satu password bersama (`login_required` di `web/app.py:57`) — itu pekerjaan kartu guard di §4
-- [ ] **[M] Layout panel + sidebar routing** — Dashboard, Data Properti, Riwayat Prediksi, Pengguna, Model & Metrik, Pengaturan. **Belum ada**: `web/app.py` baru `/admin` (daftar) + create/update/delete + `/api/properti`; tidak ada `/admin/dashboard`, `/admin/pengguna`, dsb.
-- [ ] **[S] Dashboard: kartu angka** (properti, user, prediksi, kota)
-- [ ] **[L] Dashboard: grafik** — harga rata-rata per kota, distribusi kategori, tren prediksi, sebaran harga
-- [ ] **[S] Dashboard: tabel prediksi & user terbaru**
-- [ ] **[M] Data Properti: tabel + form CRUD lengkap**
-- [ ] **[M] Riwayat Prediksi: list semua user + filter** (user/kota/verdict/tanggal)
-- [ ] **[M] Pengguna: list + aktif/nonaktif** (`is_active`)
-- [ ] **[S] Model & Metrik: tampilkan `metrics.json` + info retrain manual**
-- [ ] **[S] Pengaturan/Profil admin + logout**
-- [ ] **[M] (opsional) Log aktivitas**
+- [x] ~~**[S] Halaman `/admin/login`**~~ **SELESAI** — sejak 29 Nov 2026 autentikasi ke tabel `users` (`role='admin'`, `is_active=1`), bukan lagi satu password bersama. **"Tolak akun non-admin"** ✓ terimplementasi; guard admin menerima sesi cookie panel **atau** access token `role=admin`.
+- [x] ~~**[M] Layout panel + sidebar routing**~~ **SELESAI (PR #33, 10 Des 2026)** — blueprint `admin_panel` + halaman `/admin`, `/admin/properti`, `/admin/riwayat`, `/admin/pengguna`, `/admin/model`, `/admin/kualitas`, `/admin/pengaturan`. **Sisa**: halaman "search by budget" (rekomendasi budget `/recommend-budget` sudah ada di API cloud, UI web belum) — kartu baru.
+- [x] ~~**[S] Dashboard: kartu angka**~~ **SELESAI (PR #33)** — properti, user, prediksi, kota di `/admin`.
+- [ ] **[L] Dashboard: grafik** — harga rata-rata per kota, distribusi kategori, tren prediksi, sebaran harga (belum dibangun).
+- [x] ~~**[S] Dashboard: tabel prediksi & user terbaru**~~ **SELESAI (PR #33)** — tabel ringkas di `/admin`.
+- [x] ~~**[M] Data Properti: tabel + form CRUD lengkap**~~ **SELESAI (PR #33)** — `/admin/properti` + POST tambah/ubah/hapus.
+- [x] ~~**[M] Riwayat Prediksi: list semua user + filter**~~ **SELESAI (PR #33)** — `/admin/riwayat` + filter.
+- [x] ~~**[M] Pengguna: list + aktif/nonaktif**~~ **SELESAI (PR #33)** — `/admin/pengguna` + `is_active`.
+- [x] ~~**[S] Model & Metrik: tampilkan `metrics.json` + info retrain manual**~~ **SELESAI (PR #33)** — `/admin/model`.
+- [x] ~~**[S] Pengaturan/Profil admin + logout**~~ **SELESAI (PR #33)** — `/admin/pengaturan` + `/admin/pengaturan/sandi`.
+- [ ] **[M] (opsional) Log aktivitas** — belum dibangun.
 
 ## 4. Backend & Database
 
-- [ ] **[M] (kritis) Skema DB baru** — `users`, `refresh_tokens`, `history` (+ kolom `harga_diminta`, verdict/selisih). **Dicek 22 Okt, tabel di `properti.db` baru**: `cities`, `properti`, `schema_version`, `sqlite_sequence` — jadi ketiga tabel itu memang belum pernah dibuat
-- [ ] **[S] Seed akun admin via env** (`ADMIN_EMAIL`/`ADMIN_PASSWORD`) di `seed.py`
-- [ ] **[M] (kritis) `POST /auth/register`**
-- [ ] **[M] (kritis) `POST /auth/login`** — hash password, cek `is_active`
-- [ ] **[L] (kritis) `POST /auth/refresh`** — rotasi + reuse detection (cabut family)
-- [ ] **[S] `POST /auth/logout`** — revoke
-- [ ] **[M] Guard Bearer + role admin + is_active** — semua route `/admin/*` & API CRUD
-- [ ] **[M] History API** — `GET/POST/DELETE /history` per-user + isolasi antar-user
-- [ ] **[S] Proteksi endpoint CRUD properti yang sudah ada** dengan guard role
-- [ ] **[M] `GET /stats` diperluas** — jumlah user/prediksi, tren, sebaran kategori & verdict
-- [ ] **[M] API kelola pengguna** (list + aktif/nonaktif)
-- [ ] **[S] Keamanan** — rate-limit login, `JWT_SECRET` via env, pesan error generik
-- [ ] **[S] `.env.example` + dokumentasi konfigurasi**
+- [x] ~~**[M] (kritis) Skema DB baru**~~ **SELESAI (migrasi 008-013)** — `users`, `refresh_tokens`, `history`, `percobaan_auth`, `kode_email` + sync akun.
+- [x] ~~**[S] Seed akun admin via env**~~ **SELESAI** — `auth.pastikan_admin` (env `ADMIN_EMAIL`/`ADMIN_USERNAME`/`ADMIN_PASSWORD`); bootstrap tidak menimpa admin yang ada.
+- [x] ~~**[M] (kritis) `POST /auth/register`**~~ **SELESAI** — + verifikasi email (kode 6 digit).
+- [x] ~~**[M] (kritis) `POST /auth/login`**~~ **SELESAI** — hash password, cek `is_active`, rate-limit DB.
+- [x] ~~**[L] (kritis) `POST /auth/refresh`**~~ **SELESAI** — rotasi + reuse detection (cabut family).
+- [x] ~~**[S] `POST /auth/logout`**~~ **SELESAI** — revoke.
+- [x] ~~**[M] Guard Bearer + role admin + is_active**~~ **SELESAI** — semua route `/admin/*` & API CRUD.
+- [x] ~~**[M] History API**~~ **SELESAI** — `GET/POST/DELETE /history` per-user + isolasi antar-user (+ `POST /account/sync`).
+- [x] ~~**[S] Proteksi endpoint CRUD properti yang sudah ada**~~ **SELESAI** — guard role.
+- [x] ~~**[M] `GET /stats` diperluas**~~ **SELESAI** — user/prediksi, tren, sebaran kategori & verdict.
+- [x] ~~**[M] API kelola pengguna**~~ **SELESAI** — `GET /api/users` + `PATCH /api/users/<id>` + reset-password admin.
+- [x] ~~**[S] Keamanan**~~ **SELESAI** — rate-limit login (DB), `JWT_SECRET` via env, header aman, pesan error generik.
+- [x] ~~**[S] `.env.example` + dokumentasi konfigurasi**~~ **SELESAI**.
 
 ## 5. ML, Cloud & Data
 

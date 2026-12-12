@@ -5,6 +5,7 @@
 /// ada di `data/models/prediction_model.dart`.
 class Prediction {
   const Prediction({
+    this.clientId,
     required this.luasM2,
     required this.luasBangunan,
     required this.jumlahKamar,
@@ -22,6 +23,8 @@ class Prediction {
     required this.confidence,
     required this.createdAt,
   });
+
+  final String? clientId;
 
   final double luasM2;
   final double luasBangunan;

@@ -19,6 +19,7 @@ for jalur in (BASE, AKAR):
     if jalur not in sys.path:  # database/ berdampingan dengan web/, tanpa __init__.py
         sys.path.insert(0, jalur)
 
+from account_sync import synchronize, put_record
 from admin_panel import create_admin_blueprint, render_dashboard  # noqa: E402
 from database.auth import (BATAS_DAFTAR_IP, BATAS_GOOGLE_IP,  # noqa: E402
                            BATAS_KIRIM_KODE_EMAIL, BATAS_KIRIM_KODE_IP,
@@ -135,7 +136,7 @@ app.config.update(
 
 # /auth/* dan /history dipanggil build web mobile lintas origin (cookie sesi admin tidak).
 CORS(app, resources={r"/auth/*": {"origins": "*"}, r"/history": {"origins": "*"},
-                    r"/history/": {"origins": "*"}, r"/stats": {"origins": "*"}})
+                    r"/history/": {"origins": "*"}, r"/account/*": {"origins": "*"}, r"/stats": {"origins": "*"}})
 
 
 @app.after_request
@@ -174,7 +175,7 @@ def cek_csrf_panel():
     if (
         request.path == "/admin/login"
         or request.path == "/history"
-        or request.path.startswith(("/auth/", "/history/"))
+        or request.path.startswith(("/auth/", "/history/", "/account/"))
     ):
         return None
 
@@ -340,6 +341,7 @@ def landing_fakta(dok):
         "mae_rupiah": ringkasan.get("metrik_produksi_bersih", {}).get("mae_rupiah"),
         "akurasi": ringkasan.get("klasifikasi_bersih", {}).get("accuracy"),
         "p50": galat.get("p50"),
+        "p75": galat.get("p75"),
         "p90": galat.get("p90"),
         "pita": galat.get("pita_25_persen_tertutup"),
         "lebih_3x": galat.get("persen_lebih_3x"),
@@ -581,8 +583,9 @@ def login_required(view):
     """
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if session.get("admin"):
-            if panel_aktif(session["admin"].get("id")):
+        admin_id = id_admin_sesi()
+        if admin_id is not None:
+            if panel_aktif(admin_id):
                 return view(*args, **kwargs)
             session.clear()
             if request.path.startswith("/api/"):
@@ -602,7 +605,8 @@ def admin_required(view):
     """Endpoint JSON khusus admin: 401 bila identitas tidak dikenal, 403 bila bukan admin."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if session.get("admin") and panel_aktif(session["admin"].get("id")):
+        admin_id = id_admin_sesi()
+        if admin_id is not None and panel_aktif(admin_id):
             return view(*args, **kwargs)
         klaim = klaim_access()
         if not klaim:
@@ -684,6 +688,21 @@ def panel_aktif(user_id):
     return baris is not None
 
 
+def id_admin_sesi():
+    """ID admin dari sesi cookie panel.
+
+    Versi panel lama menyimpan `session["admin"] = True` (boolean). Kode baru
+    mengharapkan dict ber-`id`; nilai non-dict dibuang dan sesi dikosongkan
+    supaya user diarahkan login ulang, bukan jatuh ke AttributeError.
+    """
+    nilai = session.get("admin")
+    if isinstance(nilai, dict):
+        return nilai.get("id")
+    if nilai is not None:
+        session.clear()
+    return None
+
+
 def kena_batas(con, kunci, batas, pesan):
     """None bila masih boleh; respons 429 + Retry-After bila batas tercapai."""
     maks, jendela = batas
@@ -723,7 +742,7 @@ def id_admin():
     """ID pemanggil admin, baik lewat Bearer maupun sesi cookie panel."""
     if getattr(g, "user", None):
         return int(g.user["sub"])
-    return (session.get("admin") or {}).get("id")
+    return id_admin_sesi()
 
 
 def required_fields(payload):
@@ -1464,6 +1483,22 @@ def auth_session_revoke(sesi_id):
     return "", 204
 
 
+@app.post("/account/sync")
+@user_required
+def account_sync():
+    if request.content_length is not None and request.content_length > 4_000_000:
+        return jsonify({"error": "payload sinkronisasi terlalu besar"}), 413
+    con = db()
+    try:
+        result = synchronize(con, id_aktif(), request.get_json(silent=True))
+        return jsonify(result)
+    except (ValueError, TypeError) as exc:
+        con.rollback()
+        return jsonify({"error": str(exc)}), 400
+    finally:
+        con.close()
+
+
 # ------------------------------------------------- riwayat prediksi per user
 # Server-authoritative (mobile cuma pegang cache). Tidak ada `user_id` di URL atau
 # payload: filter selalu dari klaim token, supaya user tidak bisa membaca riwayat orang lain.
@@ -1543,6 +1578,9 @@ def history_create():
 @user_required
 def history_delete(hid):
     con = db()
+    row = con.execute("SELECT client_id FROM history WHERE id=? AND user_id=?", (hid, id_aktif())).fetchone()
+    if row and row["client_id"]:
+        put_record(con, id_aktif(), "history", row["client_id"], None, True)
     cur = con.execute("DELETE FROM history WHERE id=? AND user_id=?",
                       (hid, id_aktif()))
     con.commit()

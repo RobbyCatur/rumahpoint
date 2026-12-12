@@ -5,7 +5,7 @@ import '../../../theme.dart';
 import '../domain/tutorial_page.dart';
 import 'tutorial_dialog.dart';
 
-/// Pilih panduan yang ingin diputar ulang dari halaman Profil.
+/// Pilih panduan yang ingin diputar ulang dari halaman Beranda.
 Future<void> showTutorialPicker(BuildContext context) async {
   final page = await showModalBottomSheet<TutorialPage>(
     context: context,
@@ -113,5 +113,5 @@ IconData _iconFor(TutorialPage page) => switch (page) {
 String _subtitleFor(TutorialPage page) => switch (page) {
   TutorialPage.beranda => 'Kartu budget, prediksi, dan hasil terakhir.',
   TutorialPage.riwayat => 'Kartu riwayat, filter, dan pencarian.',
-  TutorialPage.profil => 'Akun, panduan, dan bantuan.',
+  TutorialPage.profil => 'Kartu profil, pengaturan aplikasi, dan bantuan.',
 };

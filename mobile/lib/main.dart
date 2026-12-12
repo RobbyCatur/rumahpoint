@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/account_scope.dart';
 import 'core/api_config.dart';
-import 'features/prediction/presentation/providers/prediction_providers.dart';
+import 'features/auth/presentation/providers/auth_providers.dart';
 import 'providers/theme_provider.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -30,9 +31,19 @@ class _RumahPointAppState extends ConsumerState<RumahPointApp> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(predictionControllerProvider.notifier).loadHistory(),
+    ref.listenManual<String?>(
+      accountScopeProvider,
+      (_, next) => _sinkronkan(next),
+      fireImmediately: true,
     );
+  }
+
+  void _sinkronkan(String? scope) {
+    if (scope == null) return;
+    // Antrean lama (mis. dibuat saat offline) dikirim saat sesi aktif dibuka.
+    Future.microtask(() {
+      if (mounted) ref.read(accountSyncProvider).start();
+    });
   }
 
   @override

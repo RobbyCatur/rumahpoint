@@ -30,7 +30,7 @@
 
   <div class="summary-strip-item summary-strip-item--stack">
     <span class="summary-strip-label">Rata-rata Estimasi</span>
-    <strong>{{ summary.rata_estimasi|rupiah_pendek if summary.rata_estimasi is not none else '—' }}</strong>
+    <strong>{{ summary.rata_estimasi|rupiah_pendek if summary.rata_estimasi is not none else 'Belum diisi' }}</strong>
     <span class="summary-strip-sub">
       {% if summary.rata_estimasi is not none %}
       {{ summary.rata_estimasi|rupiah }}
@@ -201,7 +201,7 @@
             </span>
             <span class="cell-sub">
               {%- if r.jumlah_kamar is not none or r.jumlah_kamar_mandi is not none -%}
-              {{ r.jumlah_kamar|angka if r.jumlah_kamar is not none else '—' }} KT / {{ r.jumlah_kamar_mandi|angka if r.jumlah_kamar_mandi is not none else '—' }} KM
+              {{ r.jumlah_kamar|angka if r.jumlah_kamar is not none else 'Belum diisi' }} KT / {{ r.jumlah_kamar_mandi|angka if r.jumlah_kamar_mandi is not none else 'Belum diisi' }} KM
               {%- else -%}
               KT/KM &mdash;
               {%- endif -%}

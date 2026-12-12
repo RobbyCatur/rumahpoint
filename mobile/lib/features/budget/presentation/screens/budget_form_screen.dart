@@ -36,7 +36,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   }
 
   Future<void> _isiPreferensi() async {
+    if (!mounted) return;
     await ref.read(wilayahPreferenceProvider.notifier).siap;
+    if (!mounted) return;
     final pref = ref.read(wilayahPreferenceProvider);
     if (pref != null && mounted) setState(() => _wilayah = pref);
   }

@@ -1,0 +1,188 @@
+{% extends "admin_base.html" %}
+{% block title %}Kualitas Data | Panel admin Rumah Point{% endblock %}
+{% block page_crumb %}Kualitas data{% endblock %}
+{% block page_title %}Kesiapan data latih{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="/admin/model">Lihat model dan metrik</a>
+<a class="button button-accent" href="/admin/properti?aksi=tambah">Tambah data properti</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid" aria-label="Ringkasan kualitas data">
+  <article class="kpi-card kpi-card--accent">
+    <p class="kpi-label">Baris data latih</p>
+    <p class="kpi-value">{{ ringkasan.total|angka }}</p>
+    <p class="kpi-meta">{{ ringkasan.manual_web|angka }} baris ditambahkan lewat panel web</p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Wilayah berisi data</p>
+    <p class="kpi-value">{{ ringkasan.kota_terisi|angka }}</p>
+    <p class="kpi-meta">Dihitung dari kabupaten/kota kanonik</p>
+  </article>
+
+  <article class="kpi-card kpi-card--teal">
+    <p class="kpi-label">Wilayah siap (≥{{ ambang }} baris)</p>
+    <p class="kpi-value">{{ ringkasan.kota_aman|angka }}</p>
+    <p class="kpi-meta">{{ ringkasan.persen_aman|desimal(1) }}% wilayah berisi sudah melewati ambang</p>
+  </article>
+
+  <article class="kpi-card">
+    <p class="kpi-label">Luas bangunan kosong</p>
+    <p class="kpi-value">{{ ringkasan.tanpa_lb|angka }}</p>
+    <p class="kpi-meta">{{ ringkasan.persen_tanpa_lb|desimal(1) }}% baris, diisi median saat pelatihan</p>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Sebaran dan kelengkapan data">
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Sebaran wilayah menurut jumlah baris</h2>
+        <p class="panel-sub">Ambang cakupan {{ ambang }} baris per wilayah, sama dengan yang dipakai aplikasi</p>
+      </div>
+      <span class="badge badge--amber">{{ ringkasan.kota_tipis|angka }} wilayah tipis</span>
+    </div>
+    <div class="panel-body">
+      {% if ringkasan.total > 0 %}
+      <div class="bucket-grid" role="img" aria-label="Histogram jumlah wilayah per rentang jumlah baris data">
+        {% for b in buckets %}
+        <div class="bucket">
+          <span class="bucket-value">{{ b.jumlah_kota|angka }}</span>
+          <span class="bucket-bar {% if b.aman %}bucket-bar--ok{% else %}bucket-bar--thin{% endif %}" style="height: {{ b.tinggi_px }}px;" aria-hidden="true"></span>
+          <span class="bucket-label">{{ b.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="quality-legend">
+        <span><span class="legend-dot legend-dot--mahal" aria-hidden="true"></span>Di bawah {{ ambang }} baris, hasil prediksi diberi peringatan</span>
+        <span><span class="legend-dot legend-dot--murah" aria-hidden="true"></span>Memenuhi ambang, dipakai tanpa peringatan cakupan</span>
+      </div>
+      {% if ringkasan.kota_tipis > 0 %}
+      <p class="field-hint" style="margin-top:12px;">Menambah baris pada wilayah tipis lebih berguna daripada menambah wilayah baru: model sudah mengenal nama wilayahnya, hanya kurang contoh.</p>
+      {% endif %}
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada data untuk diukur</h3>
+        <p>Tambahkan baris properti lewat panel atau jalankan <code>database/seed.py</code> untuk memuat dataset awal.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Kelengkapan kolom</h2>
+        <p class="panel-sub">Sel kosong yang memengaruhi praproses model</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <dl class="kv-list">
+        <div class="kv-row">
+          <dt>Luas bangunan kosong</dt>
+          <dd>{{ ringkasan.tanpa_lb|angka }} baris ({{ ringkasan.persen_tanpa_lb|desimal(1) }}%)</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Usia bangunan kosong</dt>
+          <dd>{{ ringkasan.tanpa_usia|angka }} baris</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Kategori harga kosong</dt>
+          <dd>{{ ringkasan.tanpa_kategori|angka }} baris</dd>
+        </div>
+        <div class="kv-row">
+          <dt>Ambang cukup data</dt>
+          <dd>{{ ambang }} baris per wilayah</dd>
+        </div>
+      </dl>
+      <p class="field-hint" style="margin-top:12px;">Luas bangunan kosong diisi median saat pelatihan, jadi tidak membuang baris. Kategori kosong tidak ikut melatih klasifikasi Murah/Mahal.</p>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Asal baris data</h2>
+        <p class="panel-sub">Jumlah baris per kolom sumber</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if sumber %}
+      <div class="bar-list">
+        {% for s in sumber %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ s.sumber }}</span>
+            <strong>{{ s.jumlah|angka }} baris</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ s.persen_lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada baris data.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Wilayah yang masih tipis</h2>
+        <p class="panel-sub">
+          {% if tipis_total > 0 %}
+          {{ tipis_total|angka }} wilayah di bawah {{ ambang }} baris, diurutkan dari yang paling dekat ambang
+          {% else %}
+          Semua wilayah berisi sudah memenuhi ambang
+          {% endif %}
+        </p>
+      </div>
+      <a class="panel-link" href="/admin/properti">Buka data properti</a>
+    </div>
+
+    {% if tipis %}
+    <div class="table-wrap">
+      <table class="data-table data-table--compact">
+        <thead>
+          <tr>
+            <th>Wilayah</th>
+            <th class="num">Baris</th>
+            <th class="num">Kurang</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in tipis %}
+          <tr>
+            <td><strong>{{ item.kota }}</strong></td>
+            <td class="num">{{ item.jumlah|angka }}</td>
+            <td class="num">{{ item.kurang|angka }}</td>
+            <td>
+              <a class="table-inline-link" href="{{ url_for('admin_panel.properti_list', kota=item.kota) }}">Lihat baris wilayah</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if tipis_total > tipis|length %}
+    <p class="panel-note-foot">Menampilkan {{ tipis|length }} wilayah pertama dari {{ tipis_total|angka }} wilayah tipis. Saring tabel data properti per wilayah untuk sisanya.</p>
+    {% endif %}
+    {% elif ringkasan.total > 0 %}
+    <div class="empty-state empty-state--compact">
+      <h3>Semua wilayah memenuhi ambang</h3>
+      <p>Tidak ada wilayah di bawah {{ ambang }} baris saat ini.</p>
+    </div>
+    {% else %}
+    <div class="empty-state empty-state--compact">
+      <h3>Belum ada wilayah untuk diperiksa</h3>
+      <p>Daftar ini terisi setelah dataset properti dimuat.</p>
+    </div>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

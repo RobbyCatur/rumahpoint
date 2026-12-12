@@ -129,7 +129,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Panduan Profil tampil dan bisa diputar ulang dari menu', (
+  testWidgets('Panduan Profil diputar ulang dari Beranda dan mengikuti layar baru', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(_allSeen);
@@ -137,34 +137,45 @@ void main() {
 
     await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
+    // Menu panduan tidak lagi ada di Profil; tombol bantuan ada di Beranda.
     tester.appRouter.go('/profil');
     await tester.pumpAndSettle();
+    expect(find.text('Panduan aplikasi'), findsNothing);
 
-    // Karena sudah pernah dilihat, panduan otomatis tidak muncul.
-    expect(find.text('Panduan Profil'), findsNothing);
-
-    await tester.ensureVisible(find.text('Panduan aplikasi'));
-    await tester.tap(find.text('Panduan aplikasi'));
+    tester.appRouter.go('/beranda');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Panduan aplikasi'));
     await tester.pumpAndSettle();
 
     expect(
       find.text('Putar ulang panduan singkat untuk tiap halaman.'),
       findsOneWidget,
     );
+    expect(
+      find.text('Kartu profil, pengaturan aplikasi, dan bantuan.'),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('Panduan Riwayat'));
+    await tester.tap(find.text('Panduan Profil'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Panduan Riwayat'), findsOneWidget);
-    expect(find.text('Cari lebih cepat'), findsOneWidget);
+    expect(find.text('Panduan Profil'), findsOneWidget);
+    expect(find.text('Kelola profil'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Saring dengan satu tombol'), findsOneWidget);
+    expect(find.text('Atur tema dan GPS'), findsOneWidget);
 
-    await tester.tap(find.text('Lewati'));
+    await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Panduan Riwayat'), findsNothing);
+    expect(
+      find.textContaining('pertanyaan umum, kontak'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Panduan Profil'), findsNothing);
   });
 
   testWidgets('Memutar ulang panduan membuka halaman yang dijelaskan', (
@@ -175,20 +186,16 @@ void main() {
 
     await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    tester.appRouter.go('/profil');
+    await tester.tap(find.byTooltip('Panduan aplikasi'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Panduan aplikasi'));
-    await tester.tap(find.text('Panduan aplikasi'));
-    await tester.pumpAndSettle();
-
-    // Panduan Beranda diputar dari Profil: aplikasi harus pindah ke Beranda
+    // Panduan Riwayat diputar dari Beranda: aplikasi harus pindah ke Riwayat
     // dulu supaya kartu bisa menempel pada widget yang disorot.
-    await tester.tap(find.text('Panduan Beranda'));
+    await tester.tap(find.text('Panduan Riwayat'));
     await tester.pumpAndSettle();
 
-    expect(tester.appRouter.state.uri.path, '/beranda');
-    expect(find.text('Cari rumah dari budget'), findsOneWidget);
+    expect(tester.appRouter.state.uri.path, '/riwayat');
+    expect(find.text('Cari lebih cepat'), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
   });
 }

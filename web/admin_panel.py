@@ -85,6 +85,9 @@ BULAN_PENDEK = (
     "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
 )
 
+# Segaris dengan ml/build_wilayah.py: wilayah dengan <100 baris diberi peringatan cakupan.
+AMBANG_AMAN = 100
+
 
 def _distribusi_kategori(murah: int, mahal: int) -> dict:
     """Hitung jumlah dan persentase Murah vs Mahal secara aman (termasuk saat kosong)."""
@@ -314,6 +317,20 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
             "prediksi": _distribusi_kategori(prediksi["murah"], prediksi["mahal"]),
         }
 
+        kota_cakupan_row = con.execute(
+            "SELECT COUNT(*) AS kota_terisi,"
+            " COALESCE(SUM(CASE WHEN jumlah >= ? THEN 1 ELSE 0 END), 0) AS kota_aman"
+            " FROM (SELECT COUNT(*) AS jumlah FROM properti GROUP BY COALESCE(city_id, -1)) AS per_kota",
+            (AMBANG_AMAN,),
+        ).fetchone()
+        kualitas_ringkas = {
+            "kota_terisi": int(kota_cakupan_row["kota_terisi"] or 0),
+            "kota_aman": int(kota_cakupan_row["kota_aman"] or 0),
+            "kota_tipis": int(kota_cakupan_row["kota_terisi"] or 0)
+            - int(kota_cakupan_row["kota_aman"] or 0),
+            "ambang": AMBANG_AMAN,
+        }
+
         prediksi_terbaru = [
             dict(r)
             for r in con.execute(
@@ -347,6 +364,7 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
         "top_kota_dataset": kota_dataset_rows,
         "top_kota_prediksi": kota_prediksi_rows,
         "distribusi_kategori": distribusi_kategori,
+        "kualitas_ringkas": kualitas_ringkas,
         "tren_bulanan": tren_bulanan,
         "prediksi_terbaru": prediksi_terbaru,
         "pengguna_terbaru": pengguna_terbaru,
@@ -1288,6 +1306,99 @@ def _kumpulkan_data_model(deps: dict, args):
     }
 
 
+def _kumpulkan_data_kualitas(deps: dict, args) -> dict:
+    """Ringkas kesiapan dataset per wilayah terhadap ambang 100 baris dan kelengkapan kolom."""
+    con = deps["db"]()
+    try:
+        total_row = con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COALESCE(SUM(CASE WHEN luas_bangunan IS NULL THEN 1 ELSE 0 END), 0) AS tanpa_lb,"
+            " COALESCE(SUM(CASE WHEN usia_bangunan IS NULL THEN 1 ELSE 0 END), 0) AS tanpa_usia,"
+            " COALESCE(SUM(CASE WHEN COALESCE(TRIM(kategori_harga), '') = '' THEN 1 ELSE 0 END), 0) AS tanpa_kategori,"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " FROM properti"
+        ).fetchone()
+        total = int(total_row["total"] or 0)
+
+        kota_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT COALESCE(c.nama, p.lokasi) AS kota, COUNT(*) AS jumlah"
+                " FROM properti p"
+                " LEFT JOIN cities c ON c.id = p.city_id"
+                " GROUP BY COALESCE(c.nama, p.lokasi)"
+                " ORDER BY jumlah DESC, kota ASC"
+            ).fetchall()
+        ]
+
+        sumber_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT COALESCE(NULLIF(TRIM(sumber), ''), 'tanpa sumber') AS sumber,"
+                " COUNT(*) AS jumlah"
+                " FROM properti GROUP BY 1 ORDER BY jumlah DESC, sumber ASC"
+            ).fetchall()
+        ]
+    finally:
+        con.close()
+
+    kota_terisi = len(kota_rows)
+    kota_aman = sum(1 for r in kota_rows if r["jumlah"] >= AMBANG_AMAN)
+    tipis_rows = [r for r in kota_rows if r["jumlah"] < AMBANG_AMAN]
+
+    buckets_def = (
+        ("1-9 baris", 1, 9),
+        ("10-49 baris", 10, 49),
+        ("50-99 baris", 50, 99),
+        ("100-499 baris", 100, 499),
+        ("500-999 baris", 500, 999),
+        ("1.000+ baris", 1000, None),
+    )
+    buckets = []
+    for label, bawah, atas in buckets_def:
+        jumlah_kota = sum(
+            1 for r in kota_rows
+            if r["jumlah"] >= bawah and (atas is None or r["jumlah"] <= atas)
+        )
+        buckets.append({
+            "label": label,
+            "jumlah_kota": jumlah_kota,
+            "aman": bawah >= AMBANG_AMAN,
+        })
+    max_bucket = max((b["jumlah_kota"] for b in buckets), default=0) or 1
+    for b in buckets:
+        b["tinggi_px"] = max(4, round((b["jumlah_kota"] / max_bucket) * 130))
+
+    tipis = [
+        {**r, "kurang": AMBANG_AMAN - r["jumlah"]}
+        for r in tipis_rows[:20]
+    ]
+
+    max_sumber = max((r["jumlah"] for r in sumber_rows), default=0) or 1
+    for r in sumber_rows:
+        r["persen_lebar"] = round((r["jumlah"] / max_sumber) * 100, 1)
+
+    return {
+        "ringkasan": {
+            "total": total,
+            "kota_terisi": kota_terisi,
+            "kota_aman": kota_aman,
+            "kota_tipis": len(tipis_rows),
+            "tanpa_lb": int(total_row["tanpa_lb"] or 0),
+            "tanpa_usia": int(total_row["tanpa_usia"] or 0),
+            "tanpa_kategori": int(total_row["tanpa_kategori"] or 0),
+            "manual_web": int(total_row["manual_web"] or 0),
+            "persen_tanpa_lb": round((int(total_row["tanpa_lb"] or 0) / total) * 100, 1) if total else 0.0,
+            "persen_aman": round((kota_aman / kota_terisi) * 100, 1) if kota_terisi else 0.0,
+        },
+        "buckets": buckets,
+        "sumber": sumber_rows,
+        "tipis": tipis,
+        "tipis_total": len(tipis_rows),
+        "ambang": AMBANG_AMAN,
+    }
+
+
 def _kumpulkan_data_pengaturan(deps: dict) -> dict:
     """Ambil profil admin aktif (non-secret) dan indikator keamanan runtime."""
     uid = deps["id_admin"]()
@@ -1432,6 +1543,16 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
         return render_template(
             "admin/model.html",
             active_menu="model",
+            **data,
+        )
+
+    @bp.get("/admin/kualitas")
+    @login_required
+    def kualitas_data():
+        data = _kumpulkan_data_kualitas(deps, request.args)
+        return render_template(
+            "admin/kualitas.html",
+            active_menu="kualitas",
             **data,
         )
 

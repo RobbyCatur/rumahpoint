@@ -341,6 +341,13 @@ menghasilkan harga yang sama saat budget diubah. Checkout Git VPS masih di
 diff dan cadangkan database produksi sebelum pembaruan repo menyeluruh.
 Backend web belum diperbarui karena Google OAuth dan SMTP belum dikonfigurasi.
 
+> **Status 10 Des 2026:** superseded. VPS sudah di-`pull` penuh ke `55c9e08` (main,
+> berisi PR #33 rombakan panel admin + PR #34 sinkronisasi akun), `migrate.py --verify`
+> lulus (013 ada, admin aktif, DB utuh), SMTP (Resend) + `GOOGLE_CLIENT_ID` sudah diset
+> di `ecosystem.config.js` PM2, dan `pm2 restart rumahpoint-web rumahpoint-cloud` normal —
+> seluruh rute admin membalas 200 dan akun Google nyata + riwayat prediksi tersimpan.
+> Catatan di atas (9 Des) dipertahankan sebagai jejak, bukan kondisi kini.
+
 Bangun profil kota di laptop dari DB yang dipakai untuk pembaruan model.
 
 ```bash
@@ -455,7 +462,7 @@ curl -s http://IP_PUBLIK:PORT_EKST_WEB/api/properti | head -c 200
   35 2 * * * cd /opt/rumahpoint && python database/auth.py bersihkan-token >> /opt/rumahpoint/log/auth-cleanup.log 2>&1
   ```
   `backup.py` memakai SQLite backup API (konsisten walau WAL aktif) dan menyimpan ke `backups/` (gitignored).
-- CORS dibuka hanya untuk `/auth/*`, `/history`, `/stats`. Cookie panel memakai `HttpOnly` + `SameSite=Lax` + `Secure` saat `RP_COOKIE_SECURE=1`.
+- CORS dibuka hanya untuk `/auth/*`, `/history`, `/account/*`, `/stats`. Cookie panel memakai `HttpOnly` + `SameSite=Lax` + `Secure` saat `RP_COOKIE_SECURE=1`.
 - **Email kode & Google Sign-In (migrasi 012).** Register dan lupa sandi mengirim kode 6 digit lewat SMTP; `/auth/google` memverifikasi ID token Google. Tambahkan ke `env:` PM2 `rumahpoint-web`:
   ```js
   RP_MAIL_MODE: "smtp",
