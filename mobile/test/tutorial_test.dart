@@ -168,10 +168,11 @@ void main() {
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('pertanyaan umum, kontak'),
-      findsOneWidget,
-    );
+    expect(find.text('Lihat bantuan dan kebijakan'), findsOneWidget);
+    expect(find.textContaining('Bantuan atau Ketentuan'), findsOneWidget);
+    expect(find.textContaining('pertanyaan umum, kontak'), findsOneWidget);
+    expect(find.textContaining('Bantuan dan ketentuan'), findsNothing);
+    expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
