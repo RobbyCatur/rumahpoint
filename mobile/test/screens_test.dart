@@ -12,12 +12,16 @@ import 'package:rumahpoint/features/prediction/presentation/controllers/predicti
 import 'package:rumahpoint/features/prediction/presentation/providers/prediction_providers.dart';
 import 'package:rumahpoint/features/user/domain/repositories/user_repository.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
-import 'package:rumahpoint/features/user/presentation/screens/help_regulation_screen.dart';
+import 'package:rumahpoint/features/user/presentation/screens/contact_us_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/personal_info_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/profile_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/settings_screen.dart';
+import 'package:rumahpoint/screens/disclaimer_screen.dart';
+import 'package:rumahpoint/screens/faq_screen.dart';
 import 'package:rumahpoint/screens/history_screen.dart';
+import 'package:rumahpoint/screens/privacy_screen.dart';
 import 'package:rumahpoint/screens/result_screen.dart';
+import 'package:rumahpoint/screens/terms_screen.dart';
 
 import 'support/auth_fakes.dart';
 
@@ -207,7 +211,7 @@ void main() {
   });
 
   testWidgets(
-    'ProfileScreen menyisakan kartu profil ke informasi pribadi, Bantuan dan ketentuan, pengaturan di AppBar, serta tombol keluar',
+    'ProfileScreen menampilkan kartu profil ke informasi pribadi, grup Bantuan & Ketentuan langsung, pengaturan di AppBar, serta tombol keluar',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -228,18 +232,47 @@ void main() {
       expect(find.text('Budi Santoso'), findsOneWidget);
       expect(find.text('budi@rumahpoint.id'), findsOneWidget);
 
-      // Item grup Akun dan menu Panduan aplikasi sudah dihapus.
+      // Item grup Akun, menu Panduan aplikasi, dan folder perantara lama sudah dihapus.
       expect(find.text('Akun'), findsNothing);
       expect(find.text('Informasi pribadi'), findsNothing);
       expect(find.text('Preferensi wilayah'), findsNothing);
       expect(find.text('Pengaturan aplikasi'), findsNothing);
       expect(find.text('Panduan aplikasi'), findsNothing);
+      expect(find.text('Bantuan dan ketentuan'), findsNothing);
 
-      // Tombol pengaturan di AppBar dan tombol keluar tetap tersedia.
+      // Tombol pengaturan di AppBar, grup Bantuan & Ketentuan, serta tombol keluar tersedia.
       expect(find.byTooltip('Pengaturan aplikasi'), findsOneWidget);
-      expect(find.text('Keluar dari akun'), findsOneWidget);
       expect(find.text('Bantuan'), findsOneWidget);
-      expect(find.text('Bantuan dan ketentuan'), findsOneWidget);
+      expect(find.text('Pertanyaan umum'), findsOneWidget);
+      expect(find.text('Tentang dan kontak'), findsOneWidget);
+      expect(find.text('Ketentuan', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Syarat dan ketentuan', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Kebijakan privasi', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Disclaimer estimasi', skipOffstage: false),
+        findsOneWidget,
+      );
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Keluar dari akun'),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text('Keluar dari akun'), findsOneWidget);
+
+      // Kembali ke atas untuk mengetuk kartu profil.
+      await tester.scrollUntilVisible(
+        find.text('Budi Santoso'),
+        -200,
+        scrollable: scrollable,
+      );
 
       // Seluruh kartu profil membuka informasi pribadi, termasuk nama dan email.
       await tester.tap(find.text('Budi Santoso'));
@@ -262,15 +295,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
 
-      // Menu 'Bantuan dan ketentuan' membuka HelpRegulationScreen.
-      await tester.ensureVisible(find.text('Bantuan dan ketentuan'));
-      await tester.tap(find.text('Bantuan dan ketentuan'));
-      await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      // Menu Bantuan & Ketentuan langsung membuka masing-masing halaman tujuan.
+      Future<void> bukaDanKembali(String label, Type screenType) async {
+        await tester.scrollUntilVisible(
+          find.text(label),
+          200,
+          scrollable: scrollable,
+        );
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(find.byType(screenType), findsOneWidget);
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(ProfileScreen), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileScreen), findsOneWidget);
+      }
+
+      await bukaDanKembali('Pertanyaan umum', FaqScreen);
+      await bukaDanKembali('Tentang dan kontak', ContactUsScreen);
+      await bukaDanKembali('Syarat dan ketentuan', TermsScreen);
+      await bukaDanKembali('Kebijakan privasi', PrivacyScreen);
+      await bukaDanKembali('Disclaimer estimasi', DisclaimerScreen);
 
       // Ikon roda gigi di AppBar membuka SettingsScreen.
       await tester.tap(find.byTooltip('Pengaturan aplikasi'));

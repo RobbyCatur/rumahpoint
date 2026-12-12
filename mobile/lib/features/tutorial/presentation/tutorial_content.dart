@@ -94,10 +94,10 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
     ),
     TutorialStep(
       icon: Icons.help_outline_rounded,
-      title: 'Bantuan dan ketentuan',
+      title: 'Lihat bantuan dan kebijakan',
       message:
-          'Buka Bantuan dan ketentuan untuk membaca pertanyaan umum, kontak, '
-          'dan kebijakan aplikasi.',
+          'Pilih menu di bagian Bantuan atau Ketentuan untuk membaca '
+          'pertanyaan umum, kontak, dan kebijakan aplikasi.',
       target: TutorialTarget.profilBantuan,
     ),
   ],

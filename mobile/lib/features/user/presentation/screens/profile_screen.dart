@@ -4,13 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_widgets.dart';
+import '../../../../screens/disclaimer_screen.dart';
+import '../../../../screens/faq_screen.dart';
+import '../../../../screens/privacy_screen.dart';
+import '../../../../screens/terms_screen.dart';
 import '../../../../theme.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../tutorial/domain/tutorial_target.dart';
 import '../../../tutorial/presentation/tutorial_anchors.dart';
 import '../../domain/entities/user.dart';
 import '../providers/user_providers.dart';
-import 'help_regulation_screen.dart';
+import 'contact_us_screen.dart';
 import 'personal_info_screen.dart';
 import 'settings_screen.dart';
 
@@ -74,18 +78,42 @@ class ProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               AppMenuGroup(
+                key: anchors.keyFor(TutorialTarget.profilBantuan),
                 title: 'Bantuan',
                 children: [
                   AppMenuRow(
-                    key: anchors.keyFor(TutorialTarget.profilBantuan),
-                    icon: Icons.help_outline_rounded,
-                    label: 'Bantuan dan ketentuan',
-                    description: 'FAQ, privasi, dan disclaimer',
-                    onTap: () => Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute(
-                        builder: (_) => const HelpRegulationScreen(),
-                      ),
-                    ),
+                    icon: Icons.quiz_outlined,
+                    label: 'Pertanyaan umum',
+                    description: 'Cara kerja prediksi, data, dan akun',
+                    onTap: () => _buka(context, const FaqScreen()),
+                  ),
+                  AppMenuRow(
+                    icon: Icons.support_agent_rounded,
+                    label: 'Tentang dan kontak',
+                    description: 'Pengelola proyek dan saluran resmi',
+                    onTap: () => _buka(context, const ContactUsScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              AppMenuGroup(
+                title: 'Ketentuan',
+                children: [
+                  AppMenuRow(
+                    icon: Icons.description_outlined,
+                    label: 'Syarat dan ketentuan',
+                    onTap: () => _buka(context, const TermsScreen()),
+                  ),
+                  AppMenuRow(
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'Kebijakan privasi',
+                    onTap: () => _buka(context, const PrivacyScreen()),
+                  ),
+                  AppMenuRow(
+                    icon: Icons.gavel_outlined,
+                    label: 'Disclaimer estimasi',
+                    description: 'Batas penggunaan hasil prediksi',
+                    onTap: () => _buka(context, const DisclaimerScreen()),
                   ),
                 ],
               ),
@@ -115,6 +143,12 @@ class ProfileScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+
+  void _buka(BuildContext context, Widget screen) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => screen),
     );
   }
 

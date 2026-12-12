@@ -10,7 +10,6 @@ import 'package:rumahpoint/features/auth/presentation/providers/auth_providers.d
 import 'package:rumahpoint/features/user/domain/repositories/user_repository.dart';
 import 'package:rumahpoint/features/user/presentation/providers/user_providers.dart';
 import 'package:rumahpoint/features/user/presentation/screens/contact_us_screen.dart';
-import 'package:rumahpoint/features/user/presentation/screens/help_regulation_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/personal_info_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/profile_screen.dart';
 import 'package:rumahpoint/features/user/presentation/screens/settings_screen.dart';
@@ -19,6 +18,7 @@ import 'package:rumahpoint/screens/faq_screen.dart';
 import 'package:rumahpoint/screens/privacy_screen.dart';
 import 'package:rumahpoint/screens/report_issue_screen.dart';
 import 'package:rumahpoint/screens/terms_screen.dart';
+import 'package:rumahpoint/theme.dart';
 
 import 'support/auth_fakes.dart';
 
@@ -46,7 +46,7 @@ void main() {
   }
 
   testWidgets(
-    'Navigasi ProfileScreen → HelpRegulationScreen → seluruh 5 sub-halaman + ReportIssueScreen dan kembali',
+    'Navigasi ProfileScreen → seluruh 5 sub-halaman + ReportIssueScreen dan kembali',
     (tester) async {
       useTallSurface(tester);
       await tester.pumpWidget(
@@ -62,11 +62,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Bantuan dan ketentuan'));
-      await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.text('Bantuan dan ketentuan'), findsNothing);
+      expect(find.text('Bantuan'), findsOneWidget);
+      expect(find.text('Ketentuan'), findsOneWidget);
 
       // 1. Pertanyaan umum (FaqScreen) + expand item + FAQ akun.
+      await tester.ensureVisible(find.text('Pertanyaan umum'));
       await tester.tap(find.text('Pertanyaan umum'));
       await tester.pumpAndSettle();
       expect(find.byType(FaqScreen), findsOneWidget);
@@ -92,9 +93,10 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
       // 2. Tentang dan kontak (ContactUsScreen) → ReportIssueScreen → kembali.
+      await tester.ensureVisible(find.text('Tentang dan kontak'));
       await tester.tap(find.text('Tentang dan kontak'));
       await tester.pumpAndSettle();
       expect(find.byType(ContactUsScreen), findsOneWidget);
@@ -113,9 +115,10 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
       // 3. Syarat dan ketentuan (TermsScreen) — tanpa teks stale.
+      await tester.ensureVisible(find.text('Syarat dan ketentuan'));
       await tester.tap(find.text('Syarat dan ketentuan'));
       await tester.pumpAndSettle();
       expect(find.byType(TermsScreen), findsOneWidget);
@@ -127,9 +130,10 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
       // 4. Kebijakan privasi (PrivacyScreen).
+      await tester.ensureVisible(find.text('Kebijakan privasi'));
       await tester.tap(find.text('Kebijakan privasi'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyScreen), findsOneWidget);
@@ -145,9 +149,10 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
       // 5. Disclaimer estimasi (DisclaimerScreen).
+      await tester.ensureVisible(find.text('Disclaimer estimasi'));
       await tester.tap(find.text('Disclaimer estimasi'));
       await tester.pumpAndSettle();
       expect(find.byType(DisclaimerScreen), findsOneWidget);
@@ -158,16 +163,12 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
-
-      await tester.pageBack();
-      await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
     },
   );
 
   testWidgets(
-    'Integrasi shell GoRouter: HelpRegulationScreen terbuka di rootNavigator tanpa NavigationBar dan kembali ke Profil',
+    'Integrasi shell GoRouter: sub-halaman bantuan dan ketentuan terbuka di rootNavigator tanpa NavigationBar dan kembali ke Profil',
     (tester) async {
       SharedPreferences.setMockInitialValues(_allTutorialSeen);
       useTallSurface(tester);
@@ -178,9 +179,10 @@ void main() {
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
 
-      await tester.tap(find.text('Bantuan dan ketentuan'));
+      await tester.ensureVisible(find.text('Pertanyaan umum'));
+      await tester.tap(find.text('Pertanyaan umum'));
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(FaqScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
 
       expect(find.byTooltip('Kembali'), findsOneWidget);
@@ -189,14 +191,68 @@ void main() {
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
 
-      // Verifikasi tombol Back sistem Android (didPopRoute) juga menutup sub-layar.
-      await tester.tap(find.text('Bantuan dan ketentuan'));
+      // Verifikasi tombol Back sistem Android (didPopRoute) juga menutup sub-layar Ketentuan.
+      await tester.ensureVisible(find.text('Disclaimer estimasi'));
+      await tester.tap(find.text('Disclaimer estimasi'));
       await tester.pumpAndSettle();
-      expect(find.byType(HelpRegulationScreen), findsOneWidget);
+      expect(find.byType(DisclaimerScreen), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProfileScreen merender tanpa overflow di layar sempit dan skala teks besar pada mode terang dan gelap',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      for (final theme in [buildAppTheme(), buildDarkTheme()]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(
+                FakeAuthRepository.masuk(),
+              ),
+              userRepositoryProvider.overrideWithValue(_FakeUserRepository()),
+            ],
+            child: MaterialApp(
+              theme: theme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.25),
+                ),
+                child: child!,
+              ),
+              home: const ProfileScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Budi Santoso'), findsOneWidget);
+        expect(find.text('Bantuan'), findsOneWidget);
+        expect(find.text('Pertanyaan umum'), findsOneWidget);
+
+        final scrollable = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(
+          find.text('RumahPoint 1.0.0'),
+          180,
+          scrollable: scrollable,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Ketentuan'), findsOneWidget);
+        expect(find.text('Disclaimer estimasi'), findsOneWidget);
+        expect(find.text('Keluar dari akun'), findsOneWidget);
+        expect(find.text('RumahPoint 1.0.0'), findsOneWidget);
+      }
     },
   );
 
