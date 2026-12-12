@@ -44,6 +44,12 @@ void main() {
 
     await bukaLogin(tester);
     expect(find.text('Selamat Datang'), findsOneWidget);
+    expect(
+      find.text(
+        'Masuk/Daftar untuk mulai memprediksi harga rumah sesuai budget',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Rute terproteksi tanpa sesi dialihkan ke Login', (

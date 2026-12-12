@@ -40,7 +40,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
         'Aplikasi RumahPoint 1.0.0';
     await _salin(
       laporan,
-      'Laporan disalin. Tempel pada issue baru di repositori proyek.',
+      'Laporan disalin. Tempelkan pada halaman bantuan proyek.',
     );
   }
 
@@ -70,7 +70,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
             const AppNote(
               message:
                   'Isi detail masalah, lalu salin laporan dan tempel pada '
-                  'issue baru di repositori proyek. Sertakan jenis perangkat '
+                  'halaman bantuan proyek. Sertakan jenis perangkat '
                   'dan langkah untuk mengulangi masalahnya.',
               tone: AppNoteTone.info,
             ),

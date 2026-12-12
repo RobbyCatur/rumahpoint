@@ -33,7 +33,7 @@ String shareCaption(Prediction p) {
     '${p.jumlahKamar} kamar tidur · ${p.jumlahKamarMandi} kamar mandi · '
         '${p.kondisi}',
     '',
-    'Estimasi model Random Forest, bukan penilaian resmi.',
+    'Perkiraan dari data historis, bukan penilaian resmi.',
     'rumahpoint.soraven.web.id',
   ];
   return baris.join('\n');
@@ -45,7 +45,8 @@ String shareCaption(Prediction p) {
 /// [waktu] bisa diisi untuk membuat nama unik saat membagikan hasil lama.
 String shareFileName(Prediction p, {DateTime? waktu}) {
   final t = waktu ?? p.createdAt;
-  final cap = '${t.year}${_duaDigit(t.month)}${_duaDigit(t.day)}'
+  final cap =
+      '${t.year}${_duaDigit(t.month)}${_duaDigit(t.day)}'
       '-${_duaDigit(t.hour)}${_duaDigit(t.minute)}';
   return 'rumahpoint-${_slug(predictionLocationLabel(p))}-$cap.png';
 }
@@ -53,9 +54,7 @@ String shareFileName(Prediction p, {DateTime? waktu}) {
 /// Nama berkas tanpa ekstensi (dipakai `Gal.putImageBytes`).
 String shareImageName(Prediction p, {DateTime? waktu}) {
   final nama = shareFileName(p, waktu: waktu);
-  return nama.endsWith('.png')
-      ? nama.substring(0, nama.length - 4)
-      : nama;
+  return nama.endsWith('.png') ? nama.substring(0, nama.length - 4) : nama;
 }
 
 String _duaDigit(int nilai) => nilai.toString().padLeft(2, '0');

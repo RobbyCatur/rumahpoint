@@ -47,7 +47,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
   String _pesan(DioException e) {
     final status = e.response?.statusCode;
     if (status == 404 || status == 405) {
-      return 'Fitur budget belum tersedia di server. Coba lagi nanti.';
+      return 'Fitur pencarian budget belum tersedia sementara. Coba lagi nanti.';
     }
     if (status != null && status >= 500) {
       return 'Layanan rekomendasi sedang bermasalah. Coba lagi nanti.';

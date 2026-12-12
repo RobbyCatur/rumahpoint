@@ -76,7 +76,8 @@ class ShareResultCard extends StatelessWidget {
                       height: 1.15,
                     ),
                   ),
-                ),                if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty) ...[
+                ),
+                if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(
                     'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
@@ -87,13 +88,19 @@ class ShareResultCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 14),
-                _DetailRow(label: 'Luas tanah', value: '${formatLuas(p.luasM2)} m²'),
+                _DetailRow(
+                  label: 'Luas tanah',
+                  value: '${formatLuas(p.luasM2)} m²',
+                ),
                 _DetailRow(
                   label: 'Luas bangunan',
                   value: '${formatLuas(p.luasBangunan)} m²',
                 ),
                 _DetailRow(label: 'Kamar tidur', value: '${p.jumlahKamar}'),
-                _DetailRow(label: 'Kamar mandi', value: '${p.jumlahKamarMandi}'),
+                _DetailRow(
+                  label: 'Kamar mandi',
+                  value: '${p.jumlahKamarMandi}',
+                ),
                 _DetailRow(label: 'Kondisi', value: p.kondisi),
                 _DetailRow(
                   label: 'Lokasi',
@@ -106,7 +113,7 @@ class ShareResultCard extends StatelessWidget {
                 ],
                 const Spacer(),
                 Text(
-                  'Rentang ±25% adalah indikasi, bukan interval statistik ketat.',
+                  'Rentang ±25% hanya perkiraan kasar, bukan jaminan harga.',
                   style: TextStyle(
                     fontSize: 9.5,
                     height: 1.3,
@@ -115,7 +122,7 @@ class ShareResultCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Estimasi model Random Forest, bukan penilaian resmi.',
+                  'Perkiraan data historis, bukan penilaian resmi.',
                   style: TextStyle(
                     fontSize: 10,
                     height: 1.35,
@@ -196,10 +203,7 @@ class _Header extends StatelessWidget {
                 'Estimasi Harga Properti',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: AppColors.muted,
-                ),
+                style: TextStyle(fontSize: 10.5, color: AppColors.muted),
               ),
             ],
           ),
@@ -276,9 +280,7 @@ class _KategoriChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isMurah
-                ? Icons.trending_down_rounded
-                : Icons.trending_up_rounded,
+            isMurah ? Icons.trending_down_rounded : Icons.trending_up_rounded,
             size: 12,
             color: fg,
           ),
@@ -311,11 +313,15 @@ class _WarningNote extends StatelessWidget {
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 13, color: AppColors.amberDark),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 13,
+            color: AppColors.amberDark,
+          ),
           SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Data latih wilayah ini masih sedikit, jadi estimasi bisa '
+              'Data historis wilayah ini masih terbatas, jadi perkiraan bisa '
               'kurang akurat.',
               style: TextStyle(
                 fontSize: 10,

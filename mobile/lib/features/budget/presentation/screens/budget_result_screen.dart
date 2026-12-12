@@ -67,7 +67,7 @@ class BudgetResultScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Estimasi model, bukan harga listing.',
+              'Perkiraan berdasarkan data historis, bukan harga iklan properti.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppTone.of(context).textMuted,

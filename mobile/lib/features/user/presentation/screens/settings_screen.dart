@@ -22,10 +22,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             'Tampilan',
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: tone.textMuted),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: tone.textMuted),
           ),
           const SizedBox(height: 8),
           AppMenuGroup(
@@ -37,14 +36,15 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.contrast_rounded,
-                            size: 20, color: tone.textMuted),
+                        Icon(
+                          Icons.contrast_rounded,
+                          size: 20,
+                          color: tone.textMuted,
+                        ),
                         const SizedBox(width: 14),
                         Text(
                           'Tema aplikasi',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
+                          style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
                                 color: tone.text,
                                 fontWeight: FontWeight.w600,
@@ -56,10 +56,9 @@ class SettingsScreen extends ConsumerWidget {
                     Text(
                       'Ikuti pengaturan perangkat, atau pilih terang dan '
                       'gelap secara tetap.',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: tone.textMuted),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
@@ -94,10 +93,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           Text(
             'Lokasi',
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: tone.textMuted),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: tone.textMuted),
           ),
           const SizedBox(height: 8),
           AppMenuGroup(
@@ -105,7 +103,8 @@ class SettingsScreen extends ConsumerWidget {
               AppSwitchRow(
                 icon: Icons.my_location_rounded,
                 label: 'Prioritaskan lokasi GPS',
-                description: 'Form prediksi harga langsung memakai lokasi '
+                description:
+                    'Form prediksi harga langsung memakai lokasi '
                     'perangkat saat dibuka.',
                 value: gps,
                 onChanged: (value) =>
@@ -116,10 +115,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           Text(
             'Tentang',
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: tone.textMuted),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: tone.textMuted),
           ),
           const SizedBox(height: 8),
           AppMenuGroup(
@@ -154,8 +152,8 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('RumahPoint'),
         content: const Text(
           'Aplikasi estimasi harga properti dan rekomendasi berbasis budget. '
-          'Prediksi memakai model Random Forest yang dilatih pada data properti '
-          'Indonesia.\n\nVersi 1.0.0\nPBL Teknologi Informasi, Politeknik '
+          'Aplikasi membantu memperkirakan harga properti dan mencari pilihan '
+          'yang sesuai budget dari data properti Indonesia.\n\nVersi 1.0.0\nPBL Teknologi Informasi, Politeknik '
           'Negeri Malang.',
         ),
         actions: [

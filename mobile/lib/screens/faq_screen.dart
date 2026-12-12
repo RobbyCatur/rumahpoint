@@ -10,28 +10,27 @@ class FaqScreen extends StatelessWidget {
     (
       q: 'Bagaimana cara kerja prediksi harga di RumahPoint?',
       a:
-          'RumahPoint menggunakan model Machine Learning (Random Forest) yang dilatih dengan 64.483 data properti dari 403 kabupaten/kota di Indonesia. '
+          'RumahPoint menganalisis 64.483 data properti dari 403 kabupaten atau kota di Indonesia. '
           'Anda cukup mengisi data seperti luas tanah, luas bangunan, jumlah kamar, dan lokasi, lalu sistem akan memberikan estimasi harga beserta kategori Murah/Mahal secara otomatis.',
     ),
     (
       q: 'Seberapa akurat hasil prediksi harga properti?',
       a:
-          'Pada model terkini, R² regresi sebesar 0,514 dan akurasi klasifikasi 86,6%. '
-          'Angka tersebut adalah rata-rata di seluruh wilayah. Akurasi per kabupaten/kota berbeda-beda, dan pada wilayah yang data latihnya masih sedikit estimasi bisa meleset lebih jauh; aplikasi memberi peringatan bila wilayah Anda termasuk itu. '
-          'Hasil prediksi bersifat estimasi dan tidak menggantikan penilaian profesional dari Appraisal atau KJPP. '
+          'Ketepatan dapat berbeda-beda menurut kabupaten atau kota. Pada wilayah yang data historisnya masih sedikit, perkiraan bisa meleset lebih jauh dan aplikasi akan menampilkan peringatan. '
+          'Hasil prediksi bersifat perkiraan dan tidak menggantikan penilaian profesional dari penilai properti berizin. '
           'Gunakan hasil ini sebagai referensi awal sebelum melakukan survei lapangan.',
     ),
     (
       q: 'Kota apa saja yang didukung oleh RumahPoint?',
       a:
-          'Model dilatih dari data 403 kabupaten/kota. Daftar wilayah pada form dipilih dari 515 kabupaten/kota di Indonesia; wilayah yang datanya belum tercukupi tetap bisa diprediksi, tetapi hasilnya ditandai dengan peringatan cakupan data. '
-          'Kami akan terus memperluas cakupan dataset ke lebih banyak kota di Indonesia.',
+          'Data tersedia untuk 403 kabupaten atau kota. Formulir menampilkan 515 wilayah di Indonesia; wilayah yang datanya masih terbatas tetap bisa dihitung, tetapi hasilnya akan diberi peringatan. '
+          'Kami akan terus menambah data untuk lebih banyak kota di Indonesia.',
     ),
     (
       q: 'Apakah data properti yang saya masukkan tersimpan?',
       a:
           'Riwayat prediksi Anda disimpan secara lokal di perangkat Anda. '
-          'Parameter properti dikirim ke server prediksi untuk menghitung estimasi. '
+          'Data properti dikirim untuk menghitung perkiraan. '
           'Anda dapat menghapusnya melalui tombol Hapus semua riwayat pada halaman Riwayat.',
     ),
     (
@@ -40,14 +39,14 @@ class FaqScreen extends StatelessWidget {
           'Kategori ditentukan berdasarkan median harga properti per kota. '
           'Properti dengan estimasi harga di atas median kota tersebut dikategorikan "Mahal", '
           'sedangkan yang di bawah median dikategorikan "Murah". '
-          'Ambang batas median diperbarui setiap kali model dilatih ulang dengan data terbaru.',
+          'Batas Murah atau Mahal dapat berubah ketika data properti diperbarui.',
     ),
     (
       q: 'Bagaimana cara mencari rumah sesuai budget?',
       a:
           'Buka Cari sesuai budget dari Beranda, lalu isi budget dan lokasi. '
-          'Tanpa detail tambahan, aplikasi menyarankan tiga spesifikasi rumah '
-          'di sekitar budget memakai model dan profil kota. '
+          'Tanpa detail tambahan, aplikasi menyarankan tiga pilihan spesifikasi rumah '
+          'yang mendekati budget berdasarkan data kota. '
           'Jika luas atau jumlah kamar diisi, aplikasi menghitung estimasi '
           'untuk spesifikasi tersebut dan menampilkan selisihnya dengan budget. '
           'Nilai yang belum diisi dilengkapi dari nilai tipikal kota. '
@@ -64,8 +63,8 @@ class FaqScreen extends StatelessWidget {
       q: 'Bagaimana jika saya lupa kata sandi atau masuk dengan Google?',
       a:
           'Gunakan tombol Lupa kata sandi? di layar masuk untuk meminta kode atur ulang ke email dan menyetel sandi baru. '
-          'Fitur Ganti sandi di Informasi pribadi berlaku bagi akun email dan kata sandi; setelah sandi diubah, seluruh sesi di perangkat lain dicabut otomatis. '
-          'Akun yang dibuat via Google Sign-In menggunakan autentikasi Google dan dapat memakai fitur Lupa kata sandi bila ingin menambahkan kata sandi.',
+          'Fitur Ganti sandi di Informasi pribadi berlaku bagi akun email dan kata sandi; setelah sandi diubah, akun akan keluar dari perangkat lain secara otomatis. '
+          'Akun yang masuk melalui Google dapat memakai fitur Lupa kata sandi jika ingin menambahkan kata sandi.',
     ),
   ];
 
