@@ -55,7 +55,7 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
     if (hasil == null) {
       showAppSnackBar(
         context,
-        'Lokasi tidak dapat ditemukan. Aktifkan lokasi perangkat dan izin lokasi, atau '
+        'Lokasi tidak dapat diambil. Aktifkan GPS dan izin lokasi, atau '
         'pilih wilayah secara manual.',
         danger: true,
       );
@@ -172,7 +172,7 @@ class _WilayahFieldState extends ConsumerState<WilayahField> {
           const SizedBox(height: 10),
           const AppNote(
             message:
-                'Data historis untuk wilayah ini masih terbatas, jadi '
+                'Data latih untuk wilayah ini masih terbatas, jadi '
                 'estimasi bisa kurang akurat.',
             tone: AppNoteTone.warning,
           ),
@@ -318,87 +318,82 @@ class _WilayahPickerSheetState extends State<WilayahPickerSheet> {
                           style: TextStyle(color: tone.textMuted),
                         ),
                       )
-                    : ListView.builder(
+                    : ListView.separated(
                         controller: scrollCtrl,
-                        // Tinggi item seragam → ~5 item terlihat penuh;
-                        // sisanya digulir (tidak full ke bawah).
-                        itemExtent: 65,
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                         itemCount: items.length,
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: tone.border),
                         itemBuilder: (context, i) {
                           if (!step2) {
                             final p = items[i] as Provinsi;
-                            return Column(
-                              children: [
-                                ListTile(
-                                  dense: true,
-                                  title: Text(
-                                    p.nama,
-                                    style: TextStyle(
-                                      color: tone.text,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${p.kabupatenKota.length} kab/kota',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: tone.textMuted,
-                                    ),
-                                  ),
-                                  trailing: Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: tone.textMuted,
-                                  ),
-                                  onTap: () => setState(() {
-                                    _provinsi = p;
-                                    _query = '';
-                                    _searchCtrl.clear();
-                                  }),
+                            return ListTile(
+                              dense: true,
+                              title: Text(
+                                p.nama,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: tone.text,
+                                  fontSize: 15,
                                 ),
-                                Divider(height: 1, color: tone.border),
-                              ],
+                              ),
+                              subtitle: Text(
+                                '${p.kabupatenKota.length} kab/kota',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: tone.textMuted,
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.chevron_right_rounded,
+                                color: tone.textMuted,
+                              ),
+                              onTap: () => setState(() {
+                                _provinsi = p;
+                                _query = '';
+                                _searchCtrl.clear();
+                              }),
                             );
                           }
                           final k = items[i] as KabupatenKota;
                           final aktif =
                               widget.selected?.nama == k.nama &&
                               widget.selected?.provinsi == k.provinsi;
-                          return Column(
-                            children: [
-                              ListTile(
-                                dense: true,
-                                title: Text(
-                                  k.nama,
-                                  style: TextStyle(
-                                    color: tone.text,
-                                    fontSize: 15,
-                                    fontWeight: aktif
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                                trailing: aktif
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        size: 20,
-                                        color: tone.accent,
-                                      )
-                                    : k.didukung
-                                    ? null
-                                    : Tooltip(
-                                        message:
-                                            'Data historis wilayah ini masih terbatas',
-                                        child: Icon(
-                                          Icons.info_outline_rounded,
-                                          size: 17,
-                                          color: tone.textMuted,
-                                        ),
-                                      ),
-                                onTap: () => Navigator.pop(context, k),
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              k.nama,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: tone.text,
+                                fontSize: 15,
+                                fontWeight: aktif
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
-                              Divider(height: 1, color: tone.border),
-                            ],
+                            ),
+                            trailing: aktif
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 20,
+                                    color: tone.accent,
+                                  )
+                                : k.didukung
+                                ? null
+                                : Tooltip(
+                                    message:
+                                        'Data historis wilayah ini masih terbatas',
+                                    child: Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 17,
+                                      color: tone.textMuted,
+                                    ),
+                                  ),
+                            onTap: () => Navigator.pop(context, k),
                           );
                         },
                       ),
