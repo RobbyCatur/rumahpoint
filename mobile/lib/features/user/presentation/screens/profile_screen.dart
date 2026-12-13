@@ -135,7 +135,7 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 28),
               Center(
                 child: Text(
-                  'RumahPoint 1.0.0',
+                  'RumahPoint 1.0.1',
                   style: TextStyle(fontSize: 11.5, color: tone.textMuted),
                 ),
               ),

@@ -125,7 +125,7 @@ class SettingsScreen extends ConsumerWidget {
               AppMenuRow(
                 icon: Icons.info_outline_rounded,
                 label: 'Tentang RumahPoint',
-                description: 'Versi 1.0.0',
+                description: 'Versi 1.0.1',
                 onTap: () => _tentang(context),
               ),
             ],
@@ -153,7 +153,7 @@ class SettingsScreen extends ConsumerWidget {
         content: const Text(
           'Aplikasi estimasi harga properti dan rekomendasi berbasis budget. '
           'Aplikasi membantu memperkirakan harga properti dan mencari pilihan '
-          'yang sesuai budget dari data properti Indonesia.\n\nVersi 1.0.0\nPBL Teknologi Informasi, Politeknik '
+          'yang sesuai budget dari data properti Indonesia.\n\nVersi 1.0.1\nPBL Teknologi Informasi, Politeknik '
           'Negeri Malang.',
         ),
         actions: [
