@@ -100,6 +100,15 @@
             <option value="Mahal"{% if filters.kategori == 'Mahal' %} selected{% endif %}>Mahal</option>
           </select>
         </div>
+
+        <div class="field">
+          <label for="filter-riwayat-jenis">Jenis</label>
+          <select class="select select-sm" id="filter-riwayat-jenis" name="jenis">
+            <option value="">Semua jenis</option>
+            <option value="prediksi"{% if filters.jenis == 'prediksi' %} selected{% endif %}>Cek harga</option>
+            <option value="budget"{% if filters.jenis == 'budget' %} selected{% endif %}>Dari budget</option>
+          </select>
+        </div>
       </div>
 
       <div class="filter-row-riwayat-dates">
@@ -193,6 +202,9 @@
             {% if r.provinsi %}
             <span class="cell-sub">{{ r.provinsi }}</span>
             {% endif %}
+            {% if r.sumber == 'budget' %}
+            <span class="cell-sub"><span class="badge badge--neutral">Dari budget</span></span>
+            {% endif %}
           </td>
           <td>
             <span>
@@ -210,6 +222,9 @@
           </td>
           <td class="num">
             <strong>{{ r.estimasi_harga|rupiah }}</strong>
+            {% if r.budget is not none %}
+            <span class="cell-sub">Budget {{ r.budget|rupiah_pendek }}</span>
+            {% endif %}
             {% if r.rentang_bawah is not none and r.rentang_atas is not none %}
             <span class="cell-sub">{{ r.rentang_bawah|rupiah_pendek }} &ndash; {{ r.rentang_atas|rupiah_pendek }}</span>
             {% elif r.rentang_bawah is not none %}

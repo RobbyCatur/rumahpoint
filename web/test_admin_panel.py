@@ -208,6 +208,8 @@ def tambah_history_db(
     usia_bangunan: int = 0,
     confidence: float | None = 0.8,
     created_at: str = "2026-12-01 10:00:00",
+    sumber: str = "prediksi",
+    budget: float | None = None,
 ) -> int:
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
@@ -218,8 +220,9 @@ def tambah_history_db(
     cur = con.execute(
         "INSERT INTO history (user_id, city_id, lokasi, luas_m2, luas_bangunan,"
         " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, estimasi_harga,"
-        " rentang_bawah, rentang_atas, kategori_harga, confidence, created_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " rentang_bawah, rentang_atas, kategori_harga, confidence, created_at,"
+        " sumber, budget)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             user_id,
             cid,
@@ -235,6 +238,8 @@ def tambah_history_db(
             kategori_harga,
             confidence,
             created_at,
+            sumber,
+            budget,
         ),
     )
     con.commit()
@@ -785,6 +790,42 @@ def test_riwayat_empty_state_filter_tanggal_dan_paginasi(client):
     r_terbalik = client.get("/admin/riwayat?dari=2026-12-10&sampai=2026-11-01")
     assert r_terbalik.status_code == 200
     assert "lebih besar daripada tanggal" in r_terbalik.get_data(as_text=True)
+
+
+def test_riwayat_filter_jenis_prediksi_dan_budget(client):
+    assert login_admin(client).status_code == 302
+    u_budi = daftar_user_api(client, username="budi", email="budi@example.com")
+
+    tambah_history_db(
+        webapp.DB, user_id=u_budi["user"]["id"], lokasi="Bekasi",
+        estimasi_harga=400_000_000,
+    )
+    tambah_history_db(
+        webapp.DB, user_id=u_budi["user"]["id"], lokasi="Bekasi",
+        estimasi_harga=480_000_000, sumber="budget", budget=500_000_000,
+    )
+
+    html = client.get("/admin/riwayat").get_data(as_text=True)
+    assert len(parse_data_table_rows(html)) == 2
+    # Penanda budget hanya muncul untuk baris dari fitur rekomendasi (teks
+    # "Dari budget" juga ada sebagai opsi dropdown filter, jadi hitung badge-nya).
+    assert html.count('>Dari budget</span>') == 1
+    assert "Budget Rp 500,00 jt" in html
+
+    rows_budget = parse_data_table_rows(
+        client.get("/admin/riwayat?jenis=budget").get_data(as_text=True)
+    )
+    assert len(rows_budget) == 1 and "Dari budget" in rows_budget[0][3]
+
+    rows_prediksi = parse_data_table_rows(
+        client.get("/admin/riwayat?jenis=prediksi").get_data(as_text=True)
+    )
+    assert len(rows_prediksi) == 1 and "Dari budget" not in rows_prediksi[0][3]
+
+    # Nilai di luar dua jenis dikenal diabaikan, bukan error 500.
+    r_salah = client.get("/admin/riwayat?jenis=kamera")
+    assert r_salah.status_code == 200
+    assert len(parse_data_table_rows(r_salah.get_data(as_text=True))) == 2
 
 
 def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):

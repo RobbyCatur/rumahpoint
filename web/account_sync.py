@@ -76,6 +76,11 @@ def validate_record(kind, key, value, deleted):
         raise ValueError("kategori tidak sah")
     if value.get("kondisi") not in ("Baru", "Bekas") or not isinstance(value.get("lokasiDidukung"), bool):
         raise ValueError("metadata riwayat tidak sah")
+    # Klien lama belum mengirim `sumber`; anggap entri "Cek harga rumah".
+    if value.get("sumber", "prediksi") not in ("prediksi", "budget"):
+        raise ValueError("sumber riwayat tidak sah")
+    if value.get("budget") is not None and not valid_number(value["budget"], 1, 1e16):
+        raise ValueError("budget riwayat tidak sah")
     for name in ("lokasi", "provinsi", "estimasiString", "rentangBawah", "rentangAtas"):
         if not isinstance(value.get(name), str) or len(value[name]) > 200:
             raise ValueError("teks riwayat tidak sah: " + name)
@@ -105,11 +110,14 @@ def mirror_history(con, uid, key, value, deleted):
         con.execute("DELETE FROM history WHERE user_id=? AND client_id=?", (uid, key))
         return
     city = con.execute("SELECT id FROM cities WHERE nama=? AND status='aktif'", (value["lokasi"],)).fetchone()
+    sumber = value.get("sumber", "prediksi")
     con.execute("INSERT OR IGNORE INTO history (user_id,client_id,city_id,lokasi,luas_m2,luas_bangunan,"
-                "jumlah_kamar,jumlah_kamar_mandi,usia_bangunan,estimasi_harga,kategori_harga,confidence) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (uid, key, city[0] if city else None, value["lokasi"],
-                value["luasM2"], value["luasBangunan"], value["jumlahKamar"], value["jumlahKamarMandi"],
-                value["usiaBangunan"], value["estimasiHarga"], value["kategori"], value["confidence"]))
+                "jumlah_kamar,jumlah_kamar_mandi,usia_bangunan,estimasi_harga,kategori_harga,confidence,"
+                "sumber,budget) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (uid, key, city[0] if city else None, value["lokasi"],
+                 value["luasM2"], value["luasBangunan"], value["jumlahKamar"], value["jumlahKamarMandi"],
+                 value["usiaBangunan"], value["estimasiHarga"], value["kategori"], value["confidence"],
+                 sumber, value.get("budget") if sumber == "budget" else None))
 
 
 def import_legacy(con, uid):

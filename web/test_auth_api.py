@@ -399,6 +399,62 @@ def test_history_rentang_string_cloud_diabaikan(client):
     isi = r.get_json()
     assert isi["rentang_bawah"] is None and isi["rentang_atas"] == 375000000
 
+def test_history_menandai_sumber_budget(client):
+    token = sesi(client)["access_token"]
+    headers = bearer(client, token)
+    # Tanpa `sumber` (klien lama) tetap dianggap prediksi.
+    lama = client.post("/history", json={"lokasi": "Bekasi", "luas_m2": 100,
+                                        "estimasi_harga": 5e8},
+                       headers=headers).get_json()
+    assert lama["sumber"] == "prediksi" and lama["budget"] is None
+
+    baru = client.post("/history", json={"lokasi": "Bekasi", "luas_m2": 100,
+                                        "estimasi_harga": 480000000,
+                                        "sumber": "budget", "budget": 500000000},
+                       headers=headers)
+    assert baru.status_code == 201
+    isi = baru.get_json()
+    assert isi["sumber"] == "budget" and isi["budget"] == 500000000
+
+    # `sumber` di luar dua nilai yang dikenal ditolak, bukan disimpan diam-diam.
+    assert client.post("/history", json={"lokasi": "Bekasi", "luas_m2": 100,
+                                        "estimasi_harga": 5e8,
+                                        "sumber": "kamera"},
+                       headers=headers).status_code == 400
+    assert client.post("/history", json={"lokasi": "Bekasi", "luas_m2": 100,
+                                        "estimasi_harga": 5e8,
+                                        "sumber": "budget", "budget": -1},
+                       headers=headers).status_code == 400
+
+def test_sync_menyimpan_sumber_dan_budget(client):
+    token = sesi(client)["access_token"]
+    headers = bearer(client, token)
+    catatan = {
+        "clientId": "local:uji-budget", "luasM2": 100, "luasBangunan": 80,
+        "jumlahKamar": 5, "jumlahKamarMandi": 3, "usiaBangunan": 0,
+        "kondisi": "Baru", "lokasi": "Bekasi", "provinsi": "Jawa Barat",
+        "lokasiDidukung": True, "estimasiHarga": 480000000,
+        "estimasiString": "", "rentangBawah": "", "rentangAtas": "",
+        "kategori": "Murah", "confidence": 0.8,
+        "createdAt": "2026-12-13T02:00:00Z", "sumber": "budget",
+        "budget": 500000000,
+    }
+    r = client.post("/account/sync", json={"operations": [{
+        "id": "op-budget", "kind": "history",
+        "key": "local:uji-budget", "value": catatan, "deleted": False}]},
+        headers=headers)
+    assert r.status_code == 200, r.get_json()
+    item = client.get("/history", headers=headers).get_json()["items"][0]
+    assert item["sumber"] == "budget" and item["budget"] == 500000000
+
+    # Sumber yang tidak dikenal ditolak validasi, bukan masuk DB.
+    salah = dict(catatan, clientId="local:uji-x", sumber="lain")
+    r = client.post("/account/sync", json={"operations": [{
+        "id": "op-x", "kind": "history",
+        "key": "local:uji-x", "value": salah, "deleted": False}]},
+        headers=headers)
+    assert r.status_code == 400
+
 
 def test_history_paginasi(client):
     token = sesi(client)["access_token"]
