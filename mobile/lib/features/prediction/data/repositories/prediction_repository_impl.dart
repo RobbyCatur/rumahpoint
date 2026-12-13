@@ -8,6 +8,7 @@ import '../../../../core/account_storage_lock.dart';
 import '../../../../core/storage_keys.dart';
 
 import '../../../../core/failures.dart';
+import '../../domain/client_id.dart';
 import '../../domain/entities/prediction.dart';
 import '../../domain/repositories/prediction_repository.dart';
 import '../datasources/prediction_draft_datasource.dart';
@@ -122,11 +123,9 @@ class PredictionRepositoryImpl implements PredictionRepository {
     final key = _keyHistory;
     if (key == null) return const LocalFailure('Masuk untuk mengubah riwayat.');
     try {
+      final models = _asModels(history);
       await AccountStorageLock.run(accountScope, () async {
         final prefs = await SharedPreferences.getInstance();
-        final models = history
-            .map((p) => p is PredictionModel ? p : _toModel(p))
-            .toList();
         await prefs.setStringList(
           key,
           models.map((m) => jsonEncode(m.toMap())).toList(),
@@ -134,11 +133,11 @@ class PredictionRepositoryImpl implements PredictionRepository {
       });
       final sync = this.sync;
       if (sync != null) {
-        final models = history
-            .whereType<PredictionModel>()
-            .where((m) => m.clientId != null);
+        // Enqueue dari hasil konversi yang sama dengan yang ditulis ke cache:
+        // entri non-model (mis. rekomendasi budget) baru punya `clientId`
+        // setelah dilewatkan `_toModel`, dan ID itu harus identik di keduanya.
         for (final m in models) {
-          await sync.enqueueHistory(m);
+          if (m.clientId != null) await sync.enqueueHistory(m);
         }
       }
       return null;
@@ -146,6 +145,10 @@ class PredictionRepositoryImpl implements PredictionRepository {
       return LocalFailure('Gagal menyimpan riwayat: $e');
     }
   }
+
+  List<PredictionModel> _asModels(List<Prediction> history) => history
+      .map((p) => p is PredictionModel ? p : _toModel(p))
+      .toList();
 
   @override
   Future<Failure?> clearHistory() async {
@@ -189,6 +192,7 @@ class PredictionRepositoryImpl implements PredictionRepository {
   }
 
   PredictionModel _toModel(Prediction p) => PredictionModel(
+    clientId: p.clientId ?? generateClientId(),
     luasM2: p.luasM2,
     luasBangunan: p.luasBangunan,
     jumlahKamar: p.jumlahKamar,
@@ -205,5 +209,7 @@ class PredictionRepositoryImpl implements PredictionRepository {
     kategori: p.kategori,
     confidence: p.confidence,
     createdAt: p.createdAt,
+    sumber: p.sumber,
+    budget: p.budget,
   );
 }

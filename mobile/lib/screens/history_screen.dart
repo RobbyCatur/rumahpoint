@@ -326,7 +326,9 @@ class _HistoryCard extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              Icons.home_work_outlined,
+              p.dariBudget
+                  ? Icons.payments_outlined
+                  : Icons.home_work_outlined,
               color: tone.textSoft,
               size: 21,
             ),
@@ -348,8 +350,13 @@ class _HistoryCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${formatLuas(p.luasM2)} m² · ${p.jumlahKamar} KT · '
-                  '${p.jumlahKamarMandi} KM',
+                  p.dariBudget && p.budget != null
+                      ? 'Dari budget ${formatRupiahRingkas(p.budget!)} · '
+                            '${formatLuas(p.luasM2)} m² · ${p.jumlahKamar} KT'
+                      : '${formatLuas(p.luasM2)} m² · ${p.jumlahKamar} KT · '
+                            '${p.jumlahKamarMandi} KM',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: tone.textMuted),
                 ),
                 const SizedBox(height: 4),
