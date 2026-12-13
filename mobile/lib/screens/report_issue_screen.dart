@@ -37,7 +37,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final laporan =
         'Kategori\n$_selectedCategory\n\n'
         'Deskripsi\n${_descController.text.trim()}\n\n'
-        'Aplikasi RumahPoint 1.0.0';
+        'Aplikasi RumahPoint 1.0.1';
     await _salin(
       laporan,
       'Laporan disalin. Tempelkan pada halaman bantuan proyek.',

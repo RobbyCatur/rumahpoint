@@ -241,7 +241,7 @@ void main() {
 
         final scrollable = find.byType(Scrollable).first;
         await tester.scrollUntilVisible(
-          find.text('RumahPoint 1.0.0'),
+          find.text('RumahPoint 1.0.1'),
           180,
           scrollable: scrollable,
         );
@@ -251,7 +251,7 @@ void main() {
         expect(find.text('Ketentuan'), findsOneWidget);
         expect(find.text('Disclaimer estimasi'), findsOneWidget);
         expect(find.text('Keluar dari akun'), findsOneWidget);
-        expect(find.text('RumahPoint 1.0.0'), findsOneWidget);
+        expect(find.text('RumahPoint 1.0.1'), findsOneWidget);
       }
     },
   );

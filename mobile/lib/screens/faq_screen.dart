@@ -106,7 +106,7 @@ class FaqScreen extends StatelessWidget {
             ),
           const SizedBox(height: 32),
           Text(
-            'RumahPoint v1.0.0 © 2026 Kelompok 5 PBL Polinema',
+            'RumahPoint v1.0.1 © 2026 Kelompok 5 PBL Polinema',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
