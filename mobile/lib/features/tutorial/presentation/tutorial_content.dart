@@ -29,7 +29,7 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
       icon: Icons.payments_outlined,
       title: 'Cari rumah dari budget',
       message:
-          'Buka kartu ini, lalu isi budget dan lokasi. Aplikasi menyarankan '
+          'Buka menu ini, lalu isi budget dan lokasi. Aplikasi menyarankan '
           'spesifikasi rumah yang masuk anggaranmu.',
       target: TutorialTarget.kartuBudget,
     ),
@@ -45,8 +45,9 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
       icon: Icons.history_rounded,
       title: 'Lihat hasil terakhir',
       message:
-          'Tiga perhitungan terbaru muncul di sini. Buka Riwayat untuk '
-          'menyaring dan membagikan hasil lama.',
+          'Tiga perhitungan terbaru (cek harga maupun rekomendasi budget) '
+          'muncul di sini. Buka Riwayat untuk menyaring dan membagikan hasil '
+          'lama.',
       target: TutorialTarget.riwayatTerbaru,
     ),
   ],

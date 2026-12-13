@@ -45,16 +45,25 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           children: [
             _BrandBar(onHelp: () => showTutorialPicker(context)),
-            const SizedBox(height: 28),
-            PageIntro(eyebrow: sapaan, title: 'Cari rumah'),
             const SizedBox(height: 20),
-            _BudgetTeaserCard(
+            PageIntro(eyebrow: sapaan, title: 'Cari rumah'),
+            const SizedBox(height: 16),
+            _ActionRow(
               key: anchors.keyFor(TutorialTarget.kartuBudget),
+              icon: Icons.payments_outlined,
+              title: 'Cari dari budget',
+              subtitle: 'Pilihan sesuai budget dan lokasi.',
+              semanticLabel: 'Cari properti dari budget',
+              variant: AppCardVariant.highlight,
               onTap: () => context.push('/budget'),
             ),
-            const SizedBox(height: 12),
-            _PredictionCard(
+            const SizedBox(height: 10),
+            _ActionRow(
               key: anchors.keyFor(TutorialTarget.kartuPrediksi),
+              icon: Icons.home_work_outlined,
+              title: 'Cek harga rumah',
+              subtitle: 'Estimasi dari detail properti.',
+              semanticLabel: 'Cek harga sebuah rumah',
               onTap: () => context.push('/prediksi'),
             ),
             KeyedSubtree(
@@ -64,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   SectionHeader(
                     title: 'Terakhir dihitung',
-                    topSpace: AppSpace.xl,
+                    topSpace: AppSpace.lg,
                     action: history.isEmpty
                         ? null
                         : TextButton(
@@ -84,17 +93,12 @@ class HomeScreen extends ConsumerWidget {
                               context,
                             ).textTheme.titleSmall?.copyWith(color: tone.text),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
-                            'Hasil prediksimu akan tersimpan di sini.',
+                            'Hasil cek harga dan rekomendasi budget '
+                            'muncul di sini.',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: tone.textMuted, height: 1.5),
-                          ),
-                          const SizedBox(height: 14),
-                          AppButton(
-                            label: 'Coba prediksi',
-                            variant: AppButtonVariant.outline,
-                            onPressed: () => context.push('/prediksi'),
                           ),
                         ],
                       ),
@@ -111,7 +115,7 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             Text(
               'Estimasi sebagai panduan, bukan penilaian resmi.',
               style: Theme.of(
@@ -178,110 +182,79 @@ class _BrandBar extends StatelessWidget {
   }
 }
 
-/// Kartu fitur budget. Satu-satunya kartu berwarna penuh di Beranda, karena
-/// ini jalur yang paling sering dipakai orang yang belum punya rumah incaran.
-class _BudgetTeaserCard extends StatelessWidget {
-  const _BudgetTeaserCard({super.key, required this.onTap});
+/// Satu baris fitur di Beranda. Dipakai dua kali (budget & cek harga) supaya
+/// bentuk, ikon, dan panahnya seragam; bedanya hanya latar kartu: budget
+/// memakai `highlight` karena itu jalur yang paling sering dipakai orang yang
+/// belum punya rumah incaran.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.semanticLabel,
+    required this.onTap,
+    this.variant = AppCardVariant.plain,
+  });
 
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String semanticLabel;
   final VoidCallback onTap;
+  final AppCardVariant variant;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
+    final utama = variant == AppCardVariant.highlight;
     return AppCard(
-      variant: AppCardVariant.highlight,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      variant: variant,
       onTap: onTap,
-      semanticLabel: 'Cari properti dari budget',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: tone.surface,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: tone.tintBorder),
-                ),
-                child: Icon(
-                  Icons.payments_outlined,
-                  size: 21,
-                  color: tone.tintText,
-                ),
-              ),
-              const Spacer(),
-              Icon(Icons.arrow_forward_rounded, size: 20, color: tone.tintText),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'Cari dari budget',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(color: tone.text, fontSize: 20),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Pilihan spesifikasi sesuai budget dan lokasi.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: tone.textSoft, height: 1.55),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PredictionCard extends StatelessWidget {
-  const _PredictionCard({super.key, required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = AppTone.of(context);
-    return AppCard(
-      onTap: onTap,
-      semanticLabel: 'Cek harga sebuah rumah',
-      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+      semanticLabel: semanticLabel,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: utama ? tone.surface : tone.surfaceAlt,
+              borderRadius: BorderRadius.circular(11),
+              border: utama ? Border.all(color: tone.tintBorder) : null,
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: utama ? tone.tintText : tone.textSoft,
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cek harga rumah',
+                  title,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: tone.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 2),
                 Text(
-                  'Estimasi harga dari detail properti.',
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: tone.textMuted,
-                    height: 1.5,
+                    height: 1.4,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Icon(
-              Icons.north_east_rounded,
-              size: 19,
-              color: tone.textMuted,
-            ),
-          ),
+          Icon(Icons.chevron_right_rounded, size: 22, color: tone.textMuted),
         ],
       ),
     );
@@ -312,7 +285,13 @@ class _RecentRow extends ConsumerWidget {
               color: tone.surfaceAlt,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(Icons.home_outlined, size: 19, color: tone.textMuted),
+            child: Icon(
+              prediction.dariBudget
+                  ? Icons.payments_outlined
+                  : Icons.home_outlined,
+              size: 19,
+              color: tone.textMuted,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
