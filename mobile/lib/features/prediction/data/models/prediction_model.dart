@@ -1,12 +1,5 @@
+import '../../domain/client_id.dart';
 import '../../domain/entities/prediction.dart';
-
-int _clientIdCounter = 0;
-
-/// Identitas lokal unik per prediksi: kunci idempoten sinkronisasi akun.
-/// Microseconds saja bisa tabrakan (dua prediksi cepat); counter menambah
-/// jaminan tanpa bergantung jam perangkat.
-String generateClientId() =>
-    'local:${DateTime.now().microsecondsSinceEpoch}:${_clientIdCounter++}';
 
 /// Representasi data luar (JSON cloud ML & cache lokal) + mapping ke entity.
 ///
@@ -30,6 +23,8 @@ class PredictionModel extends Prediction {
     required super.kategori,
     required super.confidence,
     required super.createdAt,
+    super.sumber,
+    super.budget,
   });
 
   /// Dari respons `POST /predict` cloud ML + echo input yang dikirim.
@@ -84,7 +79,13 @@ class PredictionModel extends Prediction {
         kategori: m['kategori'].toString(),
         confidence: (m['confidence'] as num).toDouble(),
         createdAt: DateTime.parse(m['createdAt'].toString()),
+        sumber: _sumber(m['sumber']),
+        budget: (m['budget'] as num?)?.toInt(),
       );
+
+  /// Cache lama belum punya `sumber`; anggap entri prediksi.
+  static String _sumber(Object? raw) =>
+      raw?.toString() == 'budget' ? 'budget' : 'prediksi';
 
   Map<String, dynamic> toMap() => {
         if (clientId != null) 'clientId': clientId,
@@ -104,5 +105,7 @@ class PredictionModel extends Prediction {
         'kategori': kategori,
         'confidence': confidence,
         'createdAt': createdAt.toIso8601String(),
+        'sumber': sumber,
+        if (budget != null) 'budget': budget,
       };
 }

@@ -102,6 +102,11 @@ void main() {
   group('HistoryFilter.matches', () {
     final p = _prediction(createdAt: DateTime(2025, 9, 12));
 
+    test('menyaring jenis perhitungan', () {
+      expect(const HistoryFilter(sumber: 'prediksi').matches(p), isTrue);
+      expect(const HistoryFilter(sumber: 'budget').matches(p), isFalse);
+    });
+
     test('menyaring kategori', () {
       expect(const HistoryFilter(kategori: 'Mahal').matches(p), isTrue);
       expect(const HistoryFilter(kategori: 'Murah').matches(p), isFalse);
@@ -582,4 +587,35 @@ void main() {
       expect(fallbackDropdown.value, '');
     },
   );
+
+  testWidgets('Kartu riwayat menandai entri yang berasal dari budget', (
+    tester,
+  ) async {
+    final dariBudget = Prediction(
+      luasM2: 100,
+      luasBangunan: 80,
+      jumlahKamar: 5,
+      jumlahKamarMandi: 3,
+      usiaBangunan: 0,
+      kondisi: 'Baru',
+      lokasi: 'Bekasi',
+      provinsi: 'Jawa Barat',
+      lokasiDidukung: true,
+      estimasiHarga: 1081900000,
+      estimasiString: 'Rp 1,08 Miliar',
+      rentangBawah: '',
+      rentangAtas: '',
+      kategori: 'Mahal',
+      confidence: 0.81,
+      createdAt: DateTime(2026, 12, 13, 9),
+      sumber: 'budget',
+      budget: 500000000,
+    );
+
+    await tester.pumpWidget(_wrap([dariBudget]));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Dari budget Rp 500 jt'), findsOneWidget);
+    expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
+  });
 }

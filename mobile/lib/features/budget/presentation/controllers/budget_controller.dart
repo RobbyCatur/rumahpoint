@@ -4,9 +4,14 @@ import '../../domain/entities/budget_result.dart';
 import '../../domain/repositories/budget_repository.dart';
 
 class BudgetController extends StateNotifier<BudgetState> {
-  BudgetController(this._repository) : super(const BudgetState());
+  BudgetController(this._repository, {this.onHasil}) : super(const BudgetState());
 
   final BudgetRepository _repository;
+
+  /// Dipanggil sekali setiap rekomendasi berhasil, dipakai lapisan provider
+  /// untuk mencatat hasil ke riwayat. Null berarti fitur riwayat tidak aktif
+  /// (mis. pada widget test yang hanya menguji form).
+  final Future<void> Function(BudgetResult hasil)? onHasil;
 
   Future<void> cari({
     required int budget,
@@ -33,7 +38,9 @@ class BudgetController extends StateNotifier<BudgetState> {
       state = BudgetState(error: hasil.failure?.message);
       return;
     }
-    state = BudgetState(result: hasil.result);
+    final result = hasil.result!;
+    state = BudgetState(result: result);
+    await onHasil?.call(result);
   }
 
   void reset() {
