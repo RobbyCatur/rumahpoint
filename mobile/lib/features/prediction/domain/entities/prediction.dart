@@ -22,6 +22,8 @@ class Prediction {
     required this.kategori,
     required this.confidence,
     required this.createdAt,
+    this.sumber = 'prediksi',
+    this.budget,
   });
 
   final String? clientId;
@@ -46,4 +48,14 @@ class Prediction {
   final String kategori;
   final double confidence;
   final DateTime createdAt;
+
+  /// 'prediksi' (Cek harga rumah) atau 'budget' (Cari dari budget).
+  /// Entri budget tetap memakai bentuk yang sama supaya layar Hasil,
+  /// bagikan, dan filter riwayat bekerja tanpa cabang khusus.
+  final String sumber;
+
+  /// Nominal budget asal rekomendasi; null untuk entri 'prediksi'.
+  final int? budget;
+
+  bool get dariBudget => sumber == 'budget';
 }

@@ -116,6 +116,10 @@ def verifikasi_auth(con, errors):
     for k in ("email_verified_at", "google_sub"):
         if k not in kolom_users:
             errors.append(f"kolom users.{k} belum ada (migrasi 012)")
+    kolom_history = {r["name"] for r in con.execute("PRAGMA table_info(history)")}
+    for k in ("sumber", "budget"):
+        if k not in kolom_history:
+            errors.append(f"kolom history.{k} belum ada (migrasi 014)")
     belum = con.execute(
         "SELECT COUNT(*) c FROM users WHERE email_verified_at IS NULL").fetchone()["c"]
     if belum:
@@ -126,8 +130,10 @@ def verifikasi_auth(con, errors):
     sesi = con.execute("SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
                        " AND expires_at > datetime('now')").fetchone()["c"]
     riwayat = con.execute("SELECT COUNT(*) c FROM history").fetchone()["c"]
+    riwayat_budget = con.execute(
+        "SELECT COUNT(*) c FROM history WHERE sumber='budget'").fetchone()["c"]
     print(f"[verify] auth: akun={akun} admin_aktif={admin} sesi_aktif={sesi}"
-          f" riwayat={riwayat}")
+          f" riwayat={riwayat} (budget={riwayat_budget})")
     if admin == 0:
         errors.append("tidak ada akun admin aktif -> jalankan:"
                       " python database/auth.py bootstrap-admin")

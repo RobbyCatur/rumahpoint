@@ -72,6 +72,17 @@ class PredictionController extends StateNotifier<PredictionState> {
     }
 
     final prediction = result.prediction!;
+    await simpanRiwayat(prediction);
+  }
+
+  /// Tambahkan satu entri riwayat (prediksi maupun rekomendasi budget).
+  ///
+  /// Dipakai juga oleh [BudgetController] lewat callback di provider, supaya
+  /// hasil budget masuk riwayat yang sama: lokal (SharedPreferences) dan
+  /// server lewat sinkronisasi akun.
+  Future<void> simpanRiwayat(Prediction prediction) async {
+    await loadHistory();
+    if (!mounted) return;
     final history = [...state.history, prediction];
     final failure = await _repository.saveHistory(history);
     if (!mounted) return;

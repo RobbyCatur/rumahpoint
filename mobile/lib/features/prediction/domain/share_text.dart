@@ -24,6 +24,8 @@ String shareCaption(Prediction p) {
     'Estimasi RumahPoint: ${predictionLocationLabel(p)}',
     '',
     'Perkiraan harga: ${formatRupiah(p.estimasiHarga)}',
+    if (p.dariBudget && p.budget != null)
+      'Dari budget ${formatRupiah(p.budget!)}',
     if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty)
       'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
     'Kategori: ${p.kategori} (keyakinan model ${formatPersen(p.confidence)})',

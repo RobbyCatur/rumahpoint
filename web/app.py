@@ -1549,6 +1549,12 @@ def history_create():
     kategori = p.get("kategori_harga") or p.get("kategori")
     if kategori not in ("Murah", "Mahal"):
         kategori = None
+    sumber = (p.get("sumber") or "prediksi").strip().lower()
+    if sumber not in ("prediksi", "budget"):
+        return jsonify({"error": "sumber harus 'prediksi' atau 'budget'"}), 400
+    budget = num_pas(p, "budget") if sumber == "budget" else None
+    if budget is not None and budget <= 0:
+        return jsonify({"error": "budget harus positif"}), 400
     confidence = num_pas(p, "confidence")
     if confidence is not None:
         confidence = min(max(confidence, 0.0), 1.0)
@@ -1557,12 +1563,12 @@ def history_create():
         cur = con.execute(
             "INSERT INTO history (user_id, city_id, lokasi, luas_m2, luas_bangunan,"
             " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, estimasi_harga,"
-            " rentang_bawah, rentang_atas, kategori_harga, confidence)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " rentang_bawah, rentang_atas, kategori_harga, confidence, sumber, budget)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (id_aktif(), city_id_for(con, lokasi), lokasi, luas_m2, luas_bangunan,
              jumlah_kamar, jumlah_kamar_mandi, usia, estimasi,
              num_pas(p, "rentang_bawah"), num_pas(p, "rentang_atas"),
-             kategori, confidence))
+             kategori, confidence, sumber, budget))
         con.commit()
     except sqlite3.IntegrityError as e:
         con.close()

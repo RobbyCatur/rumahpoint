@@ -97,6 +97,16 @@ class ResultScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            if (p.dariBudget && p.budget != null) ...[
+              const SizedBox(height: 14),
+              AppNote(
+                icon: Icons.payments_outlined,
+                message:
+                    'Rekomendasi dari budget ${formatRupiah(p.budget!)}. '
+                    'Spesifikasi ini yang paling mendekati anggaranmu.',
+                tone: AppNoteTone.info,
+              ),
+            ],
             if (!p.lokasiDidukung) ...[
               const SizedBox(height: 14),
               const AppNote(

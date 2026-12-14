@@ -784,6 +784,9 @@ def _bangun_query_riwayat(args):
     kategori = (args.get("kategori") or "").strip()
     if kategori not in ("Murah", "Mahal"):
         kategori = ""
+    jenis = (args.get("jenis") or "").strip().lower()
+    if jenis not in ("prediksi", "budget"):
+        jenis = ""
 
     dari, dari_warn = _parse_iso_date(args.get("dari"), "Dari")
     sampai, sampai_warn = _parse_iso_date(args.get("sampai"), "Sampai")
@@ -798,6 +801,7 @@ def _bangun_query_riwayat(args):
         "q": q,
         "kota": kota,
         "kategori": kategori,
+        "jenis": jenis,
         "dari": dari or "",
         "sampai": sampai or "",
         "warnings": warnings,
@@ -837,6 +841,10 @@ def _kumpulkan_data_riwayat(deps: dict, args):
     if f["kategori"]:
         where.append("h.kategori_harga = ?")
         params.append(f["kategori"])
+
+    if f["jenis"]:
+        where.append("h.sumber = ?")
+        params.append(f["jenis"])
 
     if f["dari"]:
         where.append("date(h.created_at) >= ?")
@@ -890,7 +898,7 @@ def _kumpulkan_data_riwayat(deps: dict, args):
                 f"SELECT h.id, h.user_id, h.city_id, h.lokasi, h.luas_m2, h.luas_bangunan,"
                 f" h.jumlah_kamar, h.jumlah_kamar_mandi, h.usia_bangunan,"
                 f" h.estimasi_harga, h.rentang_bawah, h.rentang_atas,"
-                f" h.kategori_harga, h.confidence, h.created_at,"
+                f" h.kategori_harga, h.confidence, h.sumber, h.budget, h.created_at,"
                 f" u.username, u.email, c.nama AS kota_kanonik, c.provinsi"
                 f" {base_from}{where_sql}"
                 f" ORDER BY h.id DESC LIMIT ? OFFSET ?",
@@ -903,7 +911,7 @@ def _kumpulkan_data_riwayat(deps: dict, args):
     start_idx = (offset + 1) if total_filtered > 0 else 0
     end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
     has_active_filter = any([
-        f["q"], f["kota"], f["kategori"], f["dari"], f["sampai"],
+        f["q"], f["kota"], f["kategori"], f["jenis"], f["dari"], f["sampai"],
     ])
 
     def page_url(target_page: int) -> str:
@@ -914,6 +922,8 @@ def _kumpulkan_data_riwayat(deps: dict, args):
             query_params["kota"] = f["kota"]
         if f["kategori"]:
             query_params["kategori"] = f["kategori"]
+        if f["jenis"]:
+            query_params["jenis"] = f["jenis"]
         if f["dari"]:
             query_params["dari"] = f["dari"]
         if f["sampai"]:
