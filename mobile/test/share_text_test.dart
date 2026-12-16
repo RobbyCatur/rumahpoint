@@ -63,7 +63,8 @@ void main() {
       );
       expect(teks, contains('Kategori: Mahal (keyakinan model 95,2%)'));
       expect(teks, contains('Luas tanah 120 m² · Bangunan 98 m²'));
-      expect(teks, contains('3 kamar tidur · 2 kamar mandi · Bekas'));
+      expect(teks, contains('3 kamar tidur · 2 kamar mandi'));
+      expect(teks, isNot(contains('Bekas')));
       expect(teks, contains('bukan penilaian resmi'));
       expect(teks, contains('rumahpoint.soraven.web.id'));
     });

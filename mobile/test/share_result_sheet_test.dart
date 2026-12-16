@@ -157,6 +157,8 @@ void main() {
     // Isi kartu yang ikut tertangkap sebagai gambar.
     expect(find.text('Estimasi Harga Properti'), findsOneWidget);
     expect(find.text('rumahpoint.soraven.web.id'), findsOneWidget);
+    expect(find.text('Kondisi'), findsNothing);
+    expect(find.text('Bekas'), findsNothing);
     expect(find.text('Simpan galeri'), findsOneWidget);
   });
 
