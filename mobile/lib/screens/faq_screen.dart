@@ -10,47 +10,67 @@ class FaqScreen extends StatelessWidget {
     (
       q: 'Bagaimana cara kerja prediksi harga di RumahPoint?',
       a:
-          'RumahPoint menganalisis 64.483 data properti dari 403 kabupaten atau kota di Indonesia. '
-          'Anda cukup mengisi data seperti luas tanah, luas bangunan, jumlah kamar, dan lokasi, lalu sistem akan memberikan estimasi harga beserta kategori Murah/Mahal secara otomatis.',
+          'RumahPoint mengolah 64.483 data properti dari 403 kabupaten atau kota di Indonesia. '
+          'Anda cukup mengisi lokasi, luas tanah, luas bangunan, jumlah kamar tidur, dan kamar mandi, '
+          'lalu sistem menghitung estimasi harga, kisaran indikasi ±25%, serta kategori Murah atau Mahal secara otomatis.',
+    ),
+    (
+      q: 'Dari mana sumber data properti di RumahPoint?',
+      a:
+          'Data dihimpun dari 64.650 catatan awal yang berasal dari 6 sumber publik '
+          '(dataset komersial Kaggle FLUS, 99.co, rumah123, Pinhome, uas-properti, dan ColectDataRumah), '
+          'lalu dibersihkan menjadi 64.483 data siap pakai. '
+          'Rincian sumber data, pembersihan, dan pengujian dapat dilihat di https://rumahpoint.soraven.web.id/dokumentasi.',
     ),
     (
       q: 'Seberapa akurat hasil prediksi harga properti?',
       a:
-          'Ketepatan dapat berbeda-beda menurut kabupaten atau kota. Pada wilayah yang data historisnya masih sedikit, perkiraan bisa meleset lebih jauh dan aplikasi akan menampilkan peringatan. '
-          'Hasil prediksi bersifat perkiraan dan tidak menggantikan penilaian profesional dari penilai properti berizin. '
-          'Gunakan hasil ini sebagai referensi awal sebelum melakukan survei lapangan.',
+          'Ketepatan perkiraan berbeda-beda di setiap kabupaten atau kota. '
+          'Di wilayah dengan data riwayat yang memadai, sebagian besar perkiraan berada dekat dengan harga pasar, '
+          'sedangkan di wilayah yang datanya terbatas atau belum tersedia, perkiraan bisa meleset lebih jauh dan aplikasi akan menampilkan peringatan. '
+          'Rincian hasil pengujian tersedia di https://rumahpoint.soraven.web.id/dokumentasi. '
+          'Hasil prediksi bersifat referensi awal sebelum survei lapangan dan tidak menggantikan penilaian profesional dari penilai properti berizin.',
     ),
     (
       q: 'Kota apa saja yang didukung oleh RumahPoint?',
       a:
-          'Data tersedia untuk 403 kabupaten atau kota. Formulir menampilkan 515 wilayah di Indonesia; wilayah yang datanya masih terbatas tetap bisa dihitung, tetapi hasilnya akan diberi peringatan. '
-          'Kami akan terus menambah data untuk lebih banyak kota di Indonesia.',
-    ),
-    (
-      q: 'Apakah data properti yang saya masukkan tersimpan?',
-      a:
-          'Riwayat prediksi Anda disimpan secara lokal di perangkat Anda. '
-          'Data properti dikirim untuk menghitung perkiraan. '
-          'Anda dapat menghapusnya melalui tombol Hapus semua riwayat pada halaman Riwayat.',
+          'Formulir menyediakan 515 kabupaten atau kota di 34 provinsi. '
+          'Sebanyak 118 wilayah memiliki minimal 100 data sehingga dapat dihitung tanpa peringatan, '
+          '285 wilayah memiliki data terbatas (1–99 data), dan 112 wilayah belum memiliki data historis. '
+          'Wilayah dengan data di bawah 100 tetap bisa dihitung, tetapi hasilnya disertai peringatan.',
     ),
     (
       q: 'Apa perbedaan kategori "Murah" dan "Mahal"?',
       a:
-          'Kategori ditentukan berdasarkan median harga properti per kota. '
-          'Properti dengan estimasi harga di atas median kota tersebut dikategorikan "Mahal", '
+          'Kategori ditentukan berdasarkan nilai tengah (median) harga properti per kota. '
+          'Properti dengan estimasi sama dengan atau di atas median kota dikategorikan "Mahal", '
           'sedangkan yang di bawah median dikategorikan "Murah". '
-          'Batas Murah atau Mahal dapat berubah ketika data properti diperbarui.',
+          'Batas ini dapat berubah ketika data properti diperbarui.',
     ),
     (
-      q: 'Bagaimana cara mencari rumah sesuai budget?',
+      q: 'Bagaimana cara menggunakan fitur Cari dari budget?',
       a:
-          'Buka Cari sesuai budget dari Beranda, lalu isi budget dan lokasi. '
-          'Tanpa detail tambahan, aplikasi menyarankan tiga pilihan spesifikasi rumah '
+          'Buka menu Cari dari budget di Beranda, lalu isi budget dan lokasi. '
+          'Tanpa detail tambahan, aplikasi menyarankan hingga tiga pilihan spesifikasi rumah '
           'yang mendekati budget berdasarkan data kota. '
-          'Jika luas atau jumlah kamar diisi, aplikasi menghitung estimasi '
-          'untuk spesifikasi tersebut dan menampilkan selisihnya dengan budget. '
-          'Nilai yang belum diisi dilengkapi dari nilai tipikal kota. '
-          'Rekomendasi ini berupa perkiraan spesifikasi rumah.',
+          'Jika luas atau jumlah kamar diisi, aplikasi menghitung perkiraan untuk spesifikasi tersebut '
+          'dan menampilkan selisihnya dengan budget, sedangkan kolom kosong dilengkapi dari nilai tipikal kota. '
+          'Hasil pencarian juga tersimpan otomatis di Riwayat.',
+    ),
+    (
+      q: 'Apakah data dan riwayat saya tersimpan?',
+      a:
+          'Riwayat cek harga dan Cari dari budget disimpan di perangkat per akun serta disinkronkan ke server akun Anda '
+          'agar tetap tersedia saat masuk di perangkat lain. '
+          'Anda dapat menghapus riwayat melalui tombol Hapus semua riwayat di halaman Riwayat. '
+          'Untuk membersihkan cache memori dan draf formulir lokal tanpa menghapus riwayat atau keluar dari akun, '
+          'gunakan menu Hapus cache di Pengaturan.',
+    ),
+    (
+      q: 'Bisakah hasil perhitungan dibagikan?',
+      a:
+          'Bisa. Gunakan tombol Bagikan hasil di halaman Hasil estimasi atau ikon bagikan pada kartu Riwayat '
+          'untuk membuat kartu ringkasan bergambar, lalu bagikan ke aplikasi lain, simpan ke galeri (Android), atau unduh gambar (web).',
     ),
     (
       q: 'Bagaimana cara membuat akun atau masuk ke RumahPoint?',
@@ -63,7 +83,8 @@ class FaqScreen extends StatelessWidget {
       q: 'Bagaimana jika saya lupa kata sandi atau masuk dengan Google?',
       a:
           'Gunakan tombol Lupa kata sandi? di layar masuk untuk meminta kode atur ulang ke email dan menyetel sandi baru. '
-          'Fitur Ganti sandi di Informasi pribadi berlaku bagi akun email dan kata sandi; setelah sandi diubah, akun akan keluar dari perangkat lain secara otomatis. '
+          'Fitur Ganti sandi di Informasi pribadi berlaku bagi akun email dan kata sandi; '
+          'setelah sandi diubah, akun akan keluar dari semua perangkat termasuk perangkat yang sedang digunakan. '
           'Akun yang masuk melalui Google dapat memakai fitur Lupa kata sandi jika ingin menambahkan kata sandi.',
     ),
   ];
@@ -106,7 +127,7 @@ class FaqScreen extends StatelessWidget {
             ),
           const SizedBox(height: 32),
           Text(
-            'RumahPoint v1.0.1 © 2026 Kelompok 5 PBL Polinema',
+            'RumahPoint v1.0.1 © 2026 PBL TI Polinema',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,

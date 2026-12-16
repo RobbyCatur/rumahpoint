@@ -97,7 +97,7 @@ class PrivacyScreen extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            'RumahPoint v1.0.1 © 2026 Kelompok 5 PBL Polinema',
+            'RumahPoint v1.0.1 © 2026 PBL TI Polinema',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
