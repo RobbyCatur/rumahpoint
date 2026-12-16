@@ -13,7 +13,7 @@
   <article class="kpi-card kpi-card--accent">
     <p class="kpi-label">Baris data latih</p>
     <p class="kpi-value">{{ ringkasan.total|angka }}</p>
-    <p class="kpi-meta">{{ ringkasan.manual_web|angka }} baris ditambahkan lewat panel web</p>
+    <p class="kpi-meta">{{ ringkasan.manual_web|angka }} manual-web &middot; {{ ringkasan.impor_csv|angka }} impor-csv</p>
   </article>
 
   <article class="kpi-card">
@@ -83,10 +83,6 @@
         <div class="kv-row">
           <dt>Luas bangunan kosong</dt>
           <dd>{{ ringkasan.tanpa_lb|angka }} baris ({{ ringkasan.persen_tanpa_lb|desimal(1) }}%)</dd>
-        </div>
-        <div class="kv-row">
-          <dt>Usia bangunan kosong</dt>
-          <dd>{{ ringkasan.tanpa_usia|angka }} baris</dd>
         </div>
         <div class="kv-row">
           <dt>Kategori harga kosong</dt>

@@ -345,6 +345,7 @@ def test_history_menyimpan_dan_membaca_milik_sendiri(client):
     assert kirim.status_code == 201
     tersimpan = kirim.get_json()
     assert tersimpan["estimasi_harga"] == 750000000
+    assert tersimpan["usia_bangunan"] == 10  # metadata riwayat tetap diterima
     assert tersimpan["provinsi"] == "Jawa Timur"  # join cities, bukan kiriman client
     daftar = client.get("/history", headers=bearer(client, token)).get_json()
     assert daftar["total"] == 1 and daftar["items"][0]["id"] == tersimpan["id"]
@@ -682,7 +683,7 @@ def _data_latih(**ubah):
     """Payload form tambah data latih yang sah; `ubah` menimpa kolom tertentu."""
     return {"lokasi": "Bekasi", "luas_m2": "120", "luas_bangunan": "90",
             "jumlah_kamar": "3", "jumlah_kamar_mandi": "2",
-            "usia_bangunan": "5", "harga": "900000000", **ubah}
+            "harga": "900000000", **ubah}
 
 
 def _masuk_panel(client):
@@ -793,6 +794,18 @@ def test_kota_tidak_dikenal_beda_bentuk_per_pemakai(client):
     assert r.get_json()["error"] == "kota tidak didukung"
     assert "Bekasi" in r.get_json()["didukung"]
 
+
+def test_tambah_data_latih_mengabaikan_usia_bangunan(client):
+    """Form/API lama boleh masih mengirim usia_bangunan; nilainya diabaikan."""
+    _masuk_panel(client)
+    r = client.post("/properti", data=_data_latih(usia_bangunan="9"))
+    assert r.status_code == 302
+    con = auth.koneksi(webapp.DB)
+    baris = con.execute(
+        "SELECT usia_bangunan FROM properti WHERE sumber='manual-web' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    con.close()
+    assert baris is not None and baris["usia_bangunan"] is None
 
 def test_ubah_data_latih_menolak_nilai_tidak_sah(client):
     """PUT memvalidasi keadaan akhir (kolom lain diisi nilai lama) dan tidak menulis."""

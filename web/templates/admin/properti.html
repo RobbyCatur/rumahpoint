@@ -4,12 +4,13 @@
 {% block page_title %}Data Properti{% endblock %}
 
 {% block topbar_actions %}
+<button type="button" class="button button-secondary" data-modal-open="modal-impor-properti">Impor CSV</button>
 <button type="button" class="button button-accent" data-modal-open="modal-tambah-properti">+ Tambah Data</button>
 <a class="button button-secondary" href="{{ url_for('index') }}">Ringkasan Dashboard</a>
 {% endblock %}
 
 {% block content %}
-<section class="summary-strip" aria-label="Ringkasan dataset properti">
+<section class="summary-strip summary-strip--4" aria-label="Ringkasan dataset properti">
   <div class="summary-strip-item">
     <span class="summary-strip-label">Menampilkan hasil filter</span>
     <strong>{{ total_filtered|angka }} baris</strong>
@@ -21,6 +22,10 @@
   <div class="summary-strip-item">
     <span class="summary-strip-label">Input manual panel web</span>
     <strong>{{ dataset_manual_web|angka }} baris</strong>
+  </div>
+  <div class="summary-strip-item">
+    <span class="summary-strip-label">Impor CSV panel web</span>
+    <strong>{{ dataset_impor_csv|angka }} baris</strong>
   </div>
 </section>
 
@@ -77,6 +82,7 @@
           <select class="select select-sm" id="filter-sumber" name="sumber">
             <option value="">Semua sumber</option>
             <option value="manual-web"{% if filters.sumber == 'manual-web' %} selected{% endif %}>manual-web</option>
+            <option value="impor-csv"{% if filters.sumber == 'impor-csv' %} selected{% endif %}>impor-csv</option>
             <option value="bawaan"{% if filters.sumber == 'bawaan' %} selected{% endif %}>Bawaan dataset</option>
           </select>
         </div>
@@ -166,6 +172,91 @@
     </p>
   </div>
 </section>
+
+<section class="grid-2 budget-viz-grid" aria-label="Visualisasi pencarian berdasarkan budget">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Histogram harga hasil filter</h2>
+        <p class="panel-sub">Sebaran harga seluruh baris yang cocok, dengan garis target budget</p>
+      </div>
+      {% if budget_summary.histogram.tersedia %}
+      <span class="badge badge--neutral">{{ budget_summary.histogram.total|angka }} baris</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if budget_summary.histogram.tersedia %}
+      <div class="histogram" role="img" aria-label="Histogram harga dari {{ budget_summary.histogram.min_label }} sampai {{ budget_summary.histogram.max_label }} dengan target {{ budget_summary.budget|rupiah_pendek }}">
+        <div class="histogram-plot">
+          <div class="histogram-bars">
+            {% for b in budget_summary.histogram.bars %}
+            <div class="histogram-col" title="{{ b.rentang }}: {{ b.jumlah }} baris">
+              <span class="histogram-count">{{ b.jumlah if b.jumlah > 0 else '' }}</span>
+              <span class="histogram-bar" style="height: {{ b.tinggi_persen }}%;"></span>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="histogram-target{% if budget_summary.histogram.budget_persen > 85 %} histogram-target--right{% endif %}" style="left: {{ budget_summary.histogram.budget_persen }}%;" aria-hidden="true">
+            <span class="histogram-target-label">Target</span>
+          </div>
+        </div>
+        <div class="histogram-axis" aria-hidden="true">
+          <span>{{ budget_summary.histogram.min_label }}</span>
+          <span>{{ budget_summary.histogram.max_label }}</span>
+        </div>
+      </div>
+      {% if budget_summary.histogram.budget_di_luar == 'bawah' %}
+      <p class="field-hint">Target budget berada di bawah rentang harga baris yang cocok.</p>
+      {% elif budget_summary.histogram.budget_di_luar == 'atas' %}
+      <p class="field-hint">Target budget berada di atas rentang harga baris yang cocok.</p>
+      {% else %}
+      <p class="field-hint">Garis vertikal menandai posisi target {{ budget_summary.budget|rupiah_pendek }} di dalam rentang harga.</p>
+      {% endif %}
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada baris untuk histogram</h3>
+        <p>Longgarkan filter atau ubah nominal budget untuk melihat sebaran harga.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Komposisi terhadap target budget</h2>
+        <p class="panel-sub">Di bawah, sekitar (&plusmn;{{ budget_summary.komposisi.batas_persen|desimal(0) }}%), atau di atas target</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% set komp = budget_summary.komposisi %}
+      {% if komp.total > 0 %}
+      <div class="dist-block">
+        <div class="dist-head">
+          <strong>{{ komp.total|angka }} baris cocok</strong>
+          <span>{{ komp.persen_pas|desimal(1) }}% sekitar target</span>
+        </div>
+        <div class="stacked-track" role="img" aria-label="Komposisi budget: {{ komp.bawah }} di bawah target, {{ komp.pas }} sekitar target, {{ komp.atas }} di atas target">
+          <span class="stacked-seg stacked-seg--budget-bawah" style="width: {{ komp.persen_bawah }}%;"></span>
+          <span class="stacked-seg stacked-seg--budget-pas" style="width: {{ komp.persen_pas }}%;"></span>
+          <span class="stacked-seg stacked-seg--budget-atas" style="width: {{ komp.persen_atas }}%;"></span>
+        </div>
+        <div class="dist-legend">
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-bawah" aria-hidden="true"></span>Di bawah target: <strong>{{ komp.bawah|angka }}</strong> ({{ komp.persen_bawah|desimal(1) }}%)</span>
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-pas" aria-hidden="true"></span>Sekitar target: <strong>{{ komp.pas|angka }}</strong> ({{ komp.persen_pas|desimal(1) }}%)</span>
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-atas" aria-hidden="true"></span>Di atas target: <strong>{{ komp.atas|angka }}</strong> ({{ komp.persen_atas|desimal(1) }}%)</span>
+        </div>
+      </div>
+      <p class="field-hint" style="margin-top:12px;">Kategori “sekitar target” memakai rentang &plusmn;{{ komp.batas_persen|desimal(0) }}% dari nominal budget.</p>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Tidak ada baris yang cocok</h3>
+        <p>Ubah kata kunci, kota, atau toleransi untuk mengisi komposisi ini.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
 {% endif %}
 
 <section class="panel" aria-labelledby="tabel-properti-title">
@@ -193,7 +284,6 @@
           <th class="num">LB (m&sup2;)</th>
           <th class="num">KT</th>
           <th class="num">KM</th>
-          <th class="num">Usia</th>
           <th class="num">Harga</th>
           {% if budget_summary %}
           <th class="num">Selisih Budget</th>
@@ -217,7 +307,6 @@
           <td class="num">{{ r.luas_bangunan|desimal(1) if r.luas_bangunan is not none else 'Belum diisi' }}</td>
           <td class="num">{{ r.jumlah_kamar|angka }}</td>
           <td class="num">{{ r.jumlah_kamar_mandi|angka }}</td>
-          <td class="num">{{ r.usia_bangunan|angka }}</td>
           <td class="num">
             <strong>{{ r.harga|rupiah }}</strong>
             <span class="cell-sub">{{ r.harga|rupiah_pendek }}</span>
@@ -261,7 +350,6 @@
                 data-luas-bangunan="{{ '' if r.luas_bangunan is none else r.luas_bangunan }}"
                 data-kamar="{{ '' if r.jumlah_kamar is none else r.jumlah_kamar }}"
                 data-kamar-mandi="{{ '' if r.jumlah_kamar_mandi is none else r.jumlah_kamar_mandi }}"
-                data-usia="{{ '' if r.usia_bangunan is none else r.usia_bangunan }}"
                 data-harga="{{ r.harga|int }}"
                 data-kategori="{{ r.kategori_harga or '' }}">Ubah</button>
               <button
@@ -372,11 +460,6 @@
           </div>
 
           <div class="field">
-            <label for="tambah-usia">Usia bangunan (tahun)</label>
-            <input class="input" id="tambah-usia" name="usia_bangunan" type="number" min="0" step="1" required placeholder="Contoh: 5">
-          </div>
-
-          <div class="field">
             <label for="tambah-harga">Harga (Rp)</label>
             <input class="input" id="tambah-harga" name="harga" type="number" min="1" step="1" required placeholder="Contoh: 750000000">
           </div>
@@ -453,11 +536,6 @@
           </div>
 
           <div class="field">
-            <label for="ubah-usia">Usia bangunan (tahun)</label>
-            <input class="input" id="ubah-usia" name="usia_bangunan" type="number" min="0" step="1" required>
-          </div>
-
-          <div class="field">
             <label for="ubah-harga">Harga (Rp)</label>
             <input class="input" id="ubah-harga" name="harga" type="number" min="1" step="1" required>
           </div>
@@ -481,7 +559,62 @@
   </div>
 </div>
 
-<!-- Modal 3: Konfirmasi Hapus Data Properti -->
+<!-- Modal 3: Impor Data Properti dari CSV -->
+<div
+  class="modal-backdrop"
+  id="modal-impor-properti"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-impor-title"
+  aria-hidden="true">
+  <div class="modal-card modal-card--wide">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-impor-title">Impor Data Properti dari CSV</h2>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup dialog">&times;</button>
+    </div>
+    <form
+      method="post"
+      action="{{ url_for('admin_panel.properti_impor') }}"
+      enctype="multipart/form-data">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <div class="modal-body">
+        <p class="modal-lead">
+          Impor bersifat <strong>semua-atau-tidak-sama-sekali</strong>: bila ada satu baris tidak valid,
+          tidak ada data yang masuk. Baris yang berhasil disimpan memakai sumber <code>impor-csv</code>.
+        </p>
+        <div class="field">
+          <label for="impor-file">Berkas CSV (maks. 2 MB, 5.000 baris, UTF-8)</label>
+          <input class="input" id="impor-file" name="file" type="file" accept=".csv,text/csv" required>
+          <span class="field-hint">
+            Pemisah koma atau titik koma. Kolom wajib:
+            <code>lokasi, luas_m2, jumlah_kamar, jumlah_kamar_mandi, harga</code>.
+            Opsional: <code>luas_bangunan, kategori_harga</code>.
+            Kolom lain seperti <code>usia_bangunan</code> diterima tetapi diabaikan.
+          </span>
+        </div>
+        <div class="field">
+          <label class="check-row" for="impor-lewati-duplikat">
+            <input type="hidden" name="lewati_duplikat" value="0">
+            <input id="impor-lewati-duplikat" type="checkbox" name="lewati_duplikat" value="1" checked>
+            <span>Lewati duplikat persis (kota, luas, kamar, dan harga sama dengan baris yang sudah ada)</span>
+          </label>
+        </div>
+        <p class="field-hint">
+          Belum punya contoh? <a class="table-inline-link" href="{{ url_for('admin_panel.properti_template_csv') }}">Unduh template CSV</a>.
+          Lokasi harus cocok dengan nama kabupaten/kota aktif (tidak peka huruf besar/kecil).
+          Kategori kosong dihitung otomatis dari median kota.
+        </p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="button button-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="button button-accent">Impor CSV</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal 4: Konfirmasi Hapus Data Properti -->
 <div
   class="modal-backdrop"
   id="modal-hapus-properti"

@@ -1009,6 +1009,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
 
 .doc-table tr.is-winner { background: #fffaf0; }
 .doc-table tr.is-winner td { font-weight: 600; }
+.budget-profil-list { margin-bottom: 16px; }
+.doc-section .cell-sub { display: block; color: var(--muted-soft); font-size: 11px; }
 
 .model-name { display: inline-block; margin-right: 6px; }
 

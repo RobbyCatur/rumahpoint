@@ -70,10 +70,6 @@
         <input class="input" id="jumlah_kamar_mandi" name="jumlah_kamar_mandi" type="number" min="0" step="1" required value="{{ isian.get('jumlah_kamar_mandi', '') }}">
       </div>
       <div class="field">
-        <label for="usia_bangunan">Usia bangunan (tahun)</label>
-        <input class="input" id="usia_bangunan" name="usia_bangunan" type="number" min="0" step="1" required value="{{ isian.get('usia_bangunan', '') }}">
-      </div>
-      <div class="field">
         <label for="harga">Harga (Rp)</label>
         <input class="input" id="harga" name="harga" type="number" min="0" step="1" required value="{{ isian.get('harga', '') }}">
       </div>
@@ -94,7 +90,7 @@
         <caption class="visually-hidden">Data properti terbaru</caption>
         <thead>
           <tr>
-            <th>ID</th><th>Lokasi</th><th>LT</th><th>LB</th><th>KT</th><th>KM</th><th>Usia</th><th>Harga</th><th>Kategori</th><th></th>
+            <th>ID</th><th>Lokasi</th><th>LT</th><th>LB</th><th>KT</th><th>KM</th><th>Harga</th><th>Kategori</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +102,6 @@
             <td class="num">{{ r['luas_bangunan']|desimal(1) }}</td>
             <td class="num">{{ r['jumlah_kamar'] }}</td>
             <td class="num">{{ r['jumlah_kamar_mandi'] }}</td>
-            <td class="num">{{ r['usia_bangunan']|angka }}</td>
             <td class="num">{{ r['harga']|rupiah }}</td>
             <td>
               {% if r['kategori_harga'] %}
