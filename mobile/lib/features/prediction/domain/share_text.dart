@@ -27,7 +27,7 @@ String shareCaption(Prediction p) {
     if (p.dariBudget && p.budget != null)
       'Dari budget ${formatRupiah(p.budget!)}',
     if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty)
-      'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
+      'Perkiraan rentang harga: ${p.rentangBawah} sampai ${p.rentangAtas}',
     'Kategori: ${p.kategori} (keyakinan model ${formatPersen(p.confidence)})',
     '',
     'Luas tanah ${formatLuas(p.luasM2)} m² · '

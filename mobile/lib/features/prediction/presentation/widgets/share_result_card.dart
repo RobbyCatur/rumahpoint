@@ -80,7 +80,7 @@ class ShareResultCard extends StatelessWidget {
                 if (p.rentangBawah.isNotEmpty && p.rentangAtas.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(
-                    'Rentang ±25%: ${p.rentangBawah} sampai ${p.rentangAtas}',
+                    'Perkiraan rentang harga: ${p.rentangBawah} sampai ${p.rentangAtas}',
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppColors.muted,
@@ -112,7 +112,7 @@ class ShareResultCard extends StatelessWidget {
                 ],
                 const Spacer(),
                 Text(
-                  'Rentang ±25% hanya perkiraan kasar, bukan jaminan harga.',
+                  'Perkiraan rentang harga hanya perkiraan kasar, bukan jaminan harga.',
                   style: TextStyle(
                     fontSize: 9.5,
                     height: 1.3,

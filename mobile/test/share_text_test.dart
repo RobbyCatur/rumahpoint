@@ -57,7 +57,7 @@ void main() {
       expect(teks, contains('Perkiraan harga: Rp 1.520.000.000'));
       expect(
         teks,
-        contains('Rentang ±25%: Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
+        contains('Perkiraan rentang harga: Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
       );
       expect(teks, contains('Kategori: Mahal (keyakinan model 95,2%)'));
       expect(teks, contains('Luas tanah 120 m² · Bangunan 98 m²'));

@@ -367,11 +367,12 @@ void main() {
     useTallSurface(tester);
     await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    // Luas di atas maksimum → clamp 500. Stepper di atas maksimum → clamp 10.
+    // Luas di atas maksimum → clamp 500. Stepper di atas maksimum → clamp 8/6.
     tester.appRouter.push('/prediksi');
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '120'), '9999');
     await tester.enterText(find.widgetWithText(TextField, '3'), '99');
+    await tester.enterText(find.widgetWithText(TextField, '2'), '99');
     await tester.pumpAndSettle();
 
     final prefs = await SharedPreferences.getInstance();
@@ -381,7 +382,8 @@ void main() {
       ),
     );
     expect(draft['lt'], 500.0);
-    expect(draft['kamar'], 10);
+    expect(draft['kamar'], 8);
+    expect(draft['kamarMandi'], 6);
   });
 
   testWidgets(

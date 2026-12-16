@@ -251,7 +251,7 @@ class _PriceCard extends StatelessWidget {
           if (hasRentang) ...[
             const SizedBox(height: 6),
             Text(
-              'Rentang ${p.rentangBawah} sampai ${p.rentangAtas}',
+              'Perkiraan rentang harga: ${p.rentangBawah} sampai ${p.rentangAtas}',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: tone.textMuted),

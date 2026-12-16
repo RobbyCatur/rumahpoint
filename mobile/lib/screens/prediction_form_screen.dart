@@ -40,8 +40,8 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
       setState(() {
         _luasTanah = _clampDouble(d['lt'], 20, 500, _luasTanah);
         _luasBangunan = _clampDouble(d['lb'], 20, 500, _luasBangunan);
-        _kamar = _clampInt(d['kamar'], 1, 10, _kamar);
-        _kamarMandi = _clampInt(d['kamarMandi'], 1, 10, _kamarMandi);
+        _kamar = _clampInt(d['kamar'], 1, 8, _kamar);
+        _kamarMandi = _clampInt(d['kamarMandi'], 1, 6, _kamarMandi);
       });
     }
     await _isiWilayahDefault();
@@ -199,7 +199,7 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
                           label: 'Kamar tidur',
                           value: _kamar,
                           min: 1,
-                          max: 10,
+                          max: 8,
                           onChanged: (v) => _update(() => _kamar = v),
                         ),
                       ),
@@ -209,7 +209,7 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
                           label: 'Kamar mandi',
                           value: _kamarMandi,
                           min: 1,
-                          max: 10,
+                          max: 6,
                           onChanged: (v) => _update(() => _kamarMandi = v),
                         ),
                       ),

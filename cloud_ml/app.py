@@ -18,6 +18,15 @@ CITY_TIERS = META.get("city_tiers", {})
 AMAN_MIN = 100
 PERINGATAN_KURANG_DATA = ("Model belum punya cukup data untuk wilayah ini "
                           "— estimasi bisa kurang akurat.")
+# Batas input yang wajar, sinkron dengan form mobile (prediction & budget).
+# Di luar batas ini model memberi angka tidak stabil (lihat dokumentasi.json
+# §11.5: galat membengkak di spesifikasi yang tidak ada di data latih).
+BATAS_INPUT = {
+    "luas_m2": (10.0, 2000.0),
+    "luas_bangunan": (10.0, 2000.0),
+    "jumlah_kamar": (1, 8),
+    "jumlah_kamar_mandi": (1, 6),
+}
 # ml/build_wilayah.py menulis jumlah baris per nama entitas wilayah (nama yang dikirim mobile).
 # Kalau file itu belum ada (belum pernah training ulang sejak perubahan ini), pakai nama mentah
 # dari meta.json.
@@ -80,8 +89,12 @@ def predict():
     kategori = str(clf_model.predict(df)[0])
     proba = clf_model.predict_proba(df)[0]
     conf = float(np.max(proba))
-    # Rentang sederhana: +/- 25% sebagai indikasi (bukan interval statistik ketat)
-    cukup_data = CAKUPAN.get(df.iloc[0]["lokasi"], 0) >= AMAN_MIN
+    # Rentang empiris: p25–p75 harga per kota bila ada, fallback ke median global.
+    lokasi = df.iloc[0]["lokasi"]
+    cukup_data = CAKUPAN.get(lokasi, 0) >= AMAN_MIN
+    profil = PROFIL_KOTA.get(lokasi, {})
+    p25 = profil.get("p25_harga") or META.get("p25_harga")
+    p75 = profil.get("p75_harga") or META.get("p75_harga")
     return jsonify({
         "estimasi_harga_rupiah": int(round(harga, -5)),
         "estimasi_harga_string": _rupiah(harga),
@@ -89,8 +102,8 @@ def predict():
         "confidence": round(conf, 3),
         "cukup_data": cukup_data,
         "peringatan": None if cukup_data else PERINGATAN_KURANG_DATA,
-        "rentang_bawah": _rupiah(harga * 0.75),
-        "rentang_atas": _rupiah(harga * 1.25),
+        "rentang_bawah": _rupiah(p25) if p25 else _rupiah(harga * 0.75),
+        "rentang_atas": _rupiah(p75) if p75 else _rupiah(harga * 1.25),
         "input": df.iloc[0].to_dict(),
     })
 
@@ -152,8 +165,8 @@ def _spek_tipikal(luas: float, profil: dict) -> dict:
     return {
         "luas_m2": round(luas, 1),
         "luas_bangunan": round(min(max(lb, 20.0), 500.0), 1),
-        "jumlah_kamar": min(kamar, 10),
-        "jumlah_kamar_mandi": min(km, 10),
+        "jumlah_kamar": min(kamar, BATAS_INPUT["jumlah_kamar"][1]),
+        "jumlah_kamar_mandi": min(km, BATAS_INPUT["jumlah_kamar_mandi"][1]),
     }
 
 
@@ -252,6 +265,12 @@ def recommend_budget():
             if not angka.is_integer():
                 return jsonify({"error": f"{kunci} harus berupa bilangan bulat"}), 400
             angka = int(angka)
+        lo, hi = BATAS_INPUT[kunci]
+        if not (lo <= angka <= hi):
+            return jsonify({
+                "error": (f"{kunci} di luar rentang wajar "
+                          f"({lo:g}–{hi:g}) untuk estimasi yang stabil")
+            }), 400
         opsional[kunci] = angka
 
     profil = _profil_untuk(lokasi)

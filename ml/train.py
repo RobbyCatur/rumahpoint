@@ -248,6 +248,7 @@ def main():
             pass
         con.close()
     counts = df["lokasi"].value_counts().to_dict()
+    harga_idr = df[TARGET_REG].map(lambda y: 10 ** y)
     meta = {
         "num_features": NUM_FEATURES,
         "cat_features": CAT_FEATURES,
@@ -258,6 +259,8 @@ def main():
                        for c, n in counts.items()},
         "city_slugs": city_slugs,  # nama -> slug; dipakai fase model per-kota (003)
         **medians,  # memuat median_luas_bangunan (dipakai cloud utk imputasi) dll.
+        "p25_harga": round(float(harga_idr.quantile(0.25)), 2),
+        "p75_harga": round(float(harga_idr.quantile(0.75)), 2),
     }
     with open(os.path.join(OUT_DIR, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)

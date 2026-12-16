@@ -259,6 +259,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                         label: 'Luas tanah',
                                         suffix: 'm²',
                                         desimal: true,
+                                        min: 10,
+                                        max: 2000,
                                         onChanged: (_) => setState(() {}),
                                       ),
                                     ),
@@ -269,6 +271,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                         label: 'Luas bangunan',
                                         suffix: 'm²',
                                         desimal: true,
+                                        min: 10,
+                                        max: 2000,
                                         onChanged: (_) => setState(() {}),
                                       ),
                                     ),
@@ -278,6 +282,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                         controller: _kamarCtrl,
                                         label: 'Kamar tidur',
                                         suffix: 'ruang',
+                                        min: 1,
+                                        max: 8,
                                         onChanged: (_) => setState(() {}),
                                       ),
                                     ),
@@ -287,6 +293,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                         controller: _kamarMandiCtrl,
                                         label: 'Kamar mandi',
                                         suffix: 'ruang',
+                                        min: 1,
+                                        max: 6,
                                         onChanged: (_) => setState(() {}),
                                       ),
                                     ),
@@ -353,6 +361,8 @@ class _OptionalField extends StatelessWidget {
     required this.suffix,
     required this.onChanged,
     this.desimal = false,
+    this.min,
+    this.max,
   });
 
   final TextEditingController controller;
@@ -360,6 +370,16 @@ class _OptionalField extends StatelessWidget {
   final String suffix;
   final ValueChanged<String> onChanged;
   final bool desimal;
+  final double? min;
+  final double? max;
+
+  String? _pesanBatas(double value) {
+    final lo = min;
+    final hi = max;
+    if (lo != null && value < lo) return 'Minimal $lo $suffix.';
+    if (hi != null && value > hi) return 'Maksimal $hi $suffix.';
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +398,7 @@ class _OptionalField extends StatelessWidget {
             if (!desimal && value != value.truncateToDouble()) {
               return 'Isi jumlah bulat.';
             }
-            return null;
+            return _pesanBatas(value);
           },
           keyboardType: TextInputType.numberWithOptions(decimal: desimal),
           inputFormatters: [

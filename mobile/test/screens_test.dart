@@ -108,7 +108,7 @@ void main() {
 
     expect(find.text('Rp 1.520.000.000'), findsOneWidget);
     expect(
-      find.text('Rentang Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
+      find.text('Perkiraan rentang harga: Rp 1,14 Miliar sampai Rp 1,90 Miliar'),
       findsOneWidget,
     );
     expect(find.text('Tinggi · 95,2%'), findsOneWidget);

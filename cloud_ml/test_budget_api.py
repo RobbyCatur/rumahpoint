@@ -48,16 +48,27 @@ def post(api, **values):
     })
 
 
-def test_optional_specs_are_preserved_without_clamping(api):
-    response = post(api, luas_m2=750.25, luas_bangunan=650.75,
-                    jumlah_kamar=12, jumlah_kamar_mandi=11)
+def test_optional_specs_are_preserved_within_reasonable_limits(api):
+    response = post(api, luas_m2=120.5, luas_bangunan=80.25,
+                    jumlah_kamar=8, jumlah_kamar_mandi=6)
     assert response.status_code == 200
     result = response.get_json()
     assert result["mode"] == "tepat"
     assert result["prediksi"]["spesifikasi"] == {
-        "luas_m2": 750.25, "luas_bangunan": 650.75,
-        "jumlah_kamar": 12, "jumlah_kamar_mandi": 11,
+        "luas_m2": 120.5, "luas_bangunan": 80.25,
+        "jumlah_kamar": 8, "jumlah_kamar_mandi": 6,
     }
+
+
+@pytest.mark.parametrize("field,value", [
+    ("luas_m2", 9.9), ("luas_m2", 2000.1),
+    ("luas_bangunan", 9.9), ("luas_bangunan", 2000.1),
+    ("jumlah_kamar", 9), ("jumlah_kamar_mandi", 7),
+])
+def test_out_of_range_optional_specs_are_rejected(api, field, value):
+    response = post(api, **{field: value})
+    assert response.status_code == 400
+    assert "rentang wajar" in response.get_json()["error"]
 
 
 def test_partial_specs_use_city_medians_and_price_independent_of_budget(api):
