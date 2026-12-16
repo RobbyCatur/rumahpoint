@@ -160,6 +160,10 @@ void main() {
         find.textContaining('Tentang Perkiraan Harga', skipOffstage: false),
         findsOneWidget,
       );
+      expect(
+        find.textContaining('kondisi fisik bangunan', skipOffstage: false),
+        findsNothing,
+      );
 
       await tester.pageBack();
       await tester.pumpAndSettle();

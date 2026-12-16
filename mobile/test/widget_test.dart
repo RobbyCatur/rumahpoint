@@ -300,6 +300,9 @@ void main() {
     tester.appRouter.push('/prediksi');
     await tester.pumpAndSettle();
     expect(find.text('Isi data properti'), findsOneWidget);
+    expect(find.text('Kondisi bangunan'), findsNothing);
+    expect(find.text('Baru'), findsNothing);
+    expect(find.text('Bekas'), findsNothing);
   });
 
   testWidgets('Draft tersimpan otomatis dan dimuat kembali saat restart', (

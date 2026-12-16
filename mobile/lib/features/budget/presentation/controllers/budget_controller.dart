@@ -4,7 +4,8 @@ import '../../domain/entities/budget_result.dart';
 import '../../domain/repositories/budget_repository.dart';
 
 class BudgetController extends StateNotifier<BudgetState> {
-  BudgetController(this._repository, {this.onHasil}) : super(const BudgetState());
+  BudgetController(this._repository, {this.onHasil})
+    : super(const BudgetState());
 
   final BudgetRepository _repository;
 
@@ -20,7 +21,6 @@ class BudgetController extends StateNotifier<BudgetState> {
     double? luasBangunan,
     int? jumlahKamar,
     int? jumlahKamarMandi,
-    int? usiaBangunan,
   }) async {
     if (state.loading) return;
     state = const BudgetState(loading: true);
@@ -31,7 +31,6 @@ class BudgetController extends StateNotifier<BudgetState> {
       luasBangunan: luasBangunan,
       jumlahKamar: jumlahKamar,
       jumlahKamarMandi: jumlahKamarMandi,
-      usiaBangunan: usiaBangunan,
     );
     if (!mounted) return;
     if (hasil.failure != null || hasil.result == null) {

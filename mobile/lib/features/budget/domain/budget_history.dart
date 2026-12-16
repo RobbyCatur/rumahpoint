@@ -33,15 +33,12 @@ Prediction? predictionDariBudget(BudgetResult result, {DateTime? sekarang}) {
   final prediksi = pilihPrediksiBudget(result);
   if (prediksi == null) return null;
   final spesifikasi = prediksi.spesifikasi;
-  final usia = spesifikasi.usiaBangunan;
   return Prediction(
     clientId: generateClientId(),
     luasM2: spesifikasi.luasM2,
     luasBangunan: spesifikasi.luasBangunan,
     jumlahKamar: spesifikasi.jumlahKamar,
     jumlahKamarMandi: spesifikasi.jumlahKamarMandi,
-    usiaBangunan: usia,
-    kondisi: usia == 0 ? 'Baru' : 'Bekas',
     lokasi: result.lokasi,
     provinsi: result.provinsi,
     lokasiDidukung: result.cukupData,
@@ -77,7 +74,6 @@ bool duplikatEntriBudget(
   if (akhir.luasBangunan != baru.luasBangunan) return false;
   if (akhir.jumlahKamar != baru.jumlahKamar) return false;
   if (akhir.jumlahKamarMandi != baru.jumlahKamarMandi) return false;
-  if (akhir.usiaBangunan != baru.usiaBangunan) return false;
   if (akhir.estimasiHarga != baru.estimasiHarga) return false;
   final acuan = sekarang ?? baru.createdAt;
   final jarak = acuan.difference(akhir.createdAt).abs();

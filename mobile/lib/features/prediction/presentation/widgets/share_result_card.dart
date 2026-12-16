@@ -101,7 +101,6 @@ class ShareResultCard extends StatelessWidget {
                   label: 'Kamar mandi',
                   value: '${p.jumlahKamarMandi}',
                 ),
-                _DetailRow(label: 'Kondisi', value: p.kondisi),
                 _DetailRow(
                   label: 'Lokasi',
                   value: predictionLocationLabel(p),

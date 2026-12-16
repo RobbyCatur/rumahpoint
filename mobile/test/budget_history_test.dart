@@ -16,14 +16,12 @@ BudgetSpecification _spek({
   double luasM2 = 100,
   int kamar = 5,
   int kamarMandi = 3,
-  int usia = 0,
 }) {
   return BudgetSpecification(
     luasM2: luasM2,
     luasBangunan: 80,
     jumlahKamar: kamar,
     jumlahKamarMandi: kamarMandi,
-    usiaBangunan: usia,
   );
 }
 
@@ -91,8 +89,6 @@ class _FakePredictionRepository implements PredictionRepository {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
-    required String kondisi,
     required String lokasi,
     required String provinsi,
     required bool lokasiDidukung,
@@ -122,7 +118,6 @@ class _FakeBudgetRepository implements BudgetRepository {
     double? luasBangunan,
     int? jumlahKamar,
     int? jumlahKamarMandi,
-    int? usiaBangunan,
   }) async => (result: failure == null ? _hasil : null, failure: failure);
 }
 
@@ -180,7 +175,7 @@ void main() {
           harga: 1081900000,
           budget: 500000000,
           posisi: 'di_atas',
-          spesifikasi: _spek(luasM2: 100, kamar: 5, kamarMandi: 3, usia: 0),
+          spesifikasi: _spek(luasM2: 100, kamar: 5, kamarMandi: 3),
         ),
       );
       final entri = predictionDariBudget(hasil, sekarang: waktu)!;
@@ -194,27 +189,10 @@ void main() {
       expect(entri.lokasiDidukung, isTrue);
       expect(entri.luasM2, 100);
       expect(entri.jumlahKamar, 5);
-      expect(entri.kondisi, 'Baru');
       expect(entri.estimasiHarga, 1081900000);
       expect(entri.kategori, 'Mahal');
       expect(entri.rentangBawah, isEmpty);
       expect(entri.createdAt, waktu);
-    });
-
-    test('usia bangunan > 0 menjadi kondisi Bekas', () {
-      final entri = predictionDariBudget(
-        _hasil(
-          mode: 'tepat',
-          prediksi: _opsi(
-            harga: 500000000,
-            budget: 500000000,
-            posisi: 'sesuai',
-            spesifikasi: _spek(usia: 12),
-          ),
-        ),
-      )!;
-      expect(entri.kondisi, 'Bekas');
-      expect(entri.usiaBangunan, 12);
     });
 
     test('cukup_data kota terbawa sebagai lokasiDidukung', () {
@@ -268,8 +246,6 @@ void main() {
         luasBangunan: awal.luasBangunan,
         jumlahKamar: awal.jumlahKamar,
         jumlahKamarMandi: awal.jumlahKamarMandi,
-        usiaBangunan: awal.usiaBangunan,
-        kondisi: awal.kondisi,
         lokasi: awal.lokasi,
         provinsi: awal.provinsi,
         lokasiDidukung: awal.lokasiDidukung,

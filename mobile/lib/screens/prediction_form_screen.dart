@@ -11,9 +11,6 @@ import '../features/prediction/presentation/widgets/wilayah_field.dart';
 import '../features/user/presentation/providers/user_providers.dart';
 import '../theme.dart';
 
-/// Usia bangunan yang dikirim ke model untuk tiap pilihan kondisi.
-const kondisiUsia = {'Baru': 0, 'Bekas': 10};
-
 class PredictionFormScreen extends ConsumerStatefulWidget {
   const PredictionFormScreen({super.key});
 
@@ -29,7 +26,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
   double _luasBangunan = 98;
   int _kamar = 3;
   int _kamarMandi = 2;
-  String _kondisi = 'Baru';
 
   @override
   void initState() {
@@ -46,8 +42,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
         _luasBangunan = _clampDouble(d['lb'], 20, 500, _luasBangunan);
         _kamar = _clampInt(d['kamar'], 1, 10, _kamar);
         _kamarMandi = _clampInt(d['kamarMandi'], 1, 10, _kamarMandi);
-        final kondisi = d['kondisi']?.toString();
-        if (kondisiUsia.containsKey(kondisi)) _kondisi = kondisi!;
       });
     }
     await _isiWilayahDefault();
@@ -97,7 +91,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
       'lb': _luasBangunan,
       'kamar': _kamar,
       'kamarMandi': _kamarMandi,
-      'kondisi': _kondisi,
     });
   }
 
@@ -118,8 +111,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
       luasBangunan: _luasBangunan,
       jumlahKamar: _kamar,
       jumlahKamarMandi: _kamarMandi,
-      usiaBangunan: kondisiUsia[_kondisi]!,
-      kondisi: _kondisi,
       lokasi: w.nama,
       provinsi: w.provinsi,
       lokasiDidukung: w.didukung,
@@ -226,37 +217,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
                   ),
                 ],
               ),
-            ),
-            const SectionHeader(
-              title: 'Kondisi bangunan',
-              subtitle: 'Pilih yang paling mendekati keadaan rumah.',
-              topSpace: AppSpace.xl,
-            ),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'Baru',
-                  icon: Icon(Icons.auto_awesome_outlined, size: 17),
-                  label: Text('Baru'),
-                ),
-                ButtonSegment(
-                  value: 'Bekas',
-                  icon: Icon(Icons.home_outlined, size: 17),
-                  label: Text('Bekas'),
-                ),
-              ],
-              selected: {_kondisi},
-              onSelectionChanged: (selection) =>
-                  _update(() => _kondisi = selection.first),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _kondisi == 'Baru'
-                  ? 'Rumah baru atau belum pernah dihuni.'
-                  : 'Rumah yang sudah pernah dihuni.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
             ),
             if (state.error != null) ...[
               const SizedBox(height: 18),

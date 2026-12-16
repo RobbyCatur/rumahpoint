@@ -36,6 +36,11 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
     expect(find.text('Prediksi harga rumah'), findsOneWidget);
+    expect(
+      find.textContaining('luas tanah, luas bangunan, jumlah kamar, dan lokasi'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('kondisi'), findsNothing);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
