@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -402,6 +403,41 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       });
       expect(containerBaru.read(gpsPriorityProvider), isTrue);
+    },
+  );
+
+  testWidgets(
+    'ContactUsScreen menampilkan alamat web proyek dan menyalin ke clipboard',
+    (tester) async {
+      useTallSurface(tester);
+      String? copiedText;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map<dynamic, dynamic>)['text']
+              ?.toString();
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(theme: buildAppTheme(), home: const ContactUsScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Situs web proyek'), findsOneWidget);
+      expect(find.text('https://rumahpoint.soraven.web.id'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Salin alamat web'), 250);
+      await tester.tap(find.text('Salin alamat web'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alamat web disalin.'), findsOneWidget);
+      expect(copiedText, 'https://rumahpoint.soraven.web.id');
     },
   );
 }

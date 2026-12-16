@@ -8,7 +8,7 @@ import '../../../../screens/report_issue_screen.dart';
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({super.key});
 
-  static const _repo = 'github.com/RobbyCatur/rumahpoint';
+  static const _webUrl = 'https://rumahpoint.soraven.web.id';
 
   @override
   Widget build(BuildContext context) {
@@ -68,9 +68,9 @@ class ContactUsScreen extends StatelessWidget {
             title: 'Kanal resmi',
             children: [
               AppMenuRow(
-                icon: Icons.code_rounded,
-                label: 'Repositori proyek',
-                description: _repo,
+                icon: Icons.language_rounded,
+                label: 'Situs web proyek',
+                description: _webUrl,
                 onTap: () => _salin(context),
               ),
               const AppMenuRow(
@@ -92,9 +92,9 @@ class ContactUsScreen extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Untuk laporan kendala, pertanyaan ketentuan, atau permintaan '
-            'terkait akun dan penghapusan data, buka repositori proyek dan '
-            'buat issue baru (sertakan langkah kejadian, versi aplikasi, dan '
-            'jenis perangkat), atau susun draf laporan lewat tombol di bawah.',
+            'terkait akun dan penghapusan data, kunjungi situs web Rumah Point '
+            'atau susun draf laporan lewat tombol di bawah (sertakan langkah '
+            'kejadian, versi aplikasi, dan jenis perangkat).',
             style: TextStyle(fontSize: 13, height: 1.6, color: tone.textMuted),
           ),
           const SizedBox(height: 14),
@@ -108,7 +108,7 @@ class ContactUsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           AppButton(
-            label: 'Salin alamat repositori',
+            label: 'Salin alamat web',
             icon: Icons.copy_rounded,
             variant: AppButtonVariant.outline,
             onPressed: () => _salin(context),
@@ -119,9 +119,9 @@ class ContactUsScreen extends StatelessWidget {
   }
 
   Future<void> _salin(BuildContext context) async {
-    await Clipboard.setData(const ClipboardData(text: _repo));
+    await Clipboard.setData(const ClipboardData(text: _webUrl));
     if (context.mounted) {
-      showAppSnackBar(context, 'Alamat repositori disalin.');
+      showAppSnackBar(context, 'Alamat web disalin.');
     }
   }
 }
