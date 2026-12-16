@@ -149,7 +149,6 @@ void main() {
             'luas_bangunan': 80.0,
             'jumlah_kamar': 3,
             'jumlah_kamar_mandi': 2,
-            'usia_bangunan': 10,
           });
           return ResponseBody.fromString(
             jsonEncode({
@@ -189,7 +188,6 @@ void main() {
         luasBangunan: 80,
         jumlahKamar: 3,
         jumlahKamarMandi: 2,
-        usiaBangunan: 10,
       );
 
       expect(response.failure, isNull);

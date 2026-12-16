@@ -16,8 +16,6 @@ Prediction _prediction({
     luasBangunan: 98,
     jumlahKamar: 3,
     jumlahKamarMandi: 2,
-    usiaBangunan: 10,
-    kondisi: 'Bekas',
     lokasi: lokasi,
     provinsi: provinsi,
     lokasiDidukung: true,

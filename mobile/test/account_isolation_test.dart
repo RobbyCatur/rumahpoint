@@ -21,8 +21,6 @@ PredictionModel sample() => PredictionModel(
   luasBangunan: 80,
   jumlahKamar: 3,
   jumlahKamarMandi: 2,
-  usiaBangunan: 0,
-  kondisi: 'Baru',
   lokasi: 'Bekasi',
   provinsi: 'Jawa Barat',
   lokasiDidukung: true,
@@ -60,6 +58,22 @@ class DelayedRemote extends PredictionRemoteDatasource {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test(
+    'Cache riwayat lama tetap terbaca tanpa menyimpan kondisi atau usia',
+    () async {
+      final legacy = sample().toMap()
+        ..['usiaBangunan'] = 10
+        ..['kondisi'] = 'Bekas';
+
+      final restored = PredictionModel.fromMap(legacy);
+      final serialized = restored.toMap();
+
+      expect(serialized.containsKey('usiaBangunan'), isFalse);
+      expect(serialized.containsKey('kondisi'), isFalse);
+    },
+  );
+
   test('Cache A dan B terpisah, menghapus B tidak memengaruhi A', () async {
     final a = repo('id:1'), b = repo('id:2');
     const photoA = UserRepositoryImpl(accountScope: 'id:1');
@@ -192,8 +206,6 @@ void main() {
         luasBangunan: 80,
         jumlahKamar: 3,
         jumlahKamarMandi: 2,
-        usiaBangunan: 0,
-        kondisi: 'Baru',
         lokasi: 'Bekasi',
         provinsi: 'Jawa Barat',
         lokasiDidukung: true,

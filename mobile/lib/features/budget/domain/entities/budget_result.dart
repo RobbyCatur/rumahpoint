@@ -5,14 +5,12 @@ class BudgetSpecification {
     required this.luasBangunan,
     required this.jumlahKamar,
     required this.jumlahKamarMandi,
-    required this.usiaBangunan,
   });
 
   final double luasM2;
   final double luasBangunan;
   final int jumlahKamar;
   final int jumlahKamarMandi;
-  final int usiaBangunan;
 }
 
 class BudgetPrediction {

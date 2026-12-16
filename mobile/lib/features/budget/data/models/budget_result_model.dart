@@ -58,7 +58,6 @@ class BudgetResultModel {
         jumlahKamar: (spesifikasi['jumlah_kamar'] as num?)?.toInt() ?? 0,
         jumlahKamarMandi:
             (spesifikasi['jumlah_kamar_mandi'] as num?)?.toInt() ?? 0,
-        usiaBangunan: (spesifikasi['usia_bangunan'] as num?)?.toInt() ?? 0,
       ),
     );
   }
