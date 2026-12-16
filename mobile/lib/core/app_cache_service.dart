@@ -25,6 +25,9 @@ class AppCacheService {
     'rp_profile_photo',
     'rp_preferensi_wilayah',
     'rp_theme_mode',
+    'rp_tutorial_v1_beranda',
+    'rp_tutorial_v1_riwayat',
+    'rp_tutorial_v1_profil',
   ];
 
   /// Bersihkan cache gambar memori, cache wilayah, draf lokal akun aktif,

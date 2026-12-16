@@ -20,6 +20,9 @@ Map<String, Object> _seedPrefs() => <String, Object>{
   'rp_profile_photo': 'legacy-photo',
   'rp_preferensi_wilayah': '{"nama":"Bekasi","provinsi":"Jawa Barat"}',
   'rp_theme_mode': true,
+  'rp_tutorial_v1_beranda': true,
+  'rp_tutorial_v1_riwayat': true,
+  'rp_tutorial_v1_profil': true,
   // Data yang wajib tetap utuh untuk akun aktif.
   'rp_history_account_id:1': ['history-1'],
   'rp_sync_ops_account_id:1': ['op-1'],
@@ -29,6 +32,8 @@ Map<String, Object> _seedPrefs() => <String, Object>{
   'rp_theme_mode_v2': 'dark',
   'rp_gps_priority': true,
   'rp_tutorial_v2_beranda': true,
+  'rp_tutorial_v2_riwayat': true,
+  'rp_tutorial_v2_profil': true,
   // Data milik akun lain juga wajib tetap utuh.
   'rp_draft_account_id:2': '{"lt":200}',
   'rp_history_account_id:2': ['history-2'],
@@ -115,6 +120,9 @@ void main() {
         'rp_profile_photo',
         'rp_preferensi_wilayah',
         'rp_theme_mode',
+        'rp_tutorial_v1_beranda',
+        'rp_tutorial_v1_riwayat',
+        'rp_tutorial_v1_profil',
       ]) {
         expect(prefs.containsKey(legacy), isFalse, reason: legacy);
       }
@@ -131,6 +139,8 @@ void main() {
       expect(prefs.getString('rp_theme_mode_v2'), 'dark');
       expect(prefs.getBool('rp_gps_priority'), isTrue);
       expect(prefs.getBool('rp_tutorial_v2_beranda'), isTrue);
+      expect(prefs.getBool('rp_tutorial_v2_riwayat'), isTrue);
+      expect(prefs.getBool('rp_tutorial_v2_profil'), isTrue);
       expect(prefs.getString('rp_draft_account_id:2'), '{"lt":200}');
       expect(prefs.getStringList('rp_history_account_id:2'), ['history-2']);
     },
@@ -156,7 +166,7 @@ void main() {
       expect(find.text('Penyimpanan'), findsOneWidget);
       expect(find.text('Hapus cache'), findsOneWidget);
       expect(
-        find.text('Bersihkan cache memori dan draf formulir lokal'),
+        find.text('Bersihkan data sementara dan isian formulir belum dihitung'),
         findsOneWidget,
       );
 
@@ -165,7 +175,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Hapus cache?'), findsOneWidget);
       expect(
-        find.textContaining('Sesi masuk, riwayat, dan pengaturan akun tetap aman.'),
+        find.text(
+          'Data sementara gambar, wilayah, dan isian formulir yang belum '
+          'dihitung akan dibersihkan. Sesi masuk, riwayat, dan pengaturan akun '
+          'tetap aman.',
+        ),
         findsOneWidget,
       );
 
@@ -178,6 +192,9 @@ void main() {
       expect(prefsAfterCancel.containsKey('rp_draft_account_id:1'), isTrue);
       expect(prefsAfterCancel.containsKey('rp_draft'), isTrue);
       expect(prefsAfterCancel.containsKey('rp_history'), isTrue);
+      expect(prefsAfterCancel.containsKey('rp_tutorial_v1_beranda'), isTrue);
+      expect(prefsAfterCancel.containsKey('rp_tutorial_v1_riwayat'), isTrue);
+      expect(prefsAfterCancel.containsKey('rp_tutorial_v1_profil'), isTrue);
 
       // 2. Ketuk Hapus cache lalu Hapus -> cache bersih & snackbar tampil.
       await tester.tap(find.text('Hapus cache'));
@@ -194,8 +211,14 @@ void main() {
       expect(prefsAfterConfirm.containsKey('rp_profile_photo'), isFalse);
       expect(prefsAfterConfirm.containsKey('rp_preferensi_wilayah'), isFalse);
       expect(prefsAfterConfirm.containsKey('rp_theme_mode'), isFalse);
+      expect(prefsAfterConfirm.containsKey('rp_tutorial_v1_beranda'), isFalse);
+      expect(prefsAfterConfirm.containsKey('rp_tutorial_v1_riwayat'), isFalse);
+      expect(prefsAfterConfirm.containsKey('rp_tutorial_v1_profil'), isFalse);
 
       expect(prefsAfterConfirm.getBool('rp_gps_priority'), isTrue);
+      expect(prefsAfterConfirm.getBool('rp_tutorial_v2_beranda'), isTrue);
+      expect(prefsAfterConfirm.getBool('rp_tutorial_v2_riwayat'), isTrue);
+      expect(prefsAfterConfirm.getBool('rp_tutorial_v2_profil'), isTrue);
       expect(
         prefsAfterConfirm.getStringList('rp_history_account_id:1'),
         ['history-1'],

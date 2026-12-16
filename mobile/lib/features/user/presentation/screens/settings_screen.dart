@@ -24,8 +24,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus cache?'),
         content: const Text(
-          'Cache gambar, data sementara wilayah, dan draf formulir lokal akan '
-          'dibersihkan. Sesi masuk, riwayat, dan pengaturan akun tetap aman.',
+          'Data sementara gambar, wilayah, dan isian formulir yang belum '
+          'dihitung akan dibersihkan. Sesi masuk, riwayat, dan pengaturan akun '
+          'tetap aman.',
         ),
         actions: [
           TextButton(
@@ -178,7 +179,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               AppMenuRow(
                 icon: Icons.cleaning_services_outlined,
                 label: 'Hapus cache',
-                description: 'Bersihkan cache memori dan draf formulir lokal',
+                description:
+                    'Bersihkan data sementara dan isian formulir belum dihitung',
                 onTap: _confirmClearCache,
               ),
             ],

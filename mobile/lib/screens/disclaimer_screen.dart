@@ -10,7 +10,7 @@ class DisclaimerScreen extends StatelessWidget {
     (
       title: 'Tentang Perkiraan Harga',
       body:
-          'RumahPoint menggunakan pola dari 64.483 data properti di 403 kabupaten atau kota Indonesia '
+          'RumahPoint menggunakan pola dari puluhan ribu data properti di berbagai kabupaten dan kota di Indonesia '
           'untuk menghitung perkiraan harga. Tingkat ketepatan berbeda-beda menurut wilayah. '
           'Hasil dapat meleset karena faktor seperti akses jalan, renovasi, dan karakteristik lokal '
           'lainnya mungkin tidak tercakup sepenuhnya dalam data. Wilayah dengan data historis yang terbatas '
@@ -19,7 +19,7 @@ class DisclaimerScreen extends StatelessWidget {
     (
       title: 'Keterbatasan Geografis',
       body:
-          'Data historis tersebar di 403 kabupaten atau kota dan tidak merata. '
+          'Data historis tersebar di berbagai kabupaten dan kota secara tidak merata. '
           'Wilayah dengan data terbatas ditandai dengan peringatan saat hasil ditampilkan. '
           'Perkiraan untuk wilayah yang sangat berbeda dari data tersedia dapat kurang sesuai '
           'dengan harga pasar.',
@@ -28,7 +28,7 @@ class DisclaimerScreen extends StatelessWidget {
       title: 'Dinamika Pasar Properti',
       body:
           'Harga properti bersifat sangat dinamis dan dipengaruhi kondisi ekonomi makro, '
-          'kebijakan pemerintah (BI Rate, subsidi KPR), sentiment pasar, dan faktor musiman. '
+          'kebijakan pemerintah (BI Rate, subsidi KPR), sentimen pasar, dan faktor musiman. '
           'RumahPoint menggunakan data harga yang sudah ada dan tidak memprediksi pergerakan harga di masa depan.',
     ),
     (

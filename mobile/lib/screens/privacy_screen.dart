@@ -12,7 +12,7 @@ class PrivacyScreen extends StatelessWidget {
       title: 'Data yang Kami Kumpulkan',
       items: [
         'Nama, alamat email, dan kode verifikasi saat Anda mendaftar atau mengatur ulang sandi, serta informasi akun Google saat Anda masuk dengan Google.',
-        'Data properti yang Anda masukkan (luas, jumlah kamar, kondisi, lokasi, atau budget) dan hasil estimasinya.',
+        'Data properti yang Anda masukkan (luas, jumlah kamar, lokasi, atau budget) dan hasil estimasinya.',
         'Lokasi perkiraan perangkat (opsional, dengan izin Anda) untuk membantu memilih kabupaten atau kota pada formulir.',
         'Foto profil yang Anda pilih dari galeri atau kamera (opsional), serta daftar perangkat yang masuk ke akun Anda untuk menjaga keamanan.',
       ],
