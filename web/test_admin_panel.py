@@ -836,12 +836,21 @@ def test_riwayat_filter_jenis_prediksi_dan_budget(client):
     # Penanda budget hanya muncul untuk baris dari fitur rekomendasi (teks
     # "Dari budget" juga ada sebagai opsi dropdown filter, jadi hitung badge-nya).
     assert html.count('>Dari budget</span>') == 1
-    assert "Budget Rp 500,00 jt" in html
+    # Di mode default, nominal budget bukan kolom mandiri (hanya badge).
+    assert "Budget Rp 500,00 jt" not in html
 
     rows_budget = parse_data_table_rows(
         client.get("/admin/riwayat?jenis=budget").get_data(as_text=True)
     )
     assert len(rows_budget) == 1 and "Dari budget" in rows_budget[0][3]
+    # Di halaman budget, kolom "Budget" (nominal input) tampil sebagai kolom
+    # mandiri dengan format rupiah penuh, dan spesifikasi diberi label
+    # "Properti Rekomendasi".
+    html_budget = client.get("/admin/riwayat?jenis=budget").get_data(as_text=True)
+    assert ">Budget<" in html_budget and "Rp 500.000.000" in html_budget
+    assert "Properti Rekomendasi" in html_budget
+    # Nominal budget TIDAK lagi jadi sub-label di kolom estimasi.
+    assert "cell-sub\">Budget Rp" not in html_budget
 
     rows_prediksi = parse_data_table_rows(
         client.get("/admin/riwayat?jenis=prediksi").get_data(as_text=True)

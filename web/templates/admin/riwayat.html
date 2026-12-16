@@ -176,7 +176,8 @@
           <th>Waktu</th>
           <th>Pengguna</th>
           <th>Lokasi</th>
-          <th>Spesifikasi</th>
+          <th>{% if filters.jenis == 'budget' %}Properti Rekomendasi{% else %}Spesifikasi{% endif %}</th>
+          {% if filters.jenis == 'budget' %}<th class="num">Budget</th>{% endif %}
           <th class="num">Estimasi Harga</th>
           <th>Kategori</th>
           <th class="num">Keyakinan</th>
@@ -220,11 +221,17 @@
               {%- endif -%}
             </span>
           </td>
+          {% if filters.jenis == 'budget' %}
+          <td class="num">
+            {% if r.budget is not none %}
+            <strong>{{ r.budget|rupiah }}</strong>
+            {% else %}
+            &mdash;
+            {% endif %}
+          </td>
+          {% endif %}
           <td class="num">
             <strong>{{ r.estimasi_harga|rupiah }}</strong>
-            {% if r.budget is not none %}
-            <span class="cell-sub">Budget {{ r.budget|rupiah_pendek }}</span>
-            {% endif %}
             {% if r.rentang_bawah is not none and r.rentang_atas is not none %}
             <span class="cell-sub">{{ r.rentang_bawah|rupiah_pendek }} &ndash; {{ r.rentang_atas|rupiah_pendek }}</span>
             {% elif r.rentang_bawah is not none %}
