@@ -38,7 +38,7 @@ const tutorialContent = <TutorialPage, List<TutorialStep>>{
       title: 'Prediksi harga rumah',
       message:
           'Punya rumah incaran? Isi luas tanah, luas bangunan, jumlah kamar, '
-          'kondisi, dan lokasi untuk melihat estimasi harganya.',
+          'dan lokasi untuk melihat estimasi harganya.',
       target: TutorialTarget.kartuPrediksi,
     ),
     TutorialStep(
