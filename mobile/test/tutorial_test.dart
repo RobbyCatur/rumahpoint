@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
     expect(find.text('Cari rumah dari budget'), findsOneWidget);
-    expect(find.textContaining('budget dan lokasi'), findsOneWidget);
+    expect(find.textContaining('isi budget dan lokasi'), findsOneWidget);
     expect(find.textContaining('kondisi'), findsNothing);
 
     await tester.tap(find.text('Lanjut'));
@@ -99,7 +99,7 @@ void main() {
     // panduan juga harus ikut berpusat, bukan menempel ke teks (teksnya rata
     // kiri di dalam kartu).
     final layar = MediaQuery.of(
-      tester.element(find.text('Cari rumah dari budget')),
+      tester.element(find.text('Prediksi harga rumah')),
     ).size;
     expect(judulKartu.center.dx, closeTo(layar.width / 2, 8));
   });
