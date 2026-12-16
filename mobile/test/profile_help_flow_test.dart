@@ -80,6 +80,19 @@ void main() {
         find.textContaining('Panduan aplikasi', skipOffstage: false),
         findsNothing,
       );
+      expect(
+        find.textContaining('Kelompok 5', skipOffstage: false),
+        findsNothing,
+      );
+
+      final sumberFaq = find.text('Dari mana sumber data properti di RumahPoint?');
+      expect(sumberFaq, findsOneWidget);
+      await tester.tap(sumberFaq);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('rumahpoint.soraven.web.id/dokumentasi'),
+        findsOneWidget,
+      );
 
       final faqItem = find.text(
         'Bagaimana cara membuat akun atau masuk ke RumahPoint?',
@@ -90,6 +103,14 @@ void main() {
       expect(
         find.textContaining('kode verifikasi 6 digit'),
         findsOneWidget,
+      );
+
+      final footerFaq = find.text('RumahPoint v1.0.1 © 2026 PBL TI Polinema');
+      await tester.scrollUntilVisible(footerFaq, 250);
+      expect(footerFaq, findsOneWidget);
+      expect(
+        find.textContaining('Kelompok 5', skipOffstage: false),
+        findsNothing,
       );
 
       await tester.pageBack();
