@@ -1995,11 +1995,10 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
     @login_required
     def riwayat_list():
         data = _kumpulkan_data_riwayat(deps, request.args)
-        return render_template(
-            "admin/riwayat.html",
-            active_menu="riwayat",
-            **data,
+        data["active_menu"] = (
+            "riwayat-budget" if data["filters"]["jenis"] == "budget" else "riwayat"
         )
+        return render_template("admin/riwayat.html", **data)
 
     @bp.get("/admin/properti")
     @login_required

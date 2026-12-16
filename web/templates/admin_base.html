@@ -53,6 +53,14 @@
           <span>Riwayat prediksi</span>
         </a>
 
+        <a class="sidebar-link{% if active_menu == 'riwayat-budget' %} is-active{% endif %}" href="{{ url_for('admin_panel.riwayat_list', jenis='budget') }}"{% if active_menu == 'riwayat-budget' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20"></path>
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+          </svg>
+          <span>Riwayat budget</span>
+        </a>
+
         <a class="sidebar-link{% if active_menu == 'pengguna' %} is-active{% endif %}" href="{{ url_for('admin_panel.pengguna_list') }}"{% if active_menu == 'pengguna' %} aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
