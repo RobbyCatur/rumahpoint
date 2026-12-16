@@ -28,7 +28,10 @@ ASSET = os.path.join(BASE, "..", "mobile", "assets", "data", "wilayah.json")
 OUT_DIR = os.path.join(BASE, "..", "cloud_ml", "model")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-NUM_FEATURES = ["luas_m2", "luas_bangunan", "jumlah_kamar", "jumlah_kamar_mandi", "usia_bangunan"]
+# Usia bangunan SENGAJA tidak dipakai: uji fitur (docs/perbandingan_output/age_feature_test.json,
+# 17 Nov 2026) menunjukkan R2 tidak berubah dan MAE justru naik saat fitur itu ditambahkan.
+# Kolomnya tetap ada di DB/CSV sebagai data historis, tetapi bukan fitur model.
+NUM_FEATURES = ["luas_m2", "luas_bangunan", "jumlah_kamar", "jumlah_kamar_mandi"]
 CAT_FEATURES = ["lokasi"]
 TARGET_REG = "log_harga"
 TARGET_CLF = "kategori_harga"
@@ -135,7 +138,7 @@ def load_and_clean():
         print(f"[ekor] buang {buang} baris tidak masuk akal "
               f"(luas tanah < {MIN_LUAS_TANAH} m2 atau harga > Rp {MAKS_HARGA_PER_M2:,.0f}/m2)")
     df = df[akal].copy()
-    # imputasi median untuk numerik yang boleh kosong (mis. luas_bangunan/usia)
+    # imputasi median untuk numerik yang boleh kosong (mis. luas_bangunan)
     medians = {}
     for col in NUM_FEATURES:
         if col not in df.columns:

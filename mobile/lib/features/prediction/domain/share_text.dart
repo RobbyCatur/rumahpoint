@@ -32,8 +32,7 @@ String shareCaption(Prediction p) {
     '',
     'Luas tanah ${formatLuas(p.luasM2)} m² · '
         'Bangunan ${formatLuas(p.luasBangunan)} m²',
-    '${p.jumlahKamar} kamar tidur · ${p.jumlahKamarMandi} kamar mandi · '
-        '${p.kondisi}',
+    '${p.jumlahKamar} kamar tidur · ${p.jumlahKamarMandi} kamar mandi',
     '',
     'Perkiraan dari data historis, bukan penilaian resmi.',
     'rumahpoint.soraven.web.id',

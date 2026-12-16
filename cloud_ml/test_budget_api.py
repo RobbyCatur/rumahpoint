@@ -36,7 +36,7 @@ def api(monkeypatch):
     monkeypatch.setattr(module, "PROFIL_KOTA", {"Bekasi": {
         "provinsi": "Jawa Barat", "model_lokasi": "Bekasi", "n": 200,
         "median_luas_m2": 120, "median_luas_bangunan": 80,
-        "median_kamar": 3, "median_kamar_mandi": 2, "median_usia": 0,
+        "median_kamar": 3, "median_kamar_mandi": 2,
     }})
     monkeypatch.setattr(module, "CAKUPAN", {"Bekasi": 200})
     return module
@@ -50,13 +50,13 @@ def post(api, **values):
 
 def test_optional_specs_are_preserved_without_clamping(api):
     response = post(api, luas_m2=750.25, luas_bangunan=650.75,
-                    jumlah_kamar=12, jumlah_kamar_mandi=11, usia_bangunan=0)
+                    jumlah_kamar=12, jumlah_kamar_mandi=11)
     assert response.status_code == 200
     result = response.get_json()
     assert result["mode"] == "tepat"
     assert result["prediksi"]["spesifikasi"] == {
         "luas_m2": 750.25, "luas_bangunan": 650.75,
-        "jumlah_kamar": 12, "jumlah_kamar_mandi": 11, "usia_bangunan": 0,
+        "jumlah_kamar": 12, "jumlah_kamar_mandi": 11,
     }
 
 
@@ -65,7 +65,7 @@ def test_partial_specs_use_city_medians_and_price_independent_of_budget(api):
     second = post(api, budget=900_000_000, jumlah_kamar=5).get_json()["prediksi"]
     assert first["spesifikasi"] == second["spesifikasi"] == {
         "luas_m2": 120, "luas_bangunan": 80,
-        "jumlah_kamar": 5, "jumlah_kamar_mandi": 2, "usia_bangunan": 0,
+        "jumlah_kamar": 5, "jumlah_kamar_mandi": 2,
     }
     assert first["estimasi_harga_rupiah"] == second["estimasi_harga_rupiah"]
     assert first["posisi"] == "di_atas"
@@ -97,7 +97,6 @@ def test_difference_uses_returned_estimate_and_shows_even_small_gap(
     ("luas_bangunan", "inf"), ("luas_bangunan", 0),
     ("jumlah_kamar", 2.5), ("jumlah_kamar", 0),
     ("jumlah_kamar_mandi", True), ("jumlah_kamar_mandi", "NaN"),
-    ("usia_bangunan", -1), ("usia_bangunan", 0.5),
 ])
 def test_invalid_inputs_are_rejected_as_400(api, field, value):
     response = post(api, **{field: value})
@@ -150,10 +149,17 @@ def test_unknown_city_returns_coverage_warning(api):
     assert result["profil"]["n"] == 0
 
 
+def test_usia_bangunan_diabaikan(api):
+    """Field lama tetap diterima tetapi bukan bagian kontrak lagi."""
+    result = post(api, usia_bangunan=-1, jumlah_kamar=2).get_json()
+    assert result["mode"] == "tepat"
+    assert "usia_bangunan" not in result["prediksi"]["spesifikasi"]
+
+
 def test_existing_prediction_endpoint_keeps_response_contract(api):
     response = api.app.test_client().post("/predict", json={
         "luas_m2": 100, "jumlah_kamar": 3, "jumlah_kamar_mandi": 2,
-        "usia_bangunan": 0, "lokasi": "Bekasi",
+        "lokasi": "Bekasi",
     })
     assert response.status_code == 200
     result = response.get_json()

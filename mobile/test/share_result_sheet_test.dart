@@ -24,8 +24,6 @@ class _FakeRepository implements PredictionRepository {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
-    required String kondisi,
     required String lokasi,
     required String provinsi,
     required bool lokasiDidukung,
@@ -92,8 +90,6 @@ final _prediksi = Prediction(
   luasBangunan: 98,
   jumlahKamar: 3,
   jumlahKamarMandi: 2,
-  usiaBangunan: 10,
-  kondisi: 'Bekas',
   lokasi: 'Jakarta Selatan',
   provinsi: 'DKI Jakarta',
   lokasiDidukung: true,
@@ -157,6 +153,8 @@ void main() {
     // Isi kartu yang ikut tertangkap sebagai gambar.
     expect(find.text('Estimasi Harga Properti'), findsOneWidget);
     expect(find.text('rumahpoint.soraven.web.id'), findsOneWidget);
+    expect(find.text('Kondisi'), findsNothing);
+    expect(find.text('Bekas'), findsNothing);
     expect(find.text('Simpan galeri'), findsOneWidget);
   });
 

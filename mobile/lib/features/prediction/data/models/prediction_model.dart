@@ -11,8 +11,6 @@ class PredictionModel extends Prediction {
     required super.luasBangunan,
     required super.jumlahKamar,
     required super.jumlahKamarMandi,
-    required super.usiaBangunan,
-    required super.kondisi,
     required super.lokasi,
     required super.provinsi,
     required super.lokasiDidukung,
@@ -28,12 +26,11 @@ class PredictionModel extends Prediction {
   });
 
   /// Dari respons `POST /predict` cloud ML + echo input yang dikirim.
-  /// [kondisi], [provinsi], dan [lokasiDidukung] berasal dari pilihan user
-  /// di form (server cloud tidak mengenal konsep-konsep ini).
+  /// [provinsi] dan [lokasiDidukung] berasal dari pilihan user di form
+  /// (server cloud tidak mengenal konsep-konsep ini).
   factory PredictionModel.fromApiJson(
     Map<String, dynamic> j,
     Map<String, dynamic> input, {
-    required String kondisi,
     required String provinsi,
     required bool lokasiDidukung,
   }) {
@@ -43,8 +40,6 @@ class PredictionModel extends Prediction {
       luasBangunan: (input['luas_bangunan'] as num? ?? 0).toDouble(),
       jumlahKamar: (input['jumlah_kamar'] as num).toInt(),
       jumlahKamarMandi: (input['jumlah_kamar_mandi'] as num).toInt(),
-      usiaBangunan: (input['usia_bangunan'] as num).toInt(),
-      kondisi: kondisi,
       lokasi: input['lokasi'].toString(),
       provinsi: provinsi,
       lokasiDidukung: lokasiDidukung,
@@ -60,52 +55,46 @@ class PredictionModel extends Prediction {
 
   /// Toleran terhadap cache lama yang belum punya field baru.
   factory PredictionModel.fromMap(Map<String, dynamic> m) => PredictionModel(
-        clientId: m['clientId']?.toString(),
-        luasM2: (m['luasM2'] as num).toDouble(),
-        luasBangunan: (m['luasBangunan'] as num? ?? 0).toDouble(),
-        jumlahKamar: (m['jumlahKamar'] as num).toInt(),
-        jumlahKamarMandi: (m['jumlahKamarMandi'] as num).toInt(),
-        usiaBangunan: (m['usiaBangunan'] as num).toInt(),
-        kondisi: (m['kondisi'] ??
-                ((m['usiaBangunan'] as num? ?? 0) == 0 ? 'Baru' : 'Bekas'))
-            .toString(),
-        lokasi: m['lokasi'].toString(),
-        provinsi: (m['provinsi'] ?? '').toString(),
-        lokasiDidukung: m['lokasiDidukung'] == true,
-        estimasiHarga: (m['estimasiHarga'] as num).toInt(),
-        estimasiString: m['estimasiString'].toString(),
-        rentangBawah: (m['rentangBawah'] ?? '').toString(),
-        rentangAtas: (m['rentangAtas'] ?? '').toString(),
-        kategori: m['kategori'].toString(),
-        confidence: (m['confidence'] as num).toDouble(),
-        createdAt: DateTime.parse(m['createdAt'].toString()),
-        sumber: _sumber(m['sumber']),
-        budget: (m['budget'] as num?)?.toInt(),
-      );
+    clientId: m['clientId']?.toString(),
+    luasM2: (m['luasM2'] as num).toDouble(),
+    luasBangunan: (m['luasBangunan'] as num? ?? 0).toDouble(),
+    jumlahKamar: (m['jumlahKamar'] as num).toInt(),
+    jumlahKamarMandi: (m['jumlahKamarMandi'] as num).toInt(),
+    lokasi: m['lokasi'].toString(),
+    provinsi: (m['provinsi'] ?? '').toString(),
+    lokasiDidukung: m['lokasiDidukung'] == true,
+    estimasiHarga: (m['estimasiHarga'] as num).toInt(),
+    estimasiString: m['estimasiString'].toString(),
+    rentangBawah: (m['rentangBawah'] ?? '').toString(),
+    rentangAtas: (m['rentangAtas'] ?? '').toString(),
+    kategori: m['kategori'].toString(),
+    confidence: (m['confidence'] as num).toDouble(),
+    createdAt: DateTime.parse(m['createdAt'].toString()),
+    sumber: _sumber(m['sumber']),
+    budget: (m['budget'] as num?)?.toInt(),
+  );
 
   /// Cache lama belum punya `sumber`; anggap entri prediksi.
   static String _sumber(Object? raw) =>
       raw?.toString() == 'budget' ? 'budget' : 'prediksi';
 
   Map<String, dynamic> toMap() => {
-        if (clientId != null) 'clientId': clientId,
-        'luasM2': luasM2,
-        'luasBangunan': luasBangunan,
-        'jumlahKamar': jumlahKamar,
-        'jumlahKamarMandi': jumlahKamarMandi,
-        'usiaBangunan': usiaBangunan,
-        'kondisi': kondisi,
-        'lokasi': lokasi,
-        'provinsi': provinsi,
-        'lokasiDidukung': lokasiDidukung,
-        'estimasiHarga': estimasiHarga,
-        'estimasiString': estimasiString,
-        'rentangBawah': rentangBawah,
-        'rentangAtas': rentangAtas,
-        'kategori': kategori,
-        'confidence': confidence,
-        'createdAt': createdAt.toIso8601String(),
-        'sumber': sumber,
-        if (budget != null) 'budget': budget,
-      };
+    if (clientId != null) 'clientId': clientId,
+    'luasM2': luasM2,
+    'luasBangunan': luasBangunan,
+    'jumlahKamar': jumlahKamar,
+    'jumlahKamarMandi': jumlahKamarMandi,
+    'lokasi': lokasi,
+    'provinsi': provinsi,
+    'lokasiDidukung': lokasiDidukung,
+    'estimasiHarga': estimasiHarga,
+    'estimasiString': estimasiString,
+    'rentangBawah': rentangBawah,
+    'rentangAtas': rentangAtas,
+    'kategori': kategori,
+    'confidence': confidence,
+    'createdAt': createdAt.toIso8601String(),
+    'sumber': sumber,
+    if (budget != null) 'budget': budget,
+  };
 }

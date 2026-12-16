@@ -19,7 +19,6 @@ class BudgetRepositoryImpl implements BudgetRepository {
     double? luasBangunan,
     int? jumlahKamar,
     int? jumlahKamarMandi,
-    int? usiaBangunan,
   }) async {
     try {
       final data = await _remote.recommend(
@@ -29,7 +28,6 @@ class BudgetRepositoryImpl implements BudgetRepository {
         luasBangunan: luasBangunan,
         jumlahKamar: jumlahKamar,
         jumlahKamarMandi: jumlahKamarMandi,
-        usiaBangunan: usiaBangunan,
       );
       return (result: BudgetResultModel.fromApiJson(data), failure: null);
     } on DioException catch (e) {

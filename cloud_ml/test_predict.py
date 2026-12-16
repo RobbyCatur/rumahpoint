@@ -38,7 +38,7 @@ MODEL_ASLI = os.path.join(AKAR, "cloud_ml", "model")
 MEDIAN_BANGUNAN_UJI = 63.0
 
 NUM_FEATURES = ["luas_m2", "luas_bangunan", "jumlah_kamar",
-                "jumlah_kamar_mandi", "usia_bangunan"]
+                "jumlah_kamar_mandi"]
 CAT_FEATURES = ["lokasi"]
 
 # Dua wilayah: satu di atas garis AMAN_MIN (100) dan satu di bawahnya.
@@ -58,7 +58,6 @@ def _buat_model_mini(direktori):
             "luas_bangunan": float(luas * 0.8),
             "jumlah_kamar": float(2 + i % 3),
             "jumlah_kamar_mandi": float(1 + i % 2),
-            "usia_bangunan": float(i % 10),
             "lokasi": "Kota Cukup" if i % 2 else "Kota Tipis",
             "log_harga": 8.5 + i * 0.02,
             "kategori_harga": "Mahal" if i % 2 else "Murah",
@@ -128,8 +127,7 @@ def client(cloud):
 def _masukan(**ubah):
     """Payload /predict yang sah; `ubah` menimpa kolom tertentu."""
     return {"luas_m2": 120, "luas_bangunan": 90, "jumlah_kamar": 3,
-            "jumlah_kamar_mandi": 2, "usia_bangunan": 5,
-            "lokasi": "Kota Cukup", **ubah}
+            "jumlah_kamar_mandi": 2, "lokasi": "Kota Cukup", **ubah}
 
 
 # --------------------------------------------------------------- pemuatan model
@@ -158,8 +156,15 @@ def test_field_hilang_ditolak(client):
     assert isi["error"] == "field hilang"
     # luas_bangunan sengaja TIDAK wajib: diimputasi median.
     assert "luas_bangunan" not in isi["missing"]
-    assert set(isi["missing"]) == {"jumlah_kamar", "jumlah_kamar_mandi",
-                                   "usia_bangunan", "lokasi"}
+    # usia_bangunan tidak lagi dipakai model (lihat age_feature_test.json).
+    assert set(isi["missing"]) == {"jumlah_kamar", "jumlah_kamar_mandi", "lokasi"}
+
+
+def test_usia_bangunan_tidak_lagi_dipakai(client):
+    """Field lama tetap boleh dikirim, tetapi diabaikan dan tidak diwajibkan."""
+    r = client.post("/predict", json=_masukan(usia_bangunan=99))
+    assert r.status_code == 200
+    assert "usia_bangunan" not in r.get_json()["input"]
 
 
 def test_field_kosong_string_dianggap_hilang(client):

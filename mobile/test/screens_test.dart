@@ -33,8 +33,6 @@ class _FakeRepository implements PredictionRepository {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
-    required String kondisi,
     required String lokasi,
     required String provinsi,
     required bool lokasiDidukung,
@@ -62,8 +60,6 @@ final _fake = Prediction(
   luasBangunan: 98,
   jumlahKamar: 3,
   jumlahKamarMandi: 2,
-  usiaBangunan: 10,
-  kondisi: 'Bekas',
   lokasi: 'Jakarta Selatan',
   provinsi: 'DKI Jakarta',
   lokasiDidukung: true,
@@ -118,6 +114,7 @@ void main() {
     expect(find.text('Tinggi · 95,2%'), findsOneWidget);
     expect(find.text('Di atas median'), findsOneWidget);
     expect(find.text('Jakarta Selatan, DKI Jakarta'), findsOneWidget);
+    expect(find.text('Kondisi'), findsNothing);
   });
 
   testWidgets('HistoryScreen menampilkan kartu riwayat dan filter', (
@@ -132,6 +129,7 @@ void main() {
     expect(find.text('Filter'), findsOneWidget);
     expect(find.text('120 m² · 3 KT · 2 KM'), findsOneWidget);
     expect(find.text('Mahal'), findsOneWidget);
+    expect(find.text('Kondisi'), findsNothing);
     expect(find.byTooltip('Bagikan hasil'), findsOneWidget);
     expect(find.text('September 2025'), findsOneWidget);
   });
@@ -144,8 +142,6 @@ void main() {
       luasBangunan: 45,
       jumlahKamar: 2,
       jumlahKamarMandi: 1,
-      usiaBangunan: 15,
-      kondisi: 'Bekas',
       lokasi: 'Bekasi',
       provinsi: 'Jawa Barat',
       lokasiDidukung: true,
