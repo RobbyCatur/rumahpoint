@@ -1422,6 +1422,124 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
 .quality-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--muted); }
 .quality-legend span { display: inline-flex; align-items: center; gap: 6px; }
 
+/* ---------- Impor CSV & visualisasi budget ---------- */
+
+.modal-card--wide { width: min(640px, 100%); }
+
+.field .check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.check-row input { margin: 3px 0 0; flex: none; accent-color: var(--amber-strong); }
+
+.budget-viz-grid { align-items: stretch; }
+
+.histogram { display: grid; gap: 6px; }
+
+.histogram-plot {
+  position: relative;
+  padding: 18px 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.histogram-bars { display: flex; align-items: flex-end; gap: 3px; height: 150px; }
+
+.histogram-col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.histogram-count {
+  min-height: 13px;
+  text-align: center;
+  color: var(--muted-soft);
+  font-size: 9.5px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.histogram-bar {
+  display: block;
+  width: 100%;
+  background: var(--chart-amber);
+  border-radius: 2px 2px 0 0;
+}
+
+.histogram-target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--ink);
+  pointer-events: none;
+}
+
+.histogram-target-label {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.histogram-target--right .histogram-target-label { left: auto; right: 4px; }
+
+.histogram-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stacked-seg--budget-bawah { background: var(--chart-teal); }
+.stacked-seg--budget-pas { background: var(--chart-amber); }
+.stacked-seg--budget-atas { background: var(--danger); }
+
+.legend-dot--budget-bawah { background: var(--chart-teal); }
+.legend-dot--budget-pas { background: var(--chart-amber); }
+.legend-dot--budget-atas { background: var(--danger); }
+
+.budget-usage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.budget-usage-heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 /* ---------- Responsif ---------- */
 
 @media (max-width: 1180px) {
@@ -1452,6 +1570,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
   .admin-main { margin-left: 0; }
   .topbar-toggle { display: inline-flex; }
   .security-grid { grid-template-columns: 1fr; }
+  .budget-usage-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {

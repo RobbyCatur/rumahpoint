@@ -5,6 +5,7 @@ Seluruh pengujian menggunakan SQLite sementara (`tmp_path`) dan monkeypatch
 `webapp.DB`; `database/properti.db` asli tidak pernah disentuh.
 """
 from html.parser import HTMLParser
+import io
 import os
 import re
 import sqlite3
@@ -265,6 +266,25 @@ def _parse_id_desimal(teks: str) -> float:
     return float(bersih)
 
 
+def unggah_impor_csv(client, csrf, isi, *, nama="data.csv", lewati=None, next_url="/admin/properti", ikuti=True):
+    """POST multipart ke `/admin/properti/impor`; `isi` boleh str atau bytes."""
+    if isinstance(isi, str):
+        isi = isi.encode("utf-8")
+    data = {
+        "_csrf_token": csrf,
+        "next": next_url,
+        "file": (io.BytesIO(isi), nama),
+    }
+    if lewati is not None:
+        data["lewati_duplikat"] = lewati
+    return client.post(
+        "/admin/properti/impor",
+        data=data,
+        content_type="multipart/form-data",
+        follow_redirects=ikuti,
+    )
+
+
 # ------------------------------------------------------------------ 1. Akses & Guard
 
 
@@ -278,11 +298,16 @@ def test_semua_rute_admin_redirect_login_saat_belum_masuk(client):
         "/admin/properti/tambah",
         "/admin/properti/1/ubah",
         "/admin/properti/1/hapus",
+        "/admin/properti/impor",
         "/admin/pengaturan/sandi",
     ):
         r = client.post(rute, follow_redirects=False)
         assert r.status_code == 302
         assert urlparse(r.headers["Location"]).path == "/admin/login"
+
+    r_template = client.get("/admin/properti/template.csv", follow_redirects=False)
+    assert r_template.status_code == 302
+    assert urlparse(r_template.headers["Location"]).path == "/admin/login"
 
 
 def test_halaman_login_standalone_dan_menolak_role_user(client):
@@ -363,6 +388,7 @@ def test_dashboard_kpi_dan_render_history_kosong_maupun_terisi(client):
     assert "1 sinyal berubah" in html_kosong
     assert "Belum ada tren bulanan" in html_kosong
     assert "Belum ada riwayat prediksi" in html_kosong
+    assert "Belum ada pencarian budget" in html_kosong
     assert '<svg\n          class="svg-column-chart"' not in html_kosong
     assert "svg-column-chart" not in html_kosong
 
@@ -515,17 +541,17 @@ def test_properti_filter_dan_paginasi_serta_clamping(client):
     rows_kat = parse_data_table_rows(
         client.get("/admin/properti?kota=Surabaya&kategori=Murah").get_data(as_text=True)
     )
-    assert len(rows_kat) == 9 and all(r[8] == "Murah" for r in rows_kat)
+    assert len(rows_kat) == 9 and all(r[7] == "Murah" for r in rows_kat)
 
     rows_manual = parse_data_table_rows(
         client.get("/admin/properti?sumber=manual-web").get_data(as_text=True)
     )
-    assert len(rows_manual) == 4 and all(r[9] == "manual-web" for r in rows_manual)
+    assert len(rows_manual) == 4 and all(r[8] == "manual-web" for r in rows_manual)
 
     r_bawaan = client.get("/admin/properti?sumber=bawaan&per_page=50")
     rows_bawaan = parse_data_table_rows(r_bawaan.get_data(as_text=True))
     assert len(rows_bawaan) == 26
-    assert all(r[9] != "manual-web" for r in rows_bawaan)
+    assert all(r[8] != "manual-web" for r in rows_bawaan)
 
 
 def test_properti_pencarian_budget_toleransi_dan_input_invalid(client):
@@ -918,8 +944,8 @@ def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, mon
     r = client.get("/admin/model")
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "0,5142" in html
-    assert "86,63%" in html
+    assert "0,5138" in html
+    assert "86,59%" in html
     assert "Matriks Konfusi" in html
 
     # Filter r2_negatif
@@ -1137,3 +1163,404 @@ def test_csrf_pengecualian_bearer_wajib_token_admin_aktif_saat_cookie_ada(client
     )
     assert r_ok_form.status_code == 302
     assert urlparse(r_ok_form.headers["Location"]).path == "/admin/properti"
+
+# ------------------------------------------------------------------ 6. Impor CSV
+
+def test_impor_csv_template_default_lewati_duplikat_dan_bom_titik_koma(client):
+    tambah_properti_db(
+        webapp.DB, kota="Surabaya", harga=300_000_000, kategori_harga="Mahal"
+    )
+    assert login_admin(client).status_code == 302
+    csrf = ambil_csrf(client, "/admin/properti")
+
+    # Template CSV: unduhan memuat header lengkap tanpa kolom usia.
+    r_tpl = client.get("/admin/properti/template.csv")
+    assert r_tpl.status_code == 200
+    assert "text/csv" in r_tpl.headers["Content-Type"]
+    assert "attachment" in r_tpl.headers["Content-Disposition"]
+    isi_tpl = r_tpl.get_data(as_text=True)
+    assert isi_tpl.startswith("\ufeff")
+    assert (
+        isi_tpl.lstrip("\ufeff").strip()
+        == "lokasi,luas_m2,luas_bangunan,jumlah_kamar,jumlah_kamar_mandi,harga,kategori_harga"
+    )
+
+    # BOM + pemisah titik koma + nama kota kapital/spasi + kolom usia diabaikan.
+    isi = (
+        "\ufefflokasi;luas_m2;luas_bangunan;jumlah_kamar;jumlah_kamar_mandi;"
+        "usia_bangunan;harga;kategori_harga\r\n"
+        " surabaya ;200;80;3;2;5;200000000;\r\n"
+        "SURABAYA;120;;4;3;2020;900000000;Mahal\r\n"
+    )
+    r1 = unggah_impor_csv(client, csrf, isi, lewati="1")
+    assert r1.status_code == 200
+    html1 = r1.get_data(as_text=True)
+    assert "Impor CSV berhasil: 2 baris ditambahkan." in html1
+    assert "Impor CSV berhasil" in html1
+
+    # Filter sumber baru `impor-csv` dan ringkasan jumlahnya.
+    r_filter = client.get("/admin/properti?sumber=impor-csv")
+    html_filter = r_filter.get_data(as_text=True)
+    rows_filter = parse_data_table_rows(html_filter)
+    assert len(rows_filter) == 2 and all(row[8] == "impor-csv" for row in rows_filter)
+    assert "Impor CSV panel web" in html_filter
+
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    total = con.execute("SELECT COUNT(*) c FROM properti").fetchone()["c"]
+    assert total == 3
+    impor = con.execute(
+        "SELECT * FROM properti WHERE sumber = 'impor-csv' ORDER BY id"
+    ).fetchall()
+    assert len(impor) == 2
+    assert impor[0]["lokasi"] == "Surabaya" and impor[0]["city_id"] is not None
+    assert impor[0]["luas_m2"] == 200.0 and impor[0]["luas_bangunan"] == 80.0
+    assert impor[0]["kategori_harga"] == "Murah"  # otomatis dari median kota
+    # Nilai usia di CSV diterima, tetapi tidak disimpan ke kolom database.
+    assert impor[0]["usia_bangunan"] is None
+    assert impor[1]["luas_bangunan"] is None
+    assert impor[1]["kategori_harga"] == "Mahal"  # override valid dipakai
+    assert impor[1]["usia_bangunan"] is None
+    con.close()
+
+    # Impor ulang dengan opsi "lewati duplikat" aktif -> semua dilewati.
+    r2 = unggah_impor_csv(client, csrf, isi, lewati="1")
+    assert "Semua 2 baris dilewati karena duplikat persis." in r2.get_data(as_text=True)
+    # Tanpa field `lewati_duplikat` pun default-nya tetap aktif (aman).
+    r3 = unggah_impor_csv(client, csrf, isi)
+    assert "dilewati karena duplikat persis" in r3.get_data(as_text=True)
+
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 3
+    # Bila pengguna melepas centang, baris yang sama boleh masuk lagi.
+    con.close()
+    r4 = unggah_impor_csv(client, csrf, isi, lewati="0")
+    assert "2 baris ditambahkan" in r4.get_data(as_text=True)
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 5
+    assert con.execute(
+        "SELECT COUNT(*) FROM properti WHERE sumber = 'impor-csv'"
+    ).fetchone()[0] == 4
+    con.close()
+
+
+def test_impor_csv_rollback_semua_atau_tidak_dan_laporan_galat(client):
+    assert login_admin(client).status_code == 302
+    csrf = ambil_csrf(client, "/admin/properti")
+
+    isi_campur = (
+        "lokasi,luas_m2,luas_bangunan,jumlah_kamar,jumlah_kamar_mandi,harga,kategori_harga\r\n"
+        "Surabaya,100,80,3,2,500000000,\r\n"
+        "Atlantis,100,80,3,2,500000000,\r\n"
+        "Surabaya,seratus,80,3,2,500000000,\r\n"
+        "Surabaya,5,80,3,2,500000000,\r\n"
+        "Surabaya,10,80,3,2,9900000000,\r\n"
+        "Surabaya,100,80,3,2,500000000,Menengah\r\n"
+    )
+    r = unggah_impor_csv(client, csrf, isi_campur, next_url="/admin/properti?page=1")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "Impor dibatalkan (tidak ada data yang masuk)" in html
+    # Laporan menyebut nomor baris + alasan; baris 2 valid tetap tidak masuk.
+    for potongan in (
+        "Baris 3",
+        "Atlantis",
+        "Baris 4",
+        "luas_m2 harus berupa angka",
+        "Baris 5",
+        "minimal 10",
+        "Baris 6",
+        "harga per m2",
+        "Baris 7",
+        "kategori_harga",
+    ):
+        assert potongan in html, f"Laporan impor tidak memuat {potongan!r}"
+    assert "Baris 2:" not in html
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 0
+    con.close()
+
+    # Header tanpa kolom wajib -> ditolak bentuk berkas.
+    r_kurang = unggah_impor_csv(
+        client,
+        csrf,
+        "lokasi,luas_m2,jumlah_kamar,jumlah_kamar_mandi\r\nSurabaya,100,3,2\r\n",
+    )
+    assert "Kolom wajib tidak ditemukan: harga" in r_kurang.get_data(as_text=True)
+
+    # Berkas > 2 MB ditolak sebelum diurai.
+    r_besar = unggah_impor_csv(client, csrf, b"a" * (2 * 1024 * 1024 + 1))
+    assert "melebihi batas 2 MB" in r_besar.get_data(as_text=True)
+
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 0
+    con.close()
+
+
+def test_form_properti_tanpa_usia_dan_usia_historis_dipertahankan(client):
+    user = daftar_user_api(client, username="dina", email="dina@example.com")
+    pid = tambah_properti_db(
+        webapp.DB,
+        kota="Surabaya",
+        harga=500_000_000,
+        usia_bangunan=17,
+        kategori_harga="Murah",
+    )
+    tambah_history_db(
+        webapp.DB,
+        user_id=user["user"]["id"],
+        lokasi="Surabaya",
+        estimasi_harga=550_000_000,
+        usia_bangunan=10,
+    )
+    assert login_admin(client).status_code == 302
+
+    html_properti = client.get("/admin/properti").get_data(as_text=True)
+    assert 'id="tambah-usia"' not in html_properti
+    assert 'id="ubah-usia"' not in html_properti
+    assert "data-usia" not in html_properti
+    assert "Usia bangunan (tahun)" not in html_properti
+    assert '<th class="num">Usia</th>' not in html_properti
+
+    html_dashboard = client.get("/admin").get_data(as_text=True)
+    assert "usia_bangunan" not in html_dashboard
+    assert "<th>Usia</th>" not in html_dashboard
+
+    html_kualitas = client.get("/admin/kualitas").get_data(as_text=True)
+    assert "Usia bangunan kosong" not in html_kualitas
+    assert "usia_bangunan" not in html_kualitas
+
+    html_riwayat = client.get("/admin/riwayat").get_data(as_text=True)
+    assert "Usia 10 th" not in html_riwayat
+
+    csrf = ambil_csrf(client, "/admin/properti")
+    r_ubah = client.post(
+        f"/admin/properti/{pid}/ubah",
+        data={
+            "_csrf_token": csrf,
+            "next": "/admin/properti",
+            "lokasi": "Surabaya",
+            "luas_m2": "110",
+            "luas_bangunan": "85",
+            "jumlah_kamar": "4",
+            "jumlah_kamar_mandi": "3",
+            "usia_bangunan": "99",
+            "harga": "650000000",
+            "kategori_harga": "Mahal",
+        },
+        follow_redirects=False,
+    )
+    assert r_ubah.status_code == 302
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    baris = con.execute("SELECT * FROM properti WHERE id = ?", (pid,)).fetchone()
+    assert baris["luas_m2"] == 110.0 and baris["harga"] == 650_000_000.0
+    assert baris["usia_bangunan"] == 17  # nilai historis tidak ditimpa/dihapus
+    con.close()
+
+    r_tambah = client.post(
+        "/admin/properti/tambah",
+        data={
+            "_csrf_token": csrf,
+            "next": "/admin/properti",
+            "lokasi": "Surabaya",
+            "luas_m2": "130",
+            "luas_bangunan": "90",
+            "jumlah_kamar": "3",
+            "jumlah_kamar_mandi": "2",
+            "usia_bangunan": "5",
+            "harga": "700000000",
+            "kategori_harga": "Murah",
+        },
+        follow_redirects=False,
+    )
+    assert r_tambah.status_code == 302
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    baru = con.execute(
+        "SELECT * FROM properti WHERE sumber = 'manual-web' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert baru is not None and baru["lokasi"] == "Surabaya"
+    assert baru["usia_bangunan"] is None
+    con.close()
+
+
+def test_tambah_properti_app_mengabaikan_usia_dan_edit_mempertahankannya(client):
+    """Jalur lama `/properti` + `/api/properti/<id>` juga tanpa usia."""
+    # Login panel lalu pakai token admin untuk API JSON.
+    assert login_admin(client).status_code == 302
+    token = client.post(
+        "/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASS}
+    ).get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    r = client.post(
+        "/properti",
+        json={
+            "lokasi": "Bekasi",
+            "luas_m2": 120,
+            "luas_bangunan": 90,
+            "jumlah_kamar": 3,
+            "jumlah_kamar_mandi": 2,
+            "usia_bangunan": 7,
+            "harga": 900_000_000,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 302
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    pid = con.execute("SELECT MAX(id) id FROM properti").fetchone()["id"]
+    assert con.execute(
+        "SELECT usia_bangunan FROM properti WHERE id = ?", (pid,)
+    ).fetchone()[0] is None
+    # Simulasikan baris lama yang masih menyimpan usia historis.
+    con.execute("UPDATE properti SET usia_bangunan = 12 WHERE id = ?", (pid,))
+    con.commit()
+    con.close()
+    r_put = client.put(
+        f"/api/properti/{pid}",
+        json={"luas_m2": 125, "usia_bangunan": 99},
+        headers=headers,
+    )
+    assert r_put.status_code == 200
+    con = sqlite3.connect(webapp.DB)
+    row = con.execute(
+        "SELECT luas_m2, usia_bangunan FROM properti WHERE id = ?", (pid,)
+    ).fetchone()
+    con.close()
+    assert row[0] == 125.0 and row[1] == 12
+
+
+# ------------------------------------------------------------------ 7. Visualisasi budget & dokumentasi
+
+def test_visualisasi_budget_di_properti_dan_dashboard(client):
+    user = daftar_user_api(client, username="eko", email="eko@example.com")
+    for harga in (300, 420, 480, 500, 520, 700):
+        tambah_properti_db(
+            webapp.DB,
+            kota="Surabaya",
+            harga=harga * 1_000_000,
+            kategori_harga="Murah" if harga < 500 else "Mahal",
+        )
+    uid = user["user"]["id"]
+    tambah_history_db(
+        webapp.DB, user_id=uid, lokasi="Surabaya", estimasi_harga=400_000_000,
+        sumber="budget", budget=500_000_000,
+    )
+    tambah_history_db(
+        webapp.DB, user_id=uid, lokasi="Surabaya", estimasi_harga=490_000_000,
+        sumber="budget", budget=500_000_000,
+    )
+    tambah_history_db(
+        webapp.DB, user_id=uid, lokasi="Bekasi", estimasi_harga=700_000_000,
+        sumber="budget", budget=600_000_000,
+    )
+    tambah_history_db(
+        webapp.DB, user_id=uid, lokasi="Surabaya", estimasi_harga=550_000_000,
+    )
+    assert login_admin(client).status_code == 302
+
+    r = client.get("/admin/properti?budget=500000000")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "Histogram harga hasil filter" in html
+    assert "histogram-bar" in html and "histogram-target" in html
+    assert "Komposisi terhadap target budget" in html
+    assert "6 baris cocok" in html
+    assert "Di bawah target:" in html and "Sekitar target:" in html and "Di atas target:" in html
+    assert "50,0%" in html and "Sekitar target: <strong>3</strong> (50,0%)" in html
+
+    r_invalid = client.get("/admin/properti?budget=abc")
+    html_invalid = r_invalid.get_data(as_text=True)
+    assert "Histogram harga hasil filter" not in html_invalid
+
+    r_dash = client.get("/admin")
+    assert r_dash.status_code == 200
+    html_dash = r_dash.get_data(as_text=True)
+    assert "Cari rumah berdasarkan budget" in html_dash
+    assert "3 dari 4 riwayat" in html_dash
+    assert "Posisi estimasi terhadap budget" in html_dash
+    assert "Kota teratas pencarian budget" in html_dash
+    assert "75,0%" in html_dash
+    assert "Rp 533,33 jt" in html_dash
+    assert "Rp 1,60 M" in html_dash
+    assert html_dash.count("33,3%") >= 3  # bawah / sesuai / atas masing-masing 1 dari 3
+
+
+def test_dokumentasi_memuat_section_budget_dan_profil_kota(client):
+    r = client.get("/dokumentasi")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert 'id="budget"' in html
+    assert "Cari rumah dari budget" in html
+    assert "/recommend-budget" in html
+    assert "Profil kota untuk mengisi detail yang kosong" in html
+    assert "Kabupaten Sidoarjo" in html  # dari cloud_ml/model/profil_kota.json
+    assert "08 / Hal penting" in html and "09 / Catatan teknis" in html
+
+def test_impor_csv_kategori_otomatis_memakai_median_seluruh_batch(client):
+    """Kota yang belum punya data tetap mendapat kategori Murah/Mahal dari median batch."""
+    assert login_admin(client).status_code == 302
+    csrf = ambil_csrf(client, "/admin/properti")
+    isi = (
+        "lokasi,luas_m2,luas_bangunan,jumlah_kamar,jumlah_kamar_mandi,harga,kategori_harga\n"
+        "Surabaya,100,80,3,2,100000000,\n"
+        "Surabaya,100,80,3,2,300000000,\n"
+        "Surabaya,100,80,3,2,500000000,Murah\n"
+    )
+    r = unggah_impor_csv(client, csrf, isi, lewati="1")
+    assert "3 baris ditambahkan" in r.get_data(as_text=True)
+    con = sqlite3.connect(webapp.DB)
+    rows = con.execute(
+        "SELECT harga, kategori_harga FROM properti ORDER BY harga"
+    ).fetchall()
+    con.close()
+    # Median batch 300 jt: 100 jt -> Murah, 300 jt (>= median) -> Mahal,
+    # sedangkan override eksplisit Murah tetap dihormati.
+    assert rows == [(100_000_000.0, "Murah"), (300_000_000.0, "Mahal"), (500_000_000.0, "Murah")]
+
+def test_berkas_demo_impor_valid_dan_kesalahan_sesuai_skenario(client):
+    """Kedua berkas di `dataset/demo/` benar-benar siap dipakai saat demo."""
+    assert login_admin(client).status_code == 302
+    csrf = ambil_csrf(client, "/admin/properti")
+
+    valid = open(
+        os.path.join(AKAR, "dataset", "demo", "impor_demo_valid.csv"), "rb"
+    ).read()
+    r = unggah_impor_csv(
+        client, csrf, valid, nama="impor_demo_valid.csv", lewati="1"
+    )
+    assert "Impor CSV berhasil: 28 baris ditambahkan." in r.get_data(as_text=True)
+
+    con = sqlite3.connect(webapp.DB)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        "SELECT usia_bangunan, luas_bangunan, kategori_harga FROM properti"
+        " WHERE sumber = 'impor-csv'"
+    ).fetchall()
+    con.close()
+    assert len(rows) == 28
+    assert all(r["usia_bangunan"] is None for r in rows)
+    assert sum(1 for r in rows if r["luas_bangunan"] is None) == 1
+    assert all(r["kategori_harga"] in ("Murah", "Mahal") for r in rows)
+
+    r_ulang = unggah_impor_csv(
+        client, csrf, valid, nama="impor_demo_valid.csv", lewati="1"
+    )
+    assert "Semua 28 baris dilewati karena duplikat persis." in r_ulang.get_data(
+        as_text=True
+    )
+
+    salah = open(
+        os.path.join(AKAR, "dataset", "demo", "impor_demo_kesalahan.csv"), "rb"
+    ).read()
+    r_salah = unggah_impor_csv(
+        client, csrf, salah, nama="impor_demo_kesalahan.csv", lewati="1"
+    )
+    html_salah = r_salah.get_data(as_text=True)
+    assert "Impor dibatalkan (tidak ada data yang masuk)" in html_salah
+    for baris in ("Baris 2", "Baris 3", "Baris 4", "Baris 5", "Baris 6"):
+        assert baris in html_salah
+    con = sqlite3.connect(webapp.DB)
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 28
+    con.close()

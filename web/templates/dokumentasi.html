@@ -73,8 +73,9 @@
         <li><a href="#praproses">4. Persiapan data</a></li>
         <li><a href="#evaluasi">5. Hasil pengujian</a></li>
         <li><a href="#visualisasi">6. Grafik pendukung</a></li>
-        <li><a href="#keterbatasan">7. Hal yang perlu diingat</a></li>
-        <li><a href="#provenance">8. Catatan teknis</a></li>
+        <li><a href="#budget">7. Cari rumah dari budget</a></li>
+        <li><a href="#keterbatasan">8. Hal yang perlu diingat</a></li>
+        <li><a href="#provenance">9. Catatan teknis</a></li>
       </ol>
     </aside>
 
@@ -293,8 +294,81 @@
         <p class="table-note">Grafik dibuat otomatis dari hasil pengujian, bukan digambar manual.</p>
       </section>
 
+      <section class="doc-section" id="budget">
+        <p class="section-label">07 / Budget</p>
+        <h2>Cari rumah dari budget.</h2>
+        <p>Fitur ini menjawab pertanyaan yang berbeda dari cek harga: “Dengan anggaran tertentu, rumah seperti apa yang kira-kira pas?” Aplikasi mengirim nominal budget dan lokasi ke layanan <code>/recommend-budget</code>. Layanan ini memakai model harga yang sama dengan prediksi biasa.</p>
+
+        <ol class="workflow">
+          <li><span class="workflow-number">1</span><span>Pengguna menyebut nominal budget dan memilih lokasi kabupaten/kota.</span></li>
+          <li><span class="workflow-number">2</span><span>Layanan mencoba kandidat luas tanah 20&ndash;500 m&sup2; dan menghitung perkiraan harganya dengan model harga.</span></li>
+          <li><span class="workflow-number">3</span><span>Dari kandidat itu dipilih hingga tiga kombinasi yang paling dekat dengan target 90%, 100%, dan 110% budget.</span></li>
+          <li><span class="workflow-number">4</span><span>Bila pengguna mengisi detail seperti kamar tidur, kamar mandi, atau luas bangunan, nilai itu dipertahankan; detail yang kosong diisi median kota dari profil kota.</span></li>
+        </ol>
+
+        <p>Setiap opsi menampilkan harga estimasi, selisih terhadap budget, dan posisi apakah harganya masih di bawah, sekitar, atau di atas anggaran. Pencarian yang disimpan masuk ke Riwayat dengan penanda <strong>“Dari budget”</strong>, terpisah dari hasil cek harga biasa.</p>
+
+        <div class="callout callout--neutral">
+          <strong>Angka budget hanyalah target.</strong>
+          Rekomendasi tetap perkiraan dari model yang sama, sehingga berlaku semua catatan ketidakpastian di bagian hasil pengujian dan keterbatasan.
+        </div>
+
+        {% if profil_budget %}
+        <h3>Profil kota untuk mengisi detail yang kosong</h3>
+        <p>Nilai median dihitung dari data latih per kota. Berikut enam kota dengan data terbanyak beserta median harga dan spesifikasinya.</p>
+        <div class="bar-list budget-profil-list" aria-label="Median harga enam kota dengan data terbanyak">
+          {% for p in profil_budget %}
+          <div class="bar-item">
+            <div class="bar-label">
+              <span class="bar-city">{{ p.nama }} &middot; {{ p.provinsi }}</span>
+              <strong>{{ p.median_harga|rupiah_pendek }}</strong>
+            </div>
+            <div class="bar-track" aria-hidden="true">
+              <span class="bar-fill" style="width: {{ p.persen_bar }}%;"></span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="table-hint">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <caption class="visually-hidden">Median harga dan spesifikasi enam kota dengan data terbanyak</caption>
+            <thead>
+              <tr>
+                <th>Kota</th>
+                <th class="num">Data</th>
+                <th class="num">Median harga</th>
+                <th class="num">Median LT (m&sup2;)</th>
+                <th class="num">Median LB (m&sup2;)</th>
+                <th class="num">Median KT</th>
+                <th class="num">Median KM</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in profil_budget %}
+              <tr>
+                <td>
+                  <strong>{{ p.nama }}</strong>
+                  {% if p.provinsi %}<span class="cell-sub">{{ p.provinsi }}</span>{% endif %}
+                </td>
+                <td class="num">{{ p.n|angka }}</td>
+                <td class="num">{{ p.median_harga|rupiah_pendek }}</td>
+                <td class="num">{{ p.median_luas_m2|desimal(1) if p.median_luas_m2 is not none else '—' }}</td>
+                <td class="num">{{ p.median_luas_bangunan|desimal(1) if p.median_luas_bangunan is not none else '—' }}</td>
+                <td class="num">{{ p.median_kamar|angka }}</td>
+                <td class="num">{{ p.median_kamar_mandi|angka }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="field-hint">Berkas <code>profil_kota.json</code> belum tersedia; rekomendasi budget memakai median global sebagai cadangan untuk wilayah tanpa profil.</p>
+        {% endif %}
+      </section>
+
       <section class="doc-section" id="keterbatasan">
-        <p class="section-label">07 / Hal penting</p>
+        <p class="section-label">08 / Hal penting</p>
         <h2>Hal yang perlu diingat.</h2>
         <p>Model ini membantu memberi gambaran awal, tetapi tidak mengetahui semua hal.</p>
         <ul class="limitation-list">
@@ -338,7 +412,7 @@
       </section>
 
       <section class="doc-section" id="provenance">
-        <p class="section-label">08 / Catatan teknis</p>
+        <p class="section-label">09 / Catatan teknis</p>
         <h2>Catatan teknis dan pembaruan.</h2>
         <p>Bagian ini untuk tim yang merawat model. Pengguna umum tidak perlu membacanya.</p>
 

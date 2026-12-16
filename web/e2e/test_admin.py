@@ -25,8 +25,8 @@ def _tunggu(driver, syarat, detik=15):
 def _isi_form(driver, **nilai):
     """Isi formulir tambah data latih. `lokasi` dipilih lewat Select."""
     bawaan = {"luas_m2": "120", "luas_bangunan": "90", "jumlah_kamar": "3",
-              "jumlah_kamar_mandi": "2", "usia_bangunan": "5",
-              "harga": "900000000", "lokasi": "Bekasi"}
+              "jumlah_kamar_mandi": "2", "harga": "900000000",
+              "lokasi": "Bekasi"}
     bawaan.update(nilai)
     for kunci, isi in bawaan.items():
         elemen = driver.find_element(By.ID, kunci)

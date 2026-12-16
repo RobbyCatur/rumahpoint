@@ -5,6 +5,8 @@ parameter `deps` agar test (`monkeypatch.setattr(webapp, "DB", ...)`) dan
 mode WSGI tetap konsisten tanpa impor sirkular atau snapshot nilai lama.
 """
 from datetime import datetime
+import csv
+import io
 import json
 import math
 import os
@@ -15,6 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 
 from flask import (
     Blueprint,
+    Response,
     current_app,
     flash,
     redirect,
@@ -87,6 +90,21 @@ BULAN_PENDEK = (
 
 # Segaris dengan ml/build_wilayah.py: wilayah dengan <100 baris diberi peringatan cakupan.
 AMBANG_AMAN = 100
+
+# Batas impor CSV panel admin (semua-atau-tidak-sama-sekali).
+MAKS_UKURAN_IMPOR = 2 * 1024 * 1024
+MAKS_BARIS_IMPOR = 5000
+KOLOM_WAJIB_IMPOR = ("lokasi", "luas_m2", "jumlah_kamar", "jumlah_kamar_mandi", "harga")
+KOLOM_TEMPLATE_IMPOR = (
+    "lokasi",
+    "luas_m2",
+    "luas_bangunan",
+    "jumlah_kamar",
+    "jumlah_kamar_mandi",
+    "harga",
+    "kategori_harga",
+)
+SELISIH_PAS_BUDGET_PERSEN = 5.0
 
 
 def _distribusi_kategori(murah: int, mahal: int) -> dict:
@@ -222,7 +240,8 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
             " COUNT(DISTINCT city_id) AS kota,"
             " COALESCE(SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END), 0) AS murah,"
             " COALESCE(SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END), 0) AS mahal,"
-            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web,"
+            " COALESCE(SUM(CASE WHEN sumber='impor-csv' THEN 1 ELSE 0 END), 0) AS impor_csv"
             " FROM properti"
         ).fetchone()
         try:
@@ -268,6 +287,7 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
             " FROM history"
         ).fetchone()
         prediksi = dict(prediksi_row)
+        pemakaian_budget = _kumpulkan_pemakaian_budget(con)
 
         kota_dataset_rows = [
             dict(r)
@@ -360,6 +380,7 @@ def kumpulkan_data_dashboard(deps: dict) -> dict:
         "akun": akun,
         "sesi": sesi,
         "prediksi": prediksi,
+        "pemakaian_budget": pemakaian_budget,
         "kesegaran": kesegaran,
         "top_kota_dataset": kota_dataset_rows,
         "top_kota_prediksi": kota_prediksi_rows,
@@ -397,6 +418,178 @@ def _parse_budget(raw_text: str):
     if not math.isfinite(nilai) or nilai <= 0:
         return None, "Nominal budget harus lebih besar dari Rp 0. Filter budget diabaikan."
     return nilai, None
+
+
+def _format_harga_sumbu(nilai) -> str:
+    """Label singkat sumbu histogram harga (Rupiah) tanpa bergantung filter Jinja."""
+    try:
+        n = float(nilai)
+    except (TypeError, ValueError):
+        return "—"
+    if n >= 1e12:
+        return f"{n / 1e12:.1f} T".replace(".", ",")
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} M".replace(".", ",")
+    if n >= 1e6:
+        return f"{n / 1e6:.0f} jt"
+    if n >= 1e3:
+        return f"{n / 1e3:.0f} rb"
+    return f"{n:.0f}"
+
+
+def _histogram_harga(harga_list, budget, jumlah_bin=10) -> dict:
+    """Kelompokkan harga hasil filter ke bin setara + posisi garis target budget."""
+    nilai = [float(h) for h in harga_list if h is not None]
+    if not nilai:
+        return {
+            "tersedia": False,
+            "total": 0,
+            "bars": [],
+            "budget_persen": 50.0,
+            "budget_di_luar": "",
+        }
+    hmin = min(nilai)
+    hmax = max(nilai)
+    hmin_plot = hmin
+    hmax_plot = hmax
+    if hmax_plot <= hmin_plot:
+        hmax_plot = hmin_plot + max(1.0, abs(hmin_plot) * 0.02)
+    lebar = hmax_plot - hmin_plot
+    bins = max(1, int(jumlah_bin))
+    counts = [0] * bins
+    for h in nilai:
+        if lebar <= 0:
+            idx = 0
+        else:
+            idx = int(((h - hmin_plot) / lebar) * bins)
+        idx = min(max(idx, 0), bins - 1)
+        counts[idx] += 1
+    max_count = max(counts) or 1
+    bars = []
+    for i, jumlah in enumerate(counts):
+        bawah = hmin_plot + lebar * i / bins
+        atas = hmin_plot + lebar * (i + 1) / bins
+        bars.append({
+            "jumlah": jumlah,
+            "tinggi_persen": round((jumlah / max_count) * 100, 1) if jumlah else 0.0,
+            "rentang": f"{_format_harga_sumbu(bawah)} – {_format_harga_sumbu(atas)}",
+        })
+    try:
+        budget_val = float(budget)
+    except (TypeError, ValueError):
+        budget_val = None
+    if budget_val is None or lebar <= 0:
+        budget_persen = 50.0
+    else:
+        budget_persen = ((budget_val - hmin_plot) / lebar) * 100.0
+    budget_di_luar = ""
+    if budget_val is not None:
+        if budget_val < hmin:
+            budget_di_luar = "bawah"
+        elif budget_val > hmax:
+            budget_di_luar = "atas"
+    return {
+        "tersedia": True,
+        "total": len(nilai),
+        "bars": bars,
+        "min_label": _format_harga_sumbu(hmin),
+        "max_label": _format_harga_sumbu(hmax),
+        "min_harga": hmin,
+        "max_harga": hmax,
+        "budget_persen": round(min(max(budget_persen, 0.0), 100.0), 1),
+        "budget_di_luar": budget_di_luar,
+    }
+
+
+def _komposisi_budget(harga_list, budget) -> dict:
+    """Bagi harga hasil filter menjadi di bawah, sekitar (±5%), dan di atas target."""
+    nilai = [float(h) for h in harga_list if h is not None]
+    total = len(nilai)
+    if total == 0:
+        return {
+            "total": 0,
+            "bawah": 0,
+            "pas": 0,
+            "atas": 0,
+            "persen_bawah": 0.0,
+            "persen_pas": 0.0,
+            "persen_atas": 0.0,
+            "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
+        }
+    target = float(budget)
+    batas = target * (SELISIH_PAS_BUDGET_PERSEN / 100.0)
+    bawah = sum(1 for h in nilai if h < target - batas)
+    pas = sum(1 for h in nilai if target - batas <= h <= target + batas)
+    atas = total - bawah - pas
+    return {
+        "total": total,
+        "bawah": bawah,
+        "pas": pas,
+        "atas": atas,
+        "persen_bawah": round((bawah / total) * 100, 1),
+        "persen_pas": round((pas / total) * 100, 1),
+        "persen_atas": round((atas / total) * 100, 1),
+        "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
+    }
+
+
+def _kumpulkan_pemakaian_budget(con) -> dict:
+    """Agregat riwayat pencarian budget untuk panel visualisasi dashboard admin."""
+    row = con.execute(
+        "SELECT COUNT(*) AS total,"
+        " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' THEN 1 ELSE 0 END), 0) AS jumlah_budget,"
+        " COALESCE(AVG(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' THEN budget END), NULL) AS rata_budget,"
+        " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' THEN budget ELSE 0 END), 0) AS total_budget,"
+        " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' AND budget IS NOT NULL"
+        "   AND estimasi_harga < budget * 0.95 THEN 1 ELSE 0 END), 0) AS posisi_bawah,"
+        " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' AND budget IS NOT NULL"
+        "   AND estimasi_harga >= budget * 0.95 AND estimasi_harga <= budget * 1.05 THEN 1 ELSE 0 END), 0) AS posisi_pas,"
+        " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') = 'budget' AND budget IS NOT NULL"
+        "   AND estimasi_harga > budget * 1.05 THEN 1 ELSE 0 END), 0) AS posisi_atas"
+        " FROM history"
+    ).fetchone()
+    total = int(row["total"] or 0)
+    jumlah_budget = int(row["jumlah_budget"] or 0)
+    bawah = int(row["posisi_bawah"] or 0)
+    pas = int(row["posisi_pas"] or 0)
+    atas = int(row["posisi_atas"] or 0)
+    berposisi = bawah + pas + atas
+
+    def _persen_posisi(n):
+        return round((n / berposisi) * 100, 1) if berposisi else 0.0
+
+    kota_rows = [
+        dict(r)
+        for r in con.execute(
+            "SELECT lokasi, COUNT(*) AS jumlah"
+            " FROM history WHERE COALESCE(sumber, 'prediksi') = 'budget'"
+            " GROUP BY lokasi ORDER BY jumlah DESC, lokasi ASC LIMIT 5"
+        ).fetchall()
+    ]
+    max_kota = max((r["jumlah"] for r in kota_rows), default=0) or 1
+    for item in kota_rows:
+        item["persen_lebar"] = round((item["jumlah"] / max_kota) * 100, 1)
+
+    return {
+        "total_riwayat": total,
+        "jumlah_budget": jumlah_budget,
+        "jumlah_prediksi": max(total - jumlah_budget, 0),
+        "persen_budget": round((jumlah_budget / total) * 100, 1) if total else 0.0,
+        "rata_budget": row["rata_budget"],
+        "total_budget": row["total_budget"],
+        "posisi": {
+            "bawah": bawah,
+            "pas": pas,
+            "atas": atas,
+            "total": berposisi,
+            "persen_bawah": _persen_posisi(bawah),
+            "persen_pas": _persen_posisi(pas),
+            "persen_atas": _persen_posisi(atas),
+            "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
+        },
+        "kota_teratas": kota_rows,
+        "ada_budget": jumlah_budget > 0,
+    }
 
 
 def _daftar_halaman_ringkas(halaman_aktif: int, total_pages: int):
@@ -483,7 +676,7 @@ def _bangun_query_properti(args):
     if kategori not in ("Murah", "Mahal"):
         kategori = ""
     sumber = (args.get("sumber") or "").strip()
-    if sumber not in ("manual-web", "bawaan"):
+    if sumber not in ("manual-web", "impor-csv", "bawaan"):
         sumber = ""
 
     budget_raw = (args.get("budget") or "").strip()
@@ -541,9 +734,12 @@ def _kumpulkan_data_properti(deps: dict, args):
     if f["sumber"] == "manual-web":
         where.append("p.sumber = ?")
         params.append("manual-web")
+    elif f["sumber"] == "impor-csv":
+        where.append("p.sumber = ?")
+        params.append("impor-csv")
     elif f["sumber"] == "bawaan":
-        where.append("COALESCE(p.sumber, '') <> ?")
-        params.append("manual-web")
+        where.append("COALESCE(p.sumber, '') NOT IN (?, ?)")
+        params.extend(["manual-web", "impor-csv"])
 
     budget = f["budget"]
     if budget is not None and f["toleransi"]:
@@ -559,11 +755,13 @@ def _kumpulkan_data_properti(deps: dict, args):
         cities = deps["city_options"](con)
         ringkas = con.execute(
             "SELECT COUNT(*) AS total,"
-            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web,"
+            " COALESCE(SUM(CASE WHEN sumber='impor-csv' THEN 1 ELSE 0 END), 0) AS impor_csv"
             " FROM properti"
         ).fetchone()
         dataset_total = int(ringkas["total"] or 0)
         dataset_manual_web = int(ringkas["manual_web"] or 0)
+        dataset_impor_csv = int(ringkas["impor_csv"] or 0)
 
         if budget is not None:
             agg = con.execute(
@@ -574,12 +772,20 @@ def _kumpulkan_data_properti(deps: dict, args):
                 [budget, *params],
             ).fetchone()
             total_filtered = int(agg["total"] or 0)
+            harga_filter = [
+                float(r["harga"])
+                for r in con.execute(
+                    f"SELECT p.harga {base_from}{where_sql}", params
+                ).fetchall()
+            ]
             budget_summary = {
                 "budget": budget,
                 "toleransi": f["toleransi"],
                 "total_cocok": total_filtered,
                 "selisih_terdekat": agg["selisih_terdekat"],
                 "rata_harga": agg["rata_harga"],
+                "histogram": _histogram_harga(harga_filter, budget),
+                "komposisi": _komposisi_budget(harga_filter, budget),
             }
             order_sql = "ORDER BY ABS(p.harga - ?) ASC, p.id DESC"
             order_params = [budget]
@@ -656,6 +862,7 @@ def _kumpulkan_data_properti(deps: dict, args):
         "budget_summary": budget_summary,
         "dataset_total": dataset_total,
         "dataset_manual_web": dataset_manual_web,
+        "dataset_impor_csv": dataset_impor_csv,
         "total_filtered": total_filtered,
         "has_active_filter": has_active_filter,
         "page": page,
@@ -740,7 +947,6 @@ def _validasi_input_properti(form, validasi_latih=None) -> dict:
     jumlah_kamar_mandi = _parse_int_wajib(
         form, "jumlah_kamar_mandi", "Jumlah kamar mandi", min_val=0
     )
-    usia_bangunan = _parse_int_wajib(form, "usia_bangunan", "Usia bangunan", min_val=0)
     harga = _parse_float_wajib(form, "harga", "Harga properti", min_val=0.0, strict_gt=True)
 
     if validasi_latih is not None:
@@ -749,7 +955,6 @@ def _validasi_input_properti(form, validasi_latih=None) -> dict:
             "luas_bangunan": luas_bangunan,
             "jumlah_kamar": jumlah_kamar,
             "jumlah_kamar_mandi": jumlah_kamar_mandi,
-            "usia_bangunan": usia_bangunan,
             "harga": harga,
         })
         if galat:
@@ -758,7 +963,6 @@ def _validasi_input_properti(form, validasi_latih=None) -> dict:
         luas_bangunan = nilai_latih["luas_bangunan"]
         jumlah_kamar = nilai_latih["jumlah_kamar"]
         jumlah_kamar_mandi = nilai_latih["jumlah_kamar_mandi"]
-        usia_bangunan = nilai_latih["usia_bangunan"]
         harga = nilai_latih["harga"]
 
     kategori_override = (form.get("kategori_harga") or "").strip()
@@ -771,10 +975,221 @@ def _validasi_input_properti(form, validasi_latih=None) -> dict:
         "luas_bangunan": luas_bangunan,
         "jumlah_kamar": jumlah_kamar,
         "jumlah_kamar_mandi": jumlah_kamar_mandi,
-        "usia_bangunan": usia_bangunan,
         "harga": harga,
         "kategori_override": kategori_override,
     }
+
+
+def _parse_angka_impor(raw):
+    """Urai angka CSV: boleh 'Rp', pemisah ribuan Indonesia, atau desimal koma."""
+    teks = (raw or "").strip()
+    if not teks:
+        return None
+    teks = re.sub(r"(?i)^rp\.?\s*", "", teks).strip().replace(" ", "")
+    if not teks:
+        raise ValueError("bukan angka")
+    if re.fullmatch(r"[+-]?\d{1,3}(\.\d{3})+", teks):
+        teks = teks.replace(".", "")
+    elif re.fullmatch(r"[+-]?\d{1,3}(,\d{3})+", teks):
+        teks = teks.replace(",", "")
+    else:
+        teks = teks.replace(",", ".")
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", teks):
+        raise ValueError("bukan angka")
+    try:
+        nilai = float(teks)
+    except ValueError as exc:
+        raise ValueError("bukan angka") from exc
+    if not math.isfinite(nilai):
+        raise ValueError("bukan angka")
+    return nilai
+
+
+def _teks_angka_impor(nilai):
+    if nilai is None:
+        return ""
+    if float(nilai).is_integer():
+        return str(int(nilai))
+    return repr(float(nilai))
+
+
+def _urai_csv_impor(raw: bytes):
+    """Urai berkas CSV impor menjadi (daftar_baris, galat_bentuk_baris).
+
+    Gagal pada tingkat berkas/header (encoding, header, jumlah baris) dilempar
+    sebagai ValueError; kesalahan bentuk baris dikembalikan agar bisa dilaporkan
+    bersama kesalahan validasi baris lain.
+    """
+    try:
+        teks = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Berkas CSV harus berencoding UTF-8.") from exc
+    if "\x00" in teks:
+        raise ValueError("Berkas CSV tampak biner, bukan teks CSV.")
+    baris_pertama = next((line for line in teks.splitlines() if line.strip()), None)
+    if baris_pertama is None:
+        raise ValueError("Berkas CSV kosong atau tidak memiliki header.")
+    pemisah = ";" if baris_pertama.count(";") > baris_pertama.count(",") else ","
+
+    header = None
+    records = []
+    reader = csv.reader(io.StringIO(teks), delimiter=pemisah)
+    for row in reader:
+        if not any((cell or "").strip() for cell in row):
+            continue
+        line_no = reader.line_num
+        if header is None:
+            header = [
+                (cell or "").strip().lstrip("\ufeff").lower()
+                for cell in row
+            ]
+            continue
+        records.append((line_no, row))
+
+    if header is None:
+        raise ValueError("Berkas CSV kosong atau tidak memiliki header.")
+    if any(not nama for nama in header):
+        raise ValueError("Header CSV memiliki nama kolom yang kosong.")
+    duplikat = sorted({nama for nama in header if header.count(nama) > 1})
+    if duplikat:
+        raise ValueError("Kolom CSV ganda: " + ", ".join(duplikat) + ".")
+    hilang = [nama for nama in KOLOM_WAJIB_IMPOR if nama not in header]
+    if hilang:
+        raise ValueError("Kolom wajib tidak ditemukan: " + ", ".join(hilang) + ".")
+    if not records:
+        raise ValueError("Berkas CSV tidak memiliki baris data.")
+    if len(records) > MAKS_BARIS_IMPOR:
+        raise ValueError(
+            f"Jumlah baris data melebihi batas {MAKS_BARIS_IMPOR} baris."
+        )
+
+    data_rows = []
+    galat_bentuk = []
+    for line_no, row in records:
+        if len(row) > len(header):
+            ekstra = [cell for cell in row[len(header):] if (cell or "").strip()]
+            if ekstra:
+                galat_bentuk.append(f"Baris {line_no}: jumlah kolom melebihi header.")
+                continue
+            row = row[:len(header)]
+        elif len(row) < len(header):
+            row = list(row) + [""] * (len(header) - len(row))
+        data = {header[i]: (row[i] or "").strip() for i in range(len(header))}
+        data["__baris__"] = line_no
+        data_rows.append(data)
+    return data_rows, galat_bentuk
+
+
+def _validasi_baris_impor(baris, kota_map, validasi_latih):
+    """Validasi satu baris CSV dengan aturan yang sama seperti form manual."""
+    line_no = baris["__baris__"]
+    try:
+        lokasi_raw = (baris.get("lokasi") or "").strip()
+        if not lokasi_raw:
+            raise ValueError("lokasi wajib diisi.")
+        kota = kota_map.get(lokasi_raw.lower())
+        if kota is None:
+            raise ValueError(f'Lokasi "{lokasi_raw}" tidak terdaftar atau tidak aktif.')
+
+        def _angka(kunci):
+            try:
+                return _parse_angka_impor(baris.get(kunci))
+            except ValueError as exc:
+                raise ValueError(f"{kunci} harus berupa angka.") from exc
+
+        luas_m2 = _angka("luas_m2")
+        luas_bangunan = _angka("luas_bangunan")
+        jumlah_kamar = _angka("jumlah_kamar")
+        jumlah_kamar_mandi = _angka("jumlah_kamar_mandi")
+        harga = _angka("harga")
+
+        kategori_raw = (baris.get("kategori_harga") or "").strip()
+        if kategori_raw:
+            if kategori_raw.lower() == "murah":
+                kategori = "Murah"
+            elif kategori_raw.lower() == "mahal":
+                kategori = "Mahal"
+            else:
+                raise ValueError("kategori_harga harus kosong, Murah, atau Mahal.")
+        else:
+            kategori = ""
+
+        data = _validasi_input_properti(
+            {
+                "lokasi": kota[1],
+                "luas_m2": _teks_angka_impor(luas_m2),
+                "luas_bangunan": _teks_angka_impor(luas_bangunan),
+                "jumlah_kamar": _teks_angka_impor(jumlah_kamar),
+                "jumlah_kamar_mandi": _teks_angka_impor(jumlah_kamar_mandi),
+                "harga": _teks_angka_impor(harga),
+                "kategori_harga": kategori,
+            },
+            validasi_latih,
+        )
+    except ValueError as err:
+        return None, f"Baris {line_no}: {err}"
+    return {
+        "baris": line_no,
+        "kota_id": kota[0],
+        "nama_kota": kota[1],
+        "luas_m2": data["luas_m2"],
+        "luas_bangunan": data["luas_bangunan"],
+        "jumlah_kamar": data["jumlah_kamar"],
+        "jumlah_kamar_mandi": data["jumlah_kamar_mandi"],
+        "harga": data["harga"],
+        "kategori_override": data["kategori_override"],
+    }, None
+
+
+def _median(nilai):
+    vals = sorted(float(v) for v in nilai if v is not None)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    if len(vals) % 2:
+        return vals[mid]
+    return (vals[mid - 1] + vals[mid]) / 2.0
+
+
+def _kunci_duplikat_properti(
+    city_id, luas_m2, luas_bangunan, jumlah_kamar, jumlah_kamar_mandi, harga
+):
+    return (
+        int(city_id),
+        round(float(luas_m2), 4),
+        None if luas_bangunan is None else round(float(luas_bangunan), 4),
+        int(jumlah_kamar),
+        int(jumlah_kamar_mandi),
+        round(float(harga), 2),
+    )
+
+
+def _kumpulan_kunci_properti(rows) -> set:
+    kunci = set()
+    for r in rows:
+        try:
+            if r["city_id"] is None or r["luas_m2"] is None or r["harga"] is None:
+                continue
+            kunci.add(_kunci_duplikat_properti(
+                r["city_id"],
+                r["luas_m2"],
+                r["luas_bangunan"],
+                r["jumlah_kamar"],
+                r["jumlah_kamar_mandi"],
+                r["harga"],
+            ))
+        except (TypeError, ValueError):
+            continue
+    return kunci
+
+
+def _pesan_galat_impor(galat, batas=8) -> str:
+    tampil = list(galat[:batas])
+    sisa = len(galat) - len(tampil)
+    pesan = "; ".join(tampil)
+    if sisa > 0:
+        pesan += f"; dan {sisa} kesalahan lain."
+    return "Impor dibatalkan (tidak ada data yang masuk): " + pesan
 
 
 def _bangun_query_riwayat(args):
@@ -896,7 +1311,7 @@ def _kumpulkan_data_riwayat(deps: dict, args):
             dict(r)
             for r in con.execute(
                 f"SELECT h.id, h.user_id, h.city_id, h.lokasi, h.luas_m2, h.luas_bangunan,"
-                f" h.jumlah_kamar, h.jumlah_kamar_mandi, h.usia_bangunan,"
+                f" h.jumlah_kamar, h.jumlah_kamar_mandi,"
                 f" h.estimasi_harga, h.rentang_bawah, h.rentang_atas,"
                 f" h.kategori_harga, h.confidence, h.sumber, h.budget, h.created_at,"
                 f" u.username, u.email, c.nama AS kota_kanonik, c.provinsi"
@@ -1323,9 +1738,9 @@ def _kumpulkan_data_kualitas(deps: dict, args) -> dict:
         total_row = con.execute(
             "SELECT COUNT(*) AS total,"
             " COALESCE(SUM(CASE WHEN luas_bangunan IS NULL THEN 1 ELSE 0 END), 0) AS tanpa_lb,"
-            " COALESCE(SUM(CASE WHEN usia_bangunan IS NULL THEN 1 ELSE 0 END), 0) AS tanpa_usia,"
             " COALESCE(SUM(CASE WHEN COALESCE(TRIM(kategori_harga), '') = '' THEN 1 ELSE 0 END), 0) AS tanpa_kategori,"
-            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web,"
+            " COALESCE(SUM(CASE WHEN sumber='impor-csv' THEN 1 ELSE 0 END), 0) AS impor_csv"
             " FROM properti"
         ).fetchone()
         total = int(total_row["total"] or 0)
@@ -1395,9 +1810,9 @@ def _kumpulkan_data_kualitas(deps: dict, args) -> dict:
             "kota_aman": kota_aman,
             "kota_tipis": len(tipis_rows),
             "tanpa_lb": int(total_row["tanpa_lb"] or 0),
-            "tanpa_usia": int(total_row["tanpa_usia"] or 0),
             "tanpa_kategori": int(total_row["tanpa_kategori"] or 0),
             "manual_web": int(total_row["manual_web"] or 0),
+            "impor_csv": int(total_row["impor_csv"] or 0),
             "persen_tanpa_lb": round((int(total_row["tanpa_lb"] or 0) / total) * 100, 1) if total else 0.0,
             "persen_aman": round((kota_aman / kota_terisi) * 100, 1) if kota_terisi else 0.0,
         },
@@ -1596,6 +2011,175 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
             **data,
         )
 
+    @bp.get("/admin/properti/template.csv")
+    @login_required
+    def properti_template_csv():
+        isi = "\ufeff" + ",".join(KOLOM_TEMPLATE_IMPOR) + "\r\n"
+        resp = Response(isi, mimetype="text/csv; charset=utf-8")
+        resp.headers["Content-Disposition"] = (
+            'attachment; filename="template_impor_properti.csv"'
+        )
+        return resp
+
+    @bp.post("/admin/properti/impor")
+    @login_required
+    def properti_impor():
+        next_url = _safe_properti_next(request.form.get("next"))
+        berkas = request.files.get("file")
+        if berkas is None or not (berkas.filename or "").strip():
+            flash("Pilih berkas CSV yang akan diimpor.", "danger")
+            return redirect(next_url)
+
+        raw = berkas.stream.read(MAKS_UKURAN_IMPOR + 1)
+        if len(raw) > MAKS_UKURAN_IMPOR:
+            flash("Ukuran berkas CSV melebihi batas 2 MB.", "danger")
+            return redirect(next_url)
+        if not raw.strip():
+            flash("Berkas CSV kosong.", "danger")
+            return redirect(next_url)
+
+        try:
+            data_rows, galat_bentuk = _urai_csv_impor(raw)
+        except ValueError as err:
+            flash(f"Impor dibatalkan (tidak ada data yang masuk): {err}", "danger")
+            return redirect(next_url)
+
+        con = deps["db"]()
+        try:
+            kota_map = {}
+            for r in con.execute(
+                "SELECT id, nama FROM cities WHERE status='aktif' ORDER BY nama"
+            ).fetchall():
+                kunci_kota = (r["nama"] or "").strip().lower()
+                if kunci_kota and kunci_kota not in kota_map:
+                    kota_map[kunci_kota] = (r["id"], r["nama"])
+        finally:
+            con.close()
+
+        galat = list(galat_bentuk)
+        tervalidasi = []
+        for baris in data_rows:
+            item, err = _validasi_baris_impor(
+                baris, kota_map, deps.get("validasi_latih")
+            )
+            if err:
+                galat.append(err)
+            else:
+                tervalidasi.append(item)
+        if galat:
+            flash(_pesan_galat_impor(galat), "danger")
+            return redirect(next_url)
+
+        nilai_lewati = request.form.getlist("lewati_duplikat")
+        lewati_duplikat = True if not nilai_lewati else ("1" in nilai_lewati)
+
+        ditambah = 0
+        dilewati = 0
+        con = deps["db"]()
+        try:
+            if lewati_duplikat:
+                kunci_ada = _kumpulan_kunci_properti(
+                    con.execute(
+                        "SELECT city_id, luas_m2, luas_bangunan, jumlah_kamar,"
+                        " jumlah_kamar_mandi, harga FROM properti"
+                    ).fetchall()
+                )
+            else:
+                kunci_ada = set()
+
+            # Pisahkan dulu baris yang akan masuk supaya median kota untuk
+            # kategori otomatis dihitung dari data lama + seluruh baris batch,
+            # bukan berubah-ubah mengikuti urutan INSERT.
+            akan_masuk = []
+            for item in tervalidasi:
+                kunci = _kunci_duplikat_properti(
+                    item["kota_id"],
+                    item["luas_m2"],
+                    item["luas_bangunan"],
+                    item["jumlah_kamar"],
+                    item["jumlah_kamar_mandi"],
+                    item["harga"],
+                )
+                if lewati_duplikat and kunci in kunci_ada:
+                    dilewati += 1
+                    continue
+                akan_masuk.append((item, kunci))
+                kunci_ada.add(kunci)
+
+            harga_per_kota = {}
+            if akan_masuk:
+                kota_ids = sorted({item["kota_id"] for item, _ in akan_masuk})
+                if kota_ids:
+                    placeholders = ",".join("?" for _ in kota_ids)
+                    for r in con.execute(
+                        "SELECT city_id, harga FROM properti"
+                        f" WHERE city_id IN ({placeholders})",
+                        kota_ids,
+                    ).fetchall():
+                        if r["harga"] is not None:
+                            harga_per_kota.setdefault(r["city_id"], []).append(
+                                r["harga"]
+                            )
+                for item, _ in akan_masuk:
+                    harga_per_kota.setdefault(item["kota_id"], []).append(
+                        item["harga"]
+                    )
+
+            for item, _ in akan_masuk:
+                kategori = item["kategori_override"]
+                if not kategori:
+                    median = _median(harga_per_kota.get(item["kota_id"], []))
+                    if median is not None:
+                        kategori = "Mahal" if item["harga"] >= median else "Murah"
+                con.execute(
+                    "INSERT INTO properti (sumber, lokasi, city_id, luas_m2,"
+                    " luas_bangunan, jumlah_kamar, jumlah_kamar_mandi, harga,"
+                    " kategori_harga) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        "impor-csv",
+                        item["nama_kota"],
+                        item["kota_id"],
+                        item["luas_m2"],
+                        item["luas_bangunan"],
+                        item["jumlah_kamar"],
+                        item["jumlah_kamar_mandi"],
+                        item["harga"],
+                        kategori,
+                    ),
+                )
+                ditambah += 1
+            con.commit()
+        except sqlite3.Error as err:
+            con.rollback()
+            flash(
+                f"Impor dibatalkan: database menolak penyimpanan ({err})."
+                " Tidak ada baris yang dimasukkan.",
+                "danger",
+            )
+            return redirect(next_url)
+        finally:
+            con.close()
+
+        total_baris = len(tervalidasi)
+        if ditambah == 0 and dilewati > 0:
+            flash(
+                f"Semua {total_baris} baris dilewati karena duplikat persis."
+                " Tidak ada data baru yang ditambahkan.",
+                "amber",
+            )
+        elif dilewati > 0:
+            flash(
+                f"Impor CSV berhasil: {ditambah} baris ditambahkan,"
+                f" {dilewati} baris dilewati karena duplikat persis.",
+                "success",
+            )
+        else:
+            flash(
+                f"Impor CSV berhasil: {ditambah} baris ditambahkan.",
+                "success",
+            )
+        return redirect(next_url)
+
     @bp.post("/admin/properti/tambah")
     @login_required
     def properti_tambah():
@@ -1624,8 +2208,8 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
             )
             con.execute(
                 "INSERT INTO properti (sumber, lokasi, city_id, luas_m2, luas_bangunan,"
-                " jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, harga, kategori_harga)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                " jumlah_kamar, jumlah_kamar_mandi, harga, kategori_harga)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     "manual-web",
                     nama_kota,
@@ -1634,7 +2218,6 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
                     data["luas_bangunan"],
                     data["jumlah_kamar"],
                     data["jumlah_kamar_mandi"],
-                    data["usia_bangunan"],
                     data["harga"],
                     kategori,
                 ),
@@ -1679,7 +2262,7 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
             )
             con.execute(
                 "UPDATE properti SET lokasi = ?, city_id = ?, luas_m2 = ?, luas_bangunan = ?,"
-                " jumlah_kamar = ?, jumlah_kamar_mandi = ?, usia_bangunan = ?, harga = ?,"
+                " jumlah_kamar = ?, jumlah_kamar_mandi = ?, harga = ?,"
                 " kategori_harga = ? WHERE id = ?",
                 (
                     nama_kota,
@@ -1688,7 +2271,6 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
                     data["luas_bangunan"],
                     data["jumlah_kamar"],
                     data["jumlah_kamar_mandi"],
-                    data["usia_bangunan"],
                     data["harga"],
                     kategori,
                     pid,

@@ -295,7 +295,6 @@
       setVal("ubah-luas-bangunan", editBtn.getAttribute("data-luas-bangunan"));
       setVal("ubah-kamar", editBtn.getAttribute("data-kamar"));
       setVal("ubah-kamar-mandi", editBtn.getAttribute("data-kamar-mandi"));
-      setVal("ubah-usia", editBtn.getAttribute("data-usia"));
       setVal("ubah-harga", editBtn.getAttribute("data-harga"));
 
       const katSelect = document.getElementById("ubah-kategori");

@@ -558,6 +558,37 @@ def perbandingan_konteks(data, dok):
     }
 
 
+def _profil_budget_ringkas():
+    """Ambil beberapa profil kota dari `profil_kota.json` untuk ilustrasi dokumentasi."""
+    data = _baca_json(os.path.join(AKAR, "cloud_ml", "model", "profil_kota.json"))
+    if not isinstance(data, dict):
+        return []
+    hasil = []
+    for nama, p in data.items():
+        if not isinstance(p, dict):
+            continue
+        try:
+            n = int(p.get("n") or 0)
+        except (TypeError, ValueError):
+            n = 0
+        hasil.append({
+            "nama": nama,
+            "provinsi": p.get("provinsi") or "",
+            "n": n,
+            "median_harga": p.get("median_harga"),
+            "median_harga_per_m2": p.get("median_harga_per_m2"),
+            "median_luas_m2": p.get("median_luas_m2"),
+            "median_luas_bangunan": p.get("median_luas_bangunan"),
+            "median_kamar": p.get("median_kamar"),
+            "median_kamar_mandi": p.get("median_kamar_mandi"),
+        })
+    hasil.sort(key=lambda item: (-item["n"], item["nama"]))
+    hasil = hasil[:6]
+    maks = max((item["median_harga"] or 0 for item in hasil), default=0) or 1
+    for item in hasil:
+        item["persen_bar"] = round(((item["median_harga"] or 0) / maks) * 100, 1)
+    return hasil
+
 def ringkasan_dataset(con):
     """Ringkasan tabel `properti` - satu sumber untuk panel /admin dan GET /stats."""
     return con.execute(
@@ -746,8 +777,7 @@ def id_admin():
 
 
 def required_fields(payload):
-    req = ["lokasi", "luas_m2", "jumlah_kamar", "jumlah_kamar_mandi",
-           "usia_bangunan", "harga"]
+    req = ["lokasi", "luas_m2", "jumlah_kamar", "jumlah_kamar_mandi", "harga"]
     return [k for k in req if payload.get(k) in (None, "")]
 
 
@@ -784,7 +814,6 @@ def validasi_latih(payload):
         kamar = _bulat(num(payload, "jumlah_kamar"), "jumlah_kamar", MAKS_JUMLAH_KAMAR)
         kamar_mandi = _bulat(num(payload, "jumlah_kamar_mandi"),
                              "jumlah_kamar_mandi", MAKS_JUMLAH_KAMAR)
-        usia = _bulat(num(payload, "usia_bangunan"), "usia_bangunan")
     except ValueError as galat:
         return None, str(galat)
 
@@ -807,7 +836,6 @@ def validasi_latih(payload):
         "luas_bangunan": luas_bangunan,
         "jumlah_kamar": kamar,
         "jumlah_kamar_mandi": kamar_mandi,
-        "usia_bangunan": usia,
     }, None
 
 
@@ -830,6 +858,7 @@ def dokumentasi():
         except sqlite3.Error:
             segar = None
     konteks = dokumentasi_konteks(dok) if dok else {}
+    konteks["profil_budget"] = _profil_budget_ringkas()
     return render_template(
         "dokumentasi.html", dok=dok, segar=segar, count=count, **konteks
     )
@@ -967,10 +996,9 @@ def create():
             kategori = None
     con.execute(
         "INSERT INTO properti (sumber, lokasi, city_id, luas_m2, luas_bangunan, jumlah_kamar,"
-        " jumlah_kamar_mandi, usia_bangunan, harga, kategori_harga) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " jumlah_kamar_mandi, harga, kategori_harga) VALUES (?,?,?,?,?,?,?,?,?)",
         ("manual-web", nama_kota, cid, nilai["luas_m2"], nilai["luas_bangunan"],
-         nilai["jumlah_kamar"], nilai["jumlah_kamar_mandi"], nilai["usia_bangunan"],
-         harga, kategori))
+         nilai["jumlah_kamar"], nilai["jumlah_kamar_mandi"], harga, kategori))
     con.commit()
     con.close()
     return redirect(url_for("index"))
@@ -981,7 +1009,7 @@ def create():
 def update(pid):
     data = request.get_json(silent=True) or {}
     fields = [k for k in ("lokasi", "luas_m2", "luas_bangunan", "jumlah_kamar",
-              "jumlah_kamar_mandi", "usia_bangunan", "harga", "kategori_harga")
+              "jumlah_kamar_mandi", "harga", "kategori_harga")
               if k in data]
     if not fields:
         return jsonify({"error": "tidak ada field"}), 400
@@ -1009,7 +1037,7 @@ def update(pid):
         if "city_id" not in fields:
             fields.append("city_id")
     for k in ("luas_m2", "luas_bangunan", "harga", "jumlah_kamar",
-              "jumlah_kamar_mandi", "usia_bangunan"):
+              "jumlah_kamar_mandi"):
         if k in fields:
             data[k] = nilai[k]
     sets = ", ".join(f"{f}=?" for f in fields)

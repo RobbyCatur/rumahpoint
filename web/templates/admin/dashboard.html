@@ -47,7 +47,7 @@
   <article class="kpi-card kpi-card--accent">
     <p class="kpi-label">Data properti</p>
     <p class="kpi-value">{{ dataset.total|angka }}</p>
-    <p class="kpi-meta">{{ dataset.manual_web|angka }} manual-web &middot; {{ dataset.murah|angka }} Murah / {{ dataset.mahal|angka }} Mahal</p>
+    <p class="kpi-meta">{{ dataset.manual_web|angka }} manual-web &middot; {{ dataset.murah|angka }} Murah / {{ dataset.mahal|angka }} Mahal &middot; {{ dataset.impor_csv|angka }} impor-csv</p>
   </article>
 
   <article class="kpi-card">
@@ -286,6 +286,89 @@
       {% endif %}
     </div>
   </article>
+</section>
+
+<section class="panel" aria-labelledby="budget-usage-title">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title" id="budget-usage-title">Pemakaian &ldquo;Cari rumah berdasarkan budget&rdquo;</h2>
+      <p class="panel-sub">Riwayat pengguna bersumber budget dibandingkan hasil cek harga biasa, dihitung dari tabel riwayat</p>
+    </div>
+    <span class="badge badge--neutral">{{ pemakaian_budget.jumlah_budget|angka }} dari {{ pemakaian_budget.total_riwayat|angka }} riwayat</span>
+  </div>
+  <div class="panel-body">
+    <div class="mini-stat-grid">
+      <div class="mini-stat-card">
+        <span class="mini-stat-label">Pencarian budget</span>
+        <strong>{{ pemakaian_budget.jumlah_budget|angka }}</strong>
+        <span class="mini-stat-sub">dari {{ pemakaian_budget.total_riwayat|angka }} riwayat tersimpan</span>
+      </div>
+      <div class="mini-stat-card">
+        <span class="mini-stat-label">Porsi budget</span>
+        <strong>{{ pemakaian_budget.persen_budget|desimal(1) }}%</strong>
+        <span class="mini-stat-sub">{{ pemakaian_budget.jumlah_prediksi|angka }} cek harga biasa</span>
+      </div>
+      <div class="mini-stat-card">
+        <span class="mini-stat-label">Rata-rata budget</span>
+        <strong>{{ pemakaian_budget.rata_budget|rupiah_pendek }}</strong>
+        <span class="mini-stat-sub">nominal per pencarian budget</span>
+      </div>
+      <div class="mini-stat-card">
+        <span class="mini-stat-label">Total anggaran</span>
+        <strong>{{ pemakaian_budget.total_budget|rupiah_pendek }}</strong>
+        <span class="mini-stat-sub">akumulasi seluruh budget</span>
+      </div>
+    </div>
+
+    {% if pemakaian_budget.ada_budget %}
+    {% set posisi = pemakaian_budget.posisi %}
+    <div class="budget-usage-grid">
+      <div class="dist-block">
+        <div class="dist-head">
+          <strong>Posisi estimasi terhadap budget</strong>
+          <span>{{ posisi.total|angka }} pencarian berbudget</span>
+        </div>
+        <div class="stacked-track" role="img" aria-label="Posisi estimasi budget: {{ posisi.bawah }} di bawah target, {{ posisi.pas }} sesuai target, {{ posisi.atas }} di atas target">
+          <span class="stacked-seg stacked-seg--budget-bawah" style="width: {{ posisi.persen_bawah }}%;"></span>
+          <span class="stacked-seg stacked-seg--budget-pas" style="width: {{ posisi.persen_pas }}%;"></span>
+          <span class="stacked-seg stacked-seg--budget-atas" style="width: {{ posisi.persen_atas }}%;"></span>
+        </div>
+        <div class="dist-legend">
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-bawah" aria-hidden="true"></span>Di bawah target: <strong>{{ posisi.bawah|angka }}</strong> ({{ posisi.persen_bawah|desimal(1) }}%)</span>
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-pas" aria-hidden="true"></span>Sesuai target: <strong>{{ posisi.pas|angka }}</strong> ({{ posisi.persen_pas|desimal(1) }}%)</span>
+          <span class="legend-item"><span class="legend-dot legend-dot--budget-atas" aria-hidden="true"></span>Di atas target: <strong>{{ posisi.atas|angka }}</strong> ({{ posisi.persen_atas|desimal(1) }}%)</span>
+        </div>
+        <p class="field-hint" style="margin-top:10px;">&ldquo;Sesuai target&rdquo; berarti estimasi berada dalam rentang &plusmn;{{ posisi.batas_persen|desimal(0) }}% dari nominal budget.</p>
+      </div>
+
+      <div>
+        <h3 class="budget-usage-heading">Kota teratas pencarian budget</h3>
+        {% if pemakaian_budget.kota_teratas %}
+        <div class="bar-list">
+          {% for item in pemakaian_budget.kota_teratas %}
+          <div class="bar-item">
+            <div class="bar-label">
+              <span class="bar-city">{{ item.lokasi }}</span>
+              <strong>{{ item.jumlah|angka }} pencarian</strong>
+            </div>
+            <div class="bar-track" aria-hidden="true">
+              <span class="bar-fill" style="width: {{ item.persen_lebar }}%;"></span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="field-hint">Belum ada lokasi pada riwayat pencarian budget.</p>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state empty-state--compact">
+      <h3>Belum ada pencarian budget</h3>
+      <p>Riwayat yang disimpan dengan sumber <code>budget</code> akan mengisi proporsi posisi estimasi dan kota teratas di sini.</p>
+    </div>
+    {% endif %}
+  </div>
 </section>
 
 <section class="grid-2" aria-label="Aktivitas terbaru">
