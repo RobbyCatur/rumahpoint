@@ -327,8 +327,11 @@ class _DetailCard extends StatelessWidget {
             value: '${formatLuas(p.luasBangunan)} m²',
           ),
           _Row(label: 'Kamar tidur', value: '${p.jumlahKamar}'),
-          _Row(label: 'Kamar mandi', value: '${p.jumlahKamarMandi}'),
-          _Row(label: 'Kondisi', value: p.kondisi, isLast: true),
+          _Row(
+            label: 'Kamar mandi',
+            value: '${p.jumlahKamarMandi}',
+            isLast: true,
+          ),
         ],
       ),
     );
