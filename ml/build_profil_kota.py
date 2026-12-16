@@ -99,7 +99,7 @@ def main():
     rows = conn.execute(
         """
         SELECT c.nama, p.luas_m2, p.luas_bangunan, p.jumlah_kamar,
-               p.jumlah_kamar_mandi, p.usia_bangunan, p.harga
+               p.jumlah_kamar_mandi, p.harga
         FROM properti p
         JOIN cities c ON c.id = p.city_id
         """
@@ -110,13 +110,13 @@ def main():
     model_counts = defaultdict(lambda: defaultdict(int))
     tak_dikenal = defaultdict(int)
 
-    for (nama_kota, luas, lb, kamar, km, usia, harga) in rows:
+    for (nama_kota, luas, lb, kamar, km, harga) in rows:
         target = _entitas_asset(nama_kota, kab, kota)
         if target is None:
             tak_dikenal[nama_kota] += 1
             continue
         _, entitas = target
-        per_entity[entitas].append((luas, lb, kamar, km, usia, harga))
+        per_entity[entitas].append((luas, lb, kamar, km, harga))
         model_counts[entitas][nama_kota] += 1
 
     profil = {}
@@ -125,12 +125,11 @@ def main():
         lb = [r[1] for r in data if r[1] and r[1] > 0]
         kamar = [r[2] for r in data if r[2] and r[2] > 0]
         km = [r[3] for r in data if r[3] and r[3] > 0]
-        usia = [r[4] for r in data if r[4] is not None and r[4] >= 0]
-        harga = [r[5] for r in data if r[5] and r[5] > 0]
+        harga = [r[4] for r in data if r[4] and r[4] > 0]
         per_m2 = [
-            r[5] / r[0]
+            r[4] / r[0]
             for r in data
-            if r[5] and r[0] and r[5] > 0 and r[0] > 0
+            if r[4] and r[0] and r[4] > 0 and r[0] > 0
         ]
         if not (luas and harga and per_m2):
             continue
@@ -146,7 +145,6 @@ def main():
             "median_luas_bangunan": _median(lb),
             "median_kamar": int(_median(kamar) or 0),
             "median_kamar_mandi": int(_median(km) or 0),
-            "median_usia": int(_median(usia) or 0),
             "median_harga": _median(harga),
             "p25_harga": _quantile(harga, 0.25),
             "p75_harga": _quantile(harga, 0.75),

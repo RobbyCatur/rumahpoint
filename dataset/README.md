@@ -9,7 +9,7 @@
 ## Kolom seragam
 `sumber, lokasi(kota), luas_m2, luas_bangunan, jumlah_kamar, jumlah_kamar_mandi, usia_bangunan, harga`
 - `harga` = target regresi (Rupiah). `kategori_harga` (Murah/Mahal) **diturunkan di seed.py secara per-sentile per-kota** (≥ median kota tsb = Mahal).
-- `luas_bangunan` bisa kosong (imputasi median saat training). FLUS tidak punya `usia_bangunan` → kosong, diimputasi median juga.
+- `luas_bangunan` bisa kosong (imputasi median saat training). `usia_bangunan` tetap dikumpulkan sebagai data historis, tetapi **bukan fitur model** sejak 17 Nov 2026 (uji fitur: R² tidak berubah, MAE justru naik — lihat `docs/perbandingan_output/age_feature_test.json`).
 - **Filter kewarasan saat training (bukan saat seed)**: `ml/train.py` membuang baris ber-`harga/luas_m2 > Rp 100 juta/m²`
   atau `luas_m2 < 10` — sisa scraping (placeholder `111111111111111`, iklan tanah 1 m2 miliaran). Diukur 22 Okt: **167 baris (0,26 %)**
   sehingga yang dilatih **64.483**, bukan 64.650. Ke-167 baris itu **masih tersimpan di `properti.db` dan di CSV ini** — sengaja,
