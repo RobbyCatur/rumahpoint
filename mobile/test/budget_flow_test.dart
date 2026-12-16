@@ -28,7 +28,6 @@ class _FakeBudgetRepository implements BudgetRepository {
     double? luasBangunan,
     int? jumlahKamar,
     int? jumlahKamarMandi,
-    int? usiaBangunan,
   }) async {
     calls++;
     lastRequest = {
@@ -38,7 +37,6 @@ class _FakeBudgetRepository implements BudgetRepository {
       'luas_bangunan': luasBangunan,
       'jumlah_kamar': jumlahKamar,
       'jumlah_kamar_mandi': jumlahKamarMandi,
-      'usia_bangunan': usiaBangunan,
     };
     return (result: failure == null ? result : null, failure: failure);
   }
@@ -69,7 +67,6 @@ BudgetPrediction _prediction(int harga, {String? label}) {
       luasBangunan: 80,
       jumlahKamar: 5,
       jumlahKamarMandi: 3,
-      usiaBangunan: 9,
     ),
     label: label,
   );

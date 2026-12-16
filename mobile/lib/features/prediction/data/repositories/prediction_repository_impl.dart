@@ -40,8 +40,6 @@ class PredictionRepositoryImpl implements PredictionRepository {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
-    required String kondisi,
     required String lokasi,
     required String provinsi,
     required bool lokasiDidukung,
@@ -52,7 +50,7 @@ class PredictionRepositoryImpl implements PredictionRepository {
         luasBangunan: luasBangunan,
         jumlahKamar: jumlahKamar,
         jumlahKamarMandi: jumlahKamarMandi,
-        usiaBangunan: usiaBangunan,
+        usiaBangunan: 0,
         lokasi: lokasi,
       );
       final input = Map<String, dynamic>.from(data['input'] as Map);
@@ -60,7 +58,6 @@ class PredictionRepositoryImpl implements PredictionRepository {
         prediction: PredictionModel.fromApiJson(
           data,
           input,
-          kondisi: kondisi,
           provinsi: provinsi,
           lokasiDidukung: lokasiDidukung,
         ),
@@ -146,9 +143,8 @@ class PredictionRepositoryImpl implements PredictionRepository {
     }
   }
 
-  List<PredictionModel> _asModels(List<Prediction> history) => history
-      .map((p) => p is PredictionModel ? p : _toModel(p))
-      .toList();
+  List<PredictionModel> _asModels(List<Prediction> history) =>
+      history.map((p) => p is PredictionModel ? p : _toModel(p)).toList();
 
   @override
   Future<Failure?> clearHistory() async {
@@ -197,8 +193,6 @@ class PredictionRepositoryImpl implements PredictionRepository {
     luasBangunan: p.luasBangunan,
     jumlahKamar: p.jumlahKamar,
     jumlahKamarMandi: p.jumlahKamarMandi,
-    usiaBangunan: p.usiaBangunan,
-    kondisi: p.kondisi,
     lokasi: p.lokasi,
     provinsi: p.provinsi,
     lokasiDidukung: p.lokasiDidukung,

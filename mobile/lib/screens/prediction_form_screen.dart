@@ -111,8 +111,6 @@ class _PredictionFormScreenState extends ConsumerState<PredictionFormScreen> {
       luasBangunan: _luasBangunan,
       jumlahKamar: _kamar,
       jumlahKamarMandi: _kamarMandi,
-      usiaBangunan: 0,
-      kondisi: 'Baru',
       lokasi: w.nama,
       provinsi: w.provinsi,
       lokasiDidukung: w.didukung,

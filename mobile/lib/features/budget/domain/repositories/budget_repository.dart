@@ -9,6 +9,5 @@ abstract class BudgetRepository {
     double? luasBangunan,
     int? jumlahKamar,
     int? jumlahKamarMandi,
-    int? usiaBangunan,
   });
 }

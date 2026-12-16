@@ -10,8 +10,6 @@ class Prediction {
     required this.luasBangunan,
     required this.jumlahKamar,
     required this.jumlahKamarMandi,
-    required this.usiaBangunan,
-    required this.kondisi,
     required this.lokasi,
     required this.provinsi,
     required this.lokasiDidukung,
@@ -32,10 +30,6 @@ class Prediction {
   final double luasBangunan;
   final int jumlahKamar;
   final int jumlahKamarMandi;
-  final int usiaBangunan;
-
-  /// 'Baru' | 'Bekas' — label UI untuk usiaBangunan.
-  final String kondisi;
   final String lokasi;
   final String provinsi;
 
