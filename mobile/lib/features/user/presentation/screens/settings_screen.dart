@@ -1,16 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/app_cache_service.dart';
 import '../../../../core/ui/app_widgets.dart';
 import '../../../../providers/theme_provider.dart';
 import '../../../../theme.dart';
 import '../providers/user_providers.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _clearingCache = false;
+
+  Future<void> _confirmClearCache() async {
+    if (_clearingCache) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus cache?'),
+        content: const Text(
+          'Cache gambar, data sementara wilayah, dan draf formulir lokal akan '
+          'dibersihkan. Sesi masuk, riwayat, dan pengaturan akun tetap aman.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppTone.of(dialogContext).negative,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || _clearingCache) return;
+
+    setState(() => _clearingCache = true);
+    var berhasil = false;
+    try {
+      await ref.read(appCacheServiceProvider).clearCache();
+      berhasil = true;
+    } catch (_) {
+      berhasil = false;
+    } finally {
+      if (mounted) setState(() => _clearingCache = false);
+    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      berhasil ? 'Cache berhasil dihapus.' : 'Gagal menghapus cache.',
+      danger: !berhasil,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tone = AppTone.of(context);
     final mode = ref.watch(themeModeProvider);
     final gps = ref.watch(gpsPriorityProvider);
@@ -109,6 +162,24 @@ class SettingsScreen extends ConsumerWidget {
                 value: gps,
                 onChanged: (value) =>
                     ref.read(gpsPriorityProvider.notifier).setPriority(value),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Text(
+            'Penyimpanan',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: tone.textMuted),
+          ),
+          const SizedBox(height: 8),
+          AppMenuGroup(
+            children: [
+              AppMenuRow(
+                icon: Icons.cleaning_services_outlined,
+                label: 'Hapus cache',
+                description: 'Bersihkan cache memori dan draf formulir lokal',
+                onTap: _confirmClearCache,
               ),
             ],
           ),

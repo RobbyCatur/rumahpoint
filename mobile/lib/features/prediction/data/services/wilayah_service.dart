@@ -69,6 +69,12 @@ class WilayahService {
 
   static List<BatasWilayah>? _batasCache;
 
+  /// Kosongkan cache JSON wilayah dan batas wilayah di memori.
+  static void clearCache() {
+    _cache = null;
+    _batasCache = null;
+  }
+
   /// Batas kab/kota (poligon) dari asset `assets/data/batas.json`.
   static Future<List<BatasWilayah>> loadBatas() async {
     if (_batasCache != null) return _batasCache!;
