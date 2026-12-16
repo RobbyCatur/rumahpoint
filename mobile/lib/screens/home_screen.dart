@@ -49,22 +49,22 @@ class HomeScreen extends ConsumerWidget {
             PageIntro(eyebrow: sapaan, title: 'Cari rumah'),
             const SizedBox(height: 16),
             _ActionRow(
-              key: anchors.keyFor(TutorialTarget.kartuBudget),
-              icon: Icons.payments_outlined,
-              title: 'Cari dari budget',
-              subtitle: 'Pilihan sesuai budget dan lokasi.',
-              semanticLabel: 'Cari properti dari budget',
-              variant: AppCardVariant.highlight,
-              onTap: () => context.push('/budget'),
-            ),
-            const SizedBox(height: 10),
-            _ActionRow(
               key: anchors.keyFor(TutorialTarget.kartuPrediksi),
               icon: Icons.home_work_outlined,
               title: 'Cek harga rumah',
               subtitle: 'Estimasi dari detail properti.',
               semanticLabel: 'Cek harga sebuah rumah',
+              variant: AppCardVariant.highlight,
               onTap: () => context.push('/prediksi'),
+            ),
+            const SizedBox(height: 10),
+            _ActionRow(
+              key: anchors.keyFor(TutorialTarget.kartuBudget),
+              icon: Icons.payments_outlined,
+              title: 'Cari dari budget',
+              subtitle: 'Pilihan sesuai budget dan lokasi.',
+              semanticLabel: 'Cari properti dari budget',
+              onTap: () => context.push('/budget'),
             ),
             KeyedSubtree(
               key: anchors.keyFor(TutorialTarget.riwayatTerbaru),
@@ -183,9 +183,8 @@ class _BrandBar extends StatelessWidget {
 }
 
 /// Satu baris fitur di Beranda. Dipakai dua kali (budget & cek harga) supaya
-/// bentuk, ikon, dan panahnya seragam; bedanya hanya latar kartu: budget
-/// memakai `highlight` karena itu jalur yang paling sering dipakai orang yang
-/// belum punya rumah incaran.
+/// bentuk, ikon, dan panahnya seragam; cek harga memakai `highlight` sebagai
+/// fitur utama.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
     super.key,

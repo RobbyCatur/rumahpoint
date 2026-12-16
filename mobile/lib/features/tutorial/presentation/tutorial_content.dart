@@ -26,20 +26,20 @@ class TutorialStep {
 const tutorialContent = <TutorialPage, List<TutorialStep>>{
   TutorialPage.beranda: [
     TutorialStep(
-      icon: Icons.payments_outlined,
-      title: 'Cari rumah dari budget',
-      message:
-          'Buka menu ini, lalu isi budget dan lokasi. Aplikasi menyarankan '
-          'spesifikasi rumah yang masuk anggaranmu.',
-      target: TutorialTarget.kartuBudget,
-    ),
-    TutorialStep(
       icon: Icons.home_work_outlined,
       title: 'Prediksi harga rumah',
       message:
           'Punya rumah incaran? Isi luas tanah, luas bangunan, jumlah kamar, '
           'dan lokasi untuk melihat estimasi harganya.',
       target: TutorialTarget.kartuPrediksi,
+    ),
+    TutorialStep(
+      icon: Icons.payments_outlined,
+      title: 'Cari rumah dari budget',
+      message:
+          'Buka menu ini, lalu isi budget dan lokasi. Aplikasi menyarankan '
+          'spesifikasi rumah yang masuk anggaranmu.',
+      target: TutorialTarget.kartuBudget,
     ),
     TutorialStep(
       icon: Icons.history_rounded,
