@@ -22,7 +22,6 @@ class _OfflineRemote extends PredictionRemoteDatasource {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
     required String lokasi,
   }) async {
     throw DioException(

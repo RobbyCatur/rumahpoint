@@ -47,7 +47,6 @@ class DelayedRemote extends PredictionRemoteDatasource {
     required double luasBangunan,
     required int jumlahKamar,
     required int jumlahKamarMandi,
-    required int usiaBangunan,
     required String lokasi,
   }) {
     started.complete();
@@ -222,7 +221,6 @@ void main() {
           'luas_bangunan': 80,
           'jumlah_kamar': 3,
           'jumlah_kamar_mandi': 2,
-          'usia_bangunan': 0,
           'lokasi': 'Bekasi',
         },
         'estimasi_harga_rupiah': 500000000,
