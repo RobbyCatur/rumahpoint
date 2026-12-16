@@ -171,12 +171,18 @@ def test_load_and_clean_log_harga(tmp_path, monkeypatch):
     assert df["log_harga"].iloc[0] == pytest.approx(9.0)
 
 
-def test_load_and_clean_median_usia_tercatat(tmp_path, monkeypatch):
-    """Median usia ikut ditulis ke meta.json lewat kunci median_* dan dipakai cloud."""
+def test_load_and_clean_tidak_lagi_memakai_usia(tmp_path, monkeypatch):
+    """Usia bukan fitur model (keputusan 17 Nov 2026), jadi tidak diimputasi.
+
+    Kolomnya tetap ada di CSV/DB sebagai data historis; yang berubah hanya
+    daftar fitur dan median yang ditulis ke meta.json untuk cloud.
+    """
     _siapkan(tmp_path, monkeypatch, [
         _baris("Kota A", 100, 500_000_000, usia=5),
         _baris("Kota A", 100, 600_000_000, usia=15),
         _baris("Kota A", 100, 700_000_000, usia=None),
     ])
-    _, medians = train.load_and_clean()
-    assert medians["median_usia_bangunan"] == 10.0
+    df, medians = train.load_and_clean()
+    assert "median_usia_bangunan" not in medians
+    assert "usia_bangunan" not in train.NUM_FEATURES
+    assert len(df) == 3

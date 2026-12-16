@@ -250,7 +250,6 @@ def gabung():
         "dataset": {
             "baris_setelah_filter": int(n_rows),
             "median_luas_bangunan": medians["median_luas_bangunan"],
-            "median_usia_bangunan": medians["median_usia_bangunan"],
         },
         "split": {"test_size": 0.2, "random_state": 42,
                   "n_latih": int(len(Xtr)), "n_uji": int(len(Xte)),

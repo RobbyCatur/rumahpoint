@@ -338,9 +338,26 @@ def main():
     p1 = int(((pd.to_numeric(df["_luas_raw"], errors="coerce") == 1.0) &
               (pd.to_numeric(df["_lb_raw"], errors="coerce").fillna(0) > 100)).sum())
     usia_mentah = pd.to_numeric(df["_usia_raw"], errors="coerce")
-    usia_umur = int(((usia_mentah >= 0) & (usia_mentah <= 126)).sum())
     usia_kosong = int(usia_mentah.isna().sum())
     lb_kosong = int(df["luas_bangunan"].isna().sum())
+    try:
+        with open(os.path.join(ROOT, "docs", "perbandingan_output",
+                               "age_feature_test.json"), encoding="utf-8") as f:
+            uji_usia = json.load(f)
+    except OSError:
+        uji_usia = None
+    if uji_usia:
+        delta = uji_usia.get("delta", {})
+        angka_r2 = (f"{delta.get('r2_holdout', 0):+.5f}").replace(".", ",")
+        angka_mae = (f"{delta.get('mae_rupiah_holdout', 0):,.0f}").replace(",", ".")
+        arah = "buruk" if delta.get("mae_rupiah_holdout", 0) > 0 else "baik"
+        isi_usia = (
+            f"Uji fitur 17 Nov 2026: menambahkannya mengubah R² hold-out {angka_r2} dan MAE "
+            f"Rp {angka_mae} lebih {arah}; keputusan: "
+            f"{uji_usia.get('keputusan', 'dibuang')}.")
+    else:
+        isi_usia = ("Keputusan beserta angkanya ada di "
+                    "docs/perbandingan_output/age_feature_test.json.")
 
     # `sumber` di DB menyimpan label per portal/kota (513 nilai); kelompokkan ke 6 sumber.
     label = df["sumber"].fillna("(tanpa sumber)").astype(str).str.split("/").str[0]
@@ -485,8 +502,8 @@ def main():
             {"langkah": "Imputasi median", "sebelum": int(len(data)),
              "sesudah": int(len(data)),
              "catatan": f"luas_bangunan kosong {lb_kosong} baris -> "
-                        f"{meta['median_luas_bangunan']:g}; usia_bangunan kosong "
-                        f"{usia_kosong} baris -> {meta['median_usia_bangunan']:g}."},
+                        f"{meta['median_luas_bangunan']:g}. Usia bangunan tidak diimputasi "
+                        f"karena bukan fitur model."},
             {"langkah": "log10(harga) + OneHot lokasi", "sebelum": int(len(data)),
              "sesudah": int(len(data)),
              "catatan": f"Model mengenal {len(prep.named_transformers_['cat'].categories_[0])} "
@@ -503,12 +520,9 @@ def main():
             "catatan": catatan_evaluasi,
         },
         "keterbatasan": [
-            {"judul": "Usia bangunan sudah satu satuan",
-             "isi": f"Seed mengubah nilai bertahun menjadi umur dan mengosongkan nilai di luar "
-                    f"rentang; kini {usia_umur} baris berisi umur 0 sampai 126 dan {usia_kosong} "
-                    f"baris kosong diisi median {meta['median_usia_bangunan']:g}. Mobile hanya "
-                    f"mengirim 0 (Baru) atau 10 (Bekas), sedangkan model mengenal rentang usia "
-                    f"yang jauh lebih lebar."},
+            {"judul": "Usia bangunan dibuang sebagai fitur",
+             "isi": f"Kolom usia tetap disimpan sebagai data historis "
+                    f"({usia_kosong} baris kosong), tetapi tidak masuk model. {isi_usia}"},
             {"judul": "Lokasi disimpan dalam dua lapis",
              "isi": f"Tabel properti menyimpan ejaan mentah di kolom lokasi, sedangkan pelatihan "
                     f"membaca nama kota kanonik lewat city_id; {df['lokasi'].nunique()} kota "
@@ -529,7 +543,9 @@ def main():
         ],
         "perbandingan": {
             "split": banding["split"],
-            "dataset": banding["dataset"],
+            # median usia dibuang dari tampilan: fitur itu tidak dipakai model lagi
+            "dataset": {k: v for k, v in banding["dataset"].items()
+                        if k != "median_usia_bangunan"},
             "catatan": banding["split"]["catatan"],
         },
         "grafik": grafik,
