@@ -1,7 +1,7 @@
 {% extends "admin_base.html" %}
-{% block title %}Riwayat Prediksi | Panel Admin Rumah Point{% endblock %}
-{% block page_crumb %}Riwayat Prediksi{% endblock %}
-{% block page_title %}Riwayat Prediksi{% endblock %}
+{% block title %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %} | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %}{% endblock %}
+{% block page_title %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %}{% endblock %}
 
 {% block topbar_actions %}
 <a class="button button-secondary" href="/admin/pengguna">Kelola Pengguna</a>
@@ -9,10 +9,11 @@
 {% endblock %}
 
 {% block content %}
+{% set judul_riwayat = 'Riwayat Budget' if filters.jenis == 'budget' else ('Riwayat Cek Harga' if filters.jenis == 'prediksi' else 'Riwayat Prediksi') %}
 <section class="summary-strip summary-strip--4" aria-label="Ringkasan riwayat prediksi">
   <div class="summary-strip-item summary-strip-item--stack">
     <span class="summary-strip-label">Total Riwayat</span>
-    <strong>{{ summary.total_cocok|angka }} prediksi</strong>
+    <strong>{{ summary.total_cocok|angka }} {{ 'pencarian' if filters.jenis == 'budget' else 'prediksi' }}</strong>
     <span class="summary-strip-sub">
       {% if has_active_filter %}
       dari {{ history_total|angka }} total tersimpan
@@ -25,7 +26,7 @@
   <div class="summary-strip-item summary-strip-item--stack">
     <span class="summary-strip-label">Pengguna Unik</span>
     <strong>{{ summary.pengguna_unik|angka }} akun</strong>
-    <span class="summary-strip-sub">Pembuat prediksi pada hasil</span>
+    <span class="summary-strip-sub">Pembuat {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} pada hasil</span>
   </div>
 
   <div class="summary-strip-item summary-strip-item--stack">
@@ -60,8 +61,8 @@
 <section class="panel" aria-labelledby="filter-riwayat-title">
   <div class="panel-head">
     <div>
-      <h2 class="panel-title" id="filter-riwayat-title">Filter Riwayat Prediksi</h2>
-      <p class="panel-sub">Telusuri riwayat prediksi pengguna berdasarkan akun, lokasi, kategori harga, atau rentang tanggal.</p>
+      <h2 class="panel-title" id="filter-riwayat-title">Filter {{ judul_riwayat }}</h2>
+      <p class="panel-sub">Telusuri {{ judul_riwayat|lower }} pengguna berdasarkan akun, lokasi, kategori harga, atau rentang tanggal.</p>
     </div>
     {% if has_active_filter %}
     <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
@@ -153,7 +154,7 @@
 <section class="panel" aria-labelledby="tabel-riwayat-title">
   <div class="panel-head">
     <div>
-      <h2 class="panel-title" id="tabel-riwayat-title">Daftar Riwayat Prediksi</h2>
+      <h2 class="panel-title" id="tabel-riwayat-title">Daftar {{ judul_riwayat }}</h2>
       <p class="panel-sub">
         {% if total_filtered > 0 %}
         Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} riwayat
@@ -291,8 +292,8 @@
         <path d="M12 7v5l3 2"></path>
       </svg>
     </div>
-    <h3>Belum ada riwayat prediksi</h3>
-    <p>Database belum memiliki riwayat prediksi. Riwayat akan muncul di sini setelah pengguna aplikasi mobile menyimpan hasil prediksi melalui <code>POST /history</code>.</p>
+    <h3>Belum ada {{ judul_riwayat|lower }}</h3>
+    <p>Database belum memiliki {{ judul_riwayat|lower }}. Riwayat akan muncul di sini setelah pengguna aplikasi mobile menyimpan hasil {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} melalui <code>POST /history</code>.</p>
   </div>
   {% else %}
   <div class="empty-state">
@@ -303,7 +304,7 @@
       </svg>
     </div>
     <h3>Tidak ada riwayat yang cocok</h3>
-    <p>Tidak ditemukan prediksi yang sesuai dengan filter aktif. Coba ubah kata kunci, kota, kategori, atau rentang tanggal.</p>
+    <p>Tidak ditemukan {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} yang sesuai dengan filter aktif. Coba ubah kata kunci, kota, kategori, atau rentang tanggal.</p>
     {% if has_active_filter %}
     <div class="empty-state-actions">
       <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
