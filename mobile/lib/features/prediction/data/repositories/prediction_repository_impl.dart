@@ -56,6 +56,9 @@ class PredictionRepositoryImpl implements PredictionRepository {
         lokasi: lokasi,
       );
       final input = Map<String, dynamic>.from(data['input'] as Map);
+      // Cloud ML tidak lagi memakai/mengembalikan usia_bangunan (bukan fitur model),
+      // jadi nilai dari form disisipkan supaya riwayat tetap mencatat kondisi.
+      input['usia_bangunan'] = usiaBangunan;
       return (
         prediction: PredictionModel.fromApiJson(
           data,

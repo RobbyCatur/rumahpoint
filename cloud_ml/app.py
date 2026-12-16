@@ -55,7 +55,6 @@ def _to_frame(payload: dict) -> pd.DataFrame:
         "luas_m2": float(payload.get("luas_m2", 0) or 0),
         "jumlah_kamar": float(payload.get("jumlah_kamar", 0) or 0),
         "jumlah_kamar_mandi": float(payload.get("jumlah_kamar_mandi", 0) or 0),
-        "usia_bangunan": float(payload.get("usia_bangunan", 0) or 0),
         "luas_bangunan": lb,
         "lokasi": str(payload.get("lokasi", "")).replace("Jak. Utara", "Jakarta Utara").strip(),
     }
@@ -70,7 +69,7 @@ def health():
 @app.post("/predict")
 def predict():
     payload = request.get_json(silent=True) or {}
-    required = ["luas_m2", "jumlah_kamar", "jumlah_kamar_mandi", "usia_bangunan", "lokasi"]
+    required = ["luas_m2", "jumlah_kamar", "jumlah_kamar_mandi", "lokasi"]
     missing = [k for k in required if payload.get(k) in (None, "")]
     if missing:
         return jsonify({"error": "field hilang", "missing": missing}), 400
@@ -112,7 +111,6 @@ def _profil_untuk(lokasi: str) -> dict:
             "median_luas_bangunan": float(META.get("median_luas_bangunan", 63)),
             "median_kamar": int(META.get("median_jumlah_kamar", 2)),
             "median_kamar_mandi": int(META.get("median_jumlah_kamar_mandi", 2)),
-            "median_usia": int(META.get("median_usia_bangunan", 9)),
             "median_harga": None,
             "p25_harga": None,
             "p75_harga": None,
@@ -128,7 +126,6 @@ def _prediksi_spesifikasi(spesifikasi: dict, model_lokasi: str) -> dict:
         "luas_bangunan": spesifikasi["luas_bangunan"],
         "jumlah_kamar": spesifikasi["jumlah_kamar"],
         "jumlah_kamar_mandi": spesifikasi["jumlah_kamar_mandi"],
-        "usia_bangunan": spesifikasi["usia_bangunan"],
         "lokasi": model_lokasi,
     })
     harga = float(10 ** reg_model.predict(df)[0])
@@ -157,8 +154,6 @@ def _spek_tipikal(luas: float, profil: dict) -> dict:
         "luas_bangunan": round(min(max(lb, 20.0), 500.0), 1),
         "jumlah_kamar": min(kamar, 10),
         "jumlah_kamar_mandi": min(km, 10),
-        "usia_bangunan": int(profil.get("median_usia")
-                             if profil.get("median_usia") is not None else 9),
     }
 
 
@@ -172,9 +167,6 @@ def _spesifikasi_input(profil: dict, opsional: dict) -> dict:
                             or META.get("median_jumlah_kamar", 2)),
         "jumlah_kamar_mandi": int(profil.get("median_kamar_mandi")
                                   or META.get("median_jumlah_kamar_mandi", 2)),
-        "usia_bangunan": int(profil.get("median_usia")
-                             if profil.get("median_usia") is not None
-                             else META.get("median_usia_bangunan", 9)),
     }
     spek.update(opsional)
     return spek
@@ -243,7 +235,7 @@ def recommend_budget():
 
     opsional = {}
     for kunci in ("luas_m2", "luas_bangunan", "jumlah_kamar",
-                  "jumlah_kamar_mandi", "usia_bangunan"):
+                  "jumlah_kamar_mandi"):
         nilai = payload.get(kunci)
         if nilai in (None, ""):
             continue
@@ -254,11 +246,9 @@ def recommend_budget():
         if (isinstance(nilai, bool) or not math.isfinite(angka)
                 or angka > np.finfo(np.float32).max):
             return jsonify({"error": f"{kunci} harus berupa angka yang valid"}), 400
-        if angka < 0 or (angka == 0 and kunci != "usia_bangunan"):
-            return jsonify({"error": f"{kunci} harus lebih dari nol"
-                            if kunci != "usia_bangunan"
-                            else "usia_bangunan tidak boleh negatif"}), 400
-        if kunci in ("jumlah_kamar", "jumlah_kamar_mandi", "usia_bangunan"):
+        if angka <= 0:
+            return jsonify({"error": f"{kunci} harus lebih dari nol"}), 400
+        if kunci in ("jumlah_kamar", "jumlah_kamar_mandi"):
             if not angka.is_integer():
                 return jsonify({"error": f"{kunci} harus berupa bilangan bulat"}), 400
             angka = int(angka)
@@ -281,7 +271,7 @@ def recommend_budget():
             kunci: profil.get(kunci)
             for kunci in (
                 "n", "median_luas_m2", "median_luas_bangunan",
-                "median_kamar", "median_kamar_mandi", "median_usia",
+                "median_kamar", "median_kamar_mandi",
                 "median_harga", "median_harga_per_m2",
             )
         },

@@ -3,8 +3,7 @@
     "luas_m2",
     "luas_bangunan",
     "jumlah_kamar",
-    "jumlah_kamar_mandi",
-    "usia_bangunan"
+    "jumlah_kamar_mandi"
   ],
   "cat_features": [
     "lokasi"
@@ -3008,6 +3007,5 @@
   "median_luas_m2": 98.0,
   "median_luas_bangunan": 63.0,
   "median_jumlah_kamar": 2.0,
-  "median_jumlah_kamar_mandi": 2.0,
-  "median_usia_bangunan": 9.0
+  "median_jumlah_kamar_mandi": 2.0
 }

@@ -43,7 +43,7 @@ class PredictionModel extends Prediction {
       luasBangunan: (input['luas_bangunan'] as num? ?? 0).toDouble(),
       jumlahKamar: (input['jumlah_kamar'] as num).toInt(),
       jumlahKamarMandi: (input['jumlah_kamar_mandi'] as num).toInt(),
-      usiaBangunan: (input['usia_bangunan'] as num).toInt(),
+      usiaBangunan: (input['usia_bangunan'] as num? ?? 0).toInt(),
       kondisi: kondisi,
       lokasi: input['lokasi'].toString(),
       provinsi: provinsi,
