@@ -91,10 +91,11 @@ class ContactUsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Untuk laporan kendala, pertanyaan ketentuan, atau permintaan '
-            'terkait akun dan penghapusan data, kunjungi situs web Rumah Point '
-            'atau susun draf laporan lewat tombol di bawah (sertakan langkah '
-            'kejadian, versi aplikasi, dan jenis perangkat).',
+            'Kunjungi situs web RumahPoint untuk melihat informasi proyek '
+            'dan dokumentasi. Untuk melaporkan kendala, bertanya soal '
+            'ketentuan, atau mengajukan permintaan terkait akun dan '
+            'penghapusan data, susun draf laporan lewat tombol di bawah '
+            '(sertakan langkah kejadian, versi aplikasi, dan jenis perangkat).',
             style: TextStyle(fontSize: 13, height: 1.6, color: tone.textMuted),
           ),
           const SizedBox(height: 14),
