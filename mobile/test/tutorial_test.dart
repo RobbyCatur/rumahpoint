@@ -31,15 +31,12 @@ void main() {
     tester.appRouter.go('/beranda');
     await tester.pumpAndSettle();
     expect(find.text('Panduan Beranda'), findsOneWidget);
-    expect(find.text('Cari rumah dari budget'), findsOneWidget);
+    expect(find.text('Prediksi harga rumah'), findsOneWidget);
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Prediksi harga rumah'), findsOneWidget);
-    expect(
-      find.textContaining('luas tanah, luas bangunan, jumlah kamar, dan lokasi'),
-      findsOneWidget,
-    );
+    expect(find.text('Cari rumah dari budget'), findsOneWidget);
+    expect(find.textContaining('budget dan lokasi'), findsOneWidget);
     expect(find.textContaining('kondisi'), findsNothing);
 
     await tester.tap(find.text('Lanjut'));
@@ -81,12 +78,12 @@ void main() {
     // Regresi: latar tidak boleh di-blur (dulu memakai BackdropFilter
     // sehingga fitur di belakang panduan tidak terlihat).
     expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.text('Cari rumah dari budget'), findsOneWidget);
+    expect(find.text('Prediksi harga rumah'), findsOneWidget);
 
-    // Kartu panduan harus menempel di bawah kartu budget yang disorot,
+    // Kartu panduan harus menempel di bawah kartu cek harga yang disorot,
     // bukan melayang di tengah layar.
-    final target = tester.getRect(find.text('Cari dari budget'));
-    final judulKartu = tester.getRect(find.text('Cari rumah dari budget'));
+    final target = tester.getRect(find.text('Cek harga rumah'));
+    final judulKartu = tester.getRect(find.text('Prediksi harga rumah'));
 
     expect(
       judulKartu.top,
@@ -98,7 +95,7 @@ void main() {
       lessThan(200),
       reason: 'kartu harus menempel dekat sorotan, bukan jauh di bawah',
     );
-    // Kartu budget selebar layar, jadi sorotannya berpusat di layar: kartu
+    // Kartu cek harga selebar layar, jadi sorotannya berpusat di layar: kartu
     // panduan juga harus ikut berpusat, bukan menempel ke teks (teksnya rata
     // kiri di dalam kartu).
     final layar = MediaQuery.of(
@@ -134,55 +131,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Panduan Profil diputar ulang dari Beranda dan mengikuti layar baru', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(_allSeen);
-    useTallSurface(tester);
+  testWidgets(
+    'Panduan Profil diputar ulang dari Beranda dan mengikuti layar baru',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(_allSeen);
+      useTallSurface(tester);
 
-    await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
+      await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
-    // Menu panduan tidak lagi ada di Profil; tombol bantuan ada di Beranda.
-    tester.appRouter.go('/profil');
-    await tester.pumpAndSettle();
-    expect(find.text('Panduan aplikasi'), findsNothing);
+      // Menu panduan tidak lagi ada di Profil; tombol bantuan ada di Beranda.
+      tester.appRouter.go('/profil');
+      await tester.pumpAndSettle();
+      expect(find.text('Panduan aplikasi'), findsNothing);
 
-    tester.appRouter.go('/beranda');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Panduan aplikasi'));
-    await tester.pumpAndSettle();
+      tester.appRouter.go('/beranda');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Panduan aplikasi'));
+      await tester.pumpAndSettle();
 
-    expect(
-      find.text('Putar ulang panduan singkat untuk tiap halaman.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Kartu profil, pengaturan aplikasi, dan bantuan.'),
-      findsOneWidget,
-    );
+      expect(
+        find.text('Putar ulang panduan singkat untuk tiap halaman.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Kartu profil, pengaturan aplikasi, dan bantuan.'),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.text('Panduan Profil'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Panduan Profil'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Panduan Profil'), findsOneWidget);
-    expect(find.text('Kelola profil'), findsOneWidget);
+      expect(find.text('Panduan Profil'), findsOneWidget);
+      expect(find.text('Kelola profil'), findsOneWidget);
 
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Atur tema dan GPS'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      expect(find.text('Atur tema dan GPS'), findsOneWidget);
 
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lihat bantuan dan kebijakan'), findsOneWidget);
-    expect(find.textContaining('Bantuan atau Ketentuan'), findsOneWidget);
-    expect(find.textContaining('pertanyaan umum, kontak'), findsOneWidget);
-    expect(find.textContaining('Bantuan dan ketentuan'), findsNothing);
-    expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lihat bantuan dan kebijakan'), findsOneWidget);
+      expect(find.textContaining('Bantuan atau Ketentuan'), findsOneWidget);
+      expect(find.textContaining('pertanyaan umum, kontak'), findsOneWidget);
+      expect(find.textContaining('Bantuan dan ketentuan'), findsNothing);
+      expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Selesai'));
-    await tester.pumpAndSettle();
-    expect(find.text('Panduan Profil'), findsNothing);
-  });
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Panduan Profil'), findsNothing);
+    },
+  );
 
   testWidgets('Memutar ulang panduan membuka halaman yang dijelaskan', (
     tester,

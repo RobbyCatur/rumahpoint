@@ -289,6 +289,29 @@ void main() {
     await pumpAplikasi(tester, auth: FakeAuthRepository.masuk());
 
     expect(find.text('Cari dari budget'), findsOneWidget);
+    expect(find.text('Cek harga rumah'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Cek harga rumah')).dy,
+      lessThan(tester.getTopLeft(find.text('Cari dari budget')).dy),
+    );
+    final kartuCekHarga = tester.widget<AppCard>(
+      find
+          .ancestor(
+            of: find.text('Cek harga rumah'),
+            matching: find.byType(AppCard),
+          )
+          .first,
+    );
+    final kartuBudget = tester.widget<AppCard>(
+      find
+          .ancestor(
+            of: find.text('Cari dari budget'),
+            matching: find.byType(AppCard),
+          )
+          .first,
+    );
+    expect(kartuCekHarga.variant, AppCardVariant.highlight);
+    expect(kartuBudget.variant, AppCardVariant.plain);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
