@@ -50,7 +50,6 @@ class PredictionRepositoryImpl implements PredictionRepository {
         luasBangunan: luasBangunan,
         jumlahKamar: jumlahKamar,
         jumlahKamarMandi: jumlahKamarMandi,
-        usiaBangunan: 0,
         lokasi: lokasi,
       );
       final input = Map<String, dynamic>.from(data['input'] as Map);
