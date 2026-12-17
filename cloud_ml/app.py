@@ -89,12 +89,13 @@ def predict():
     kategori = str(clf_model.predict(df)[0])
     proba = clf_model.predict_proba(df)[0]
     conf = float(np.max(proba))
-    # Rentang empiris: p25–p75 harga per kota bila ada, fallback ke median global.
+    # Rentang empiris: estimasi x faktor kalibrasi galat dari meta.json
+    # (rentang_faktor, pita 80%); fallback ±25% bila meta lama belum punya.
     lokasi = df.iloc[0]["lokasi"]
     cukup_data = CAKUPAN.get(lokasi, 0) >= AMAN_MIN
-    profil = PROFIL_KOTA.get(lokasi, {})
-    p25 = profil.get("p25_harga") or META.get("p25_harga")
-    p75 = profil.get("p75_harga") or META.get("p75_harga")
+    faktor = META.get("rentang_faktor") or {}
+    fb = float(faktor.get("bawah", 0.75))
+    fa = float(faktor.get("atas", 1.25))
     return jsonify({
         "estimasi_harga_rupiah": int(round(harga, -5)),
         "estimasi_harga_string": _rupiah(harga),
@@ -102,8 +103,8 @@ def predict():
         "confidence": round(conf, 3),
         "cukup_data": cukup_data,
         "peringatan": None if cukup_data else PERINGATAN_KURANG_DATA,
-        "rentang_bawah": _rupiah(p25) if p25 else _rupiah(harga * 0.75),
-        "rentang_atas": _rupiah(p75) if p75 else _rupiah(harga * 1.25),
+        "rentang_bawah": _rupiah(harga * fb),
+        "rentang_atas": _rupiah(harga * fa),
         "input": df.iloc[0].to_dict(),
     })
 

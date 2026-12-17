@@ -248,7 +248,15 @@ def main():
             pass
         con.close()
     counts = df["lokasi"].value_counts().to_dict()
-    harga_idr = df[TARGET_REG].map(lambda y: 10 ** y)
+
+    # Rentang harga yang ditampilkan = estimasi x faktor, dikalibrasi dari galat
+    # model pada set uji yang sama (docs/DISKUSI-PERINGATAN-CAKUPAN-DATA.md §11.5):
+    # faktor = max(aktual/pred, pred/aktual); q80 memberi pita yang menutupi 80%.
+    pred_uji = 10 ** rf.predict(X_test)
+    aktual_uji = 10 ** yte_reg.to_numpy()
+    rasio = np.maximum(aktual_uji / pred_uji, pred_uji / aktual_uji)
+    q80 = float(np.quantile(rasio, 0.80))
+
     meta = {
         "num_features": NUM_FEATURES,
         "cat_features": CAT_FEATURES,
@@ -259,8 +267,11 @@ def main():
                        for c, n in counts.items()},
         "city_slugs": city_slugs,  # nama -> slug; dipakai fase model per-kota (003)
         **medians,  # memuat median_luas_bangunan (dipakai cloud utk imputasi) dll.
-        "p25_harga": round(float(harga_idr.quantile(0.25)), 2),
-        "p75_harga": round(float(harga_idr.quantile(0.75)), 2),
+        "rentang_faktor": {
+            "tingkat": 0.8,
+            "bawah": round(1 / q80, 3),
+            "atas": round(q80, 3),
+        },
     }
     with open(os.path.join(OUT_DIR, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
