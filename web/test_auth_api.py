@@ -457,6 +457,32 @@ def test_sync_menyimpan_sumber_dan_budget(client):
     assert r.status_code == 400
 
 
+def test_sync_menerima_payload_tanpa_usia_bangunan_seperti_mobile(client):
+    """Payload riwayat mobile (`PredictionModel.toMap`) tidak memuat
+    `usiaBangunan`/`kondisi` (usia bukan fitur model). Sync harus tetap
+    menyimpannya dengan nilai bawaan, bukan menolak 400."""
+    token = sesi(client)["access_token"]
+    headers = bearer(client, token)
+    catatan = {
+        "clientId": "local:uji-mobile", "luasM2": 110, "luasBangunan": 85,
+        "jumlahKamar": 4, "jumlahKamarMandi": 3, "lokasi": "Surabaya",
+        "provinsi": "Jawa Timur", "lokasiDidukung": True, "estimasiHarga": 800000000,
+        "estimasiString": "Rp 800 Juta", "rentangBawah": "", "rentangAtas": "",
+        "kategori": "Mahal", "confidence": 0.9,
+        "createdAt": "2026-12-17T07:40:00Z", "sumber": "prediksi",
+    }
+    r = client.post("/account/sync", json={"operations": [{
+        "id": "op-mobile", "kind": "history",
+        "key": "local:uji-mobile", "value": catatan, "deleted": False}]},
+        headers=headers)
+    assert r.status_code == 200, r.get_json()
+    item = client.get("/history", headers=headers).get_json()["items"][0]
+    assert item["client_id"] == "local:uji-mobile"
+    assert item["sumber"] == "prediksi" and item["budget"] is None
+    # Nilai bawaan: usia 0 (Baru) — metadata historis, bukan fitur model.
+    assert item["usia_bangunan"] == 0
+
+
 def test_history_paginasi(client):
     token = sesi(client)["access_token"]
     for i in range(3):

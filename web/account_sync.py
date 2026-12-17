@@ -66,16 +66,22 @@ def validate_record(kind, key, value, deleted):
         raise ValueError("riwayat harus objek")
     for name, lower, upper in (("luasM2", 0.01, 100000), ("luasBangunan", 0, 100000),
             ("jumlahKamar", 0, 10000), ("jumlahKamarMandi", 0, 10000),
-            ("usiaBangunan", 0, 1000), ("estimasiHarga", 1, 1e16), ("confidence", 0, 1)):
+            ("estimasiHarga", 1, 1e16), ("confidence", 0, 1)):
         if not valid_number(value.get(name), lower, upper):
             raise ValueError("angka riwayat tidak sah: " + name)
-    for name in ("jumlahKamar", "jumlahKamarMandi", "usiaBangunan", "estimasiHarga"):
+    for name in ("jumlahKamar", "jumlahKamarMandi", "estimasiHarga"):
         if value[name] != int(value[name]):
             raise ValueError("angka riwayat harus bulat: " + name)
+    # `usiaBangunan`/`kondisi` metadata historis yang tidak dibawa model
+    # Prediction (usia bukan fitur model). Boleh tidak dikirim klien.
+    if "usiaBangunan" in value and not valid_number(value["usiaBangunan"], 0, 1000):
+        raise ValueError("angka riwayat tidak sah: usiaBangunan")
+    if value.get("kondisi", "Baru") not in ("Baru", "Bekas"):
+        raise ValueError("kondisi tidak sah")
+    if not isinstance(value.get("lokasiDidukung", False), bool):
+        raise ValueError("metadata riwayat tidak sah")
     if value.get("kategori") not in ("Murah", "Mahal"):
         raise ValueError("kategori tidak sah")
-    if value.get("kondisi") not in ("Baru", "Bekas") or not isinstance(value.get("lokasiDidukung"), bool):
-        raise ValueError("metadata riwayat tidak sah")
     # Klien lama belum mengirim `sumber`; anggap entri "Cek harga rumah".
     if value.get("sumber", "prediksi") not in ("prediksi", "budget"):
         raise ValueError("sumber riwayat tidak sah")
@@ -111,12 +117,15 @@ def mirror_history(con, uid, key, value, deleted):
         return
     city = con.execute("SELECT id FROM cities WHERE nama=? AND status='aktif'", (value["lokasi"],)).fetchone()
     sumber = value.get("sumber", "prediksi")
+    usia = value.get("usiaBangunan", 0)
+    if "kondisi" in value and value["kondisi"] == "Bekas" and not usia:
+        usia = 10
     con.execute("INSERT OR IGNORE INTO history (user_id,client_id,city_id,lokasi,luas_m2,luas_bangunan,"
                 "jumlah_kamar,jumlah_kamar_mandi,usia_bangunan,estimasi_harga,kategori_harga,confidence,"
                 "sumber,budget) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (uid, key, city[0] if city else None, value["lokasi"],
                  value["luasM2"], value["luasBangunan"], value["jumlahKamar"], value["jumlahKamarMandi"],
-                 value["usiaBangunan"], value["estimasiHarga"], value["kategori"], value["confidence"],
+                 usia, value["estimasiHarga"], value["kategori"], value["confidence"],
                  sumber, value.get("budget") if sumber == "budget" else None))
 
 
