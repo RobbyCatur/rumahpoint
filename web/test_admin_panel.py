@@ -552,7 +552,7 @@ def test_properti_filter_dan_paginasi_serta_clamping(client):
     r_asc = client.get("/admin/properti?sort=id&arah=asc&per_page=50")
     rows_asc = parse_data_table_rows(r_asc.get_data(as_text=True))
     assert len(rows_asc) == 30
-    assert rows_asc[0][0] == f"#{ids_sby[0]}" and rows_asc[-1][0] == f"#{rows_asc[1][0].replace('#', '')}"
+    assert rows_asc[0][0] == f"#{ids_sby[0]}" and rows_asc[-1][0] == f"#{ids_sby[0] + 29}"
     ids_asc = [_parse_id_desimal(r[0].lstrip("#")) for r in rows_asc]
     assert ids_asc == sorted(ids_asc)
 
@@ -569,13 +569,13 @@ def test_properti_filter_dan_paginasi_serta_clamping(client):
     lok_desc = [r[1] for r in parse_data_table_rows(r_lok_desc.get_data(as_text=True))]
     assert lok_desc == sorted(lok_desc, reverse=True)
 
-    # Sortir harga: naik lalu turun
+    # Sortir harga: naik lalu turun (pakai nominal penuh di awal sel)
     r_h_asc = client.get("/admin/properti?sort=harga&arah=asc&per_page=50")
-    h_asc = [_parse_id_desimal(r[6].replace("Rp", "").replace(".", "").split(",")[0]) for r in parse_data_table_rows(r_h_asc.get_data(as_text=True))]
+    h_asc = [_parse_id_desimal(r[6].split()[1]) for r in parse_data_table_rows(r_h_asc.get_data(as_text=True))]
     assert h_asc == sorted(h_asc)
 
     r_h_desc = client.get("/admin/properti?sort=harga&arah=desc&per_page=50")
-    h_desc = [_parse_id_desimal(r[6].replace("Rp", "").replace(".", "").split(",")[0]) for r in parse_data_table_rows(r_h_desc.get_data(as_text=True))]
+    h_desc = [_parse_id_desimal(r[6].split()[1]) for r in parse_data_table_rows(r_h_desc.get_data(as_text=True))]
     assert h_desc == sorted(h_desc, reverse=True)
 
     # Urut default ID turun bila arah hilang; nilai kolom tidak dikenal diabaikan
