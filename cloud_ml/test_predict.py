@@ -90,8 +90,7 @@ def _buat_model_mini(direktori):
             "target_reg": "log_harga",
             "target_clf": "kategori_harga",
             "median_luas_bangunan": MEDIAN_BANGUNAN_UJI,
-            "p25_harga": 250_000_000,
-            "p75_harga": 800_000_000,
+            "rentang_faktor": {"tingkat": 0.8, "bawah": 0.6, "atas": 1.5},
             "city_tiers": {k: {"n": v, "tier": 1 if v >= 100 else 3}
                            for k, v in CAKUPAN_UJI.items()},
         }, f, ensure_ascii=False)
@@ -270,18 +269,19 @@ def test_harga_dibulatkan_ke_lima_ribu_terdekat(client):
     assert r.get_json()["estimasi_harga_rupiah"] % 100_000 == 0
 
 
-def test_rentang_pakai_p25_dan_p75_dari_meta(client, cloud):
-    """Rentang empiris: bawah=p25, atas=p75 dari meta.json."""
+def test_rentang_pakai_faktor_dari_meta(client, cloud):
+    """Rentang empiris: estimasi x faktor kalibrasi dari meta.json."""
     isi = client.post("/predict", json=_masukan()).get_json()
-    assert isi["rentang_bawah"] == cloud._rupiah(250_000_000)
-    assert isi["rentang_atas"] == cloud._rupiah(800_000_000)
+    harga = isi["estimasi_harga_rupiah"]
+    assert isi["rentang_bawah"] == cloud._rupiah(harga * 0.6)
+    assert isi["rentang_atas"] == cloud._rupiah(harga * 1.5)
 
 
-def test_rentang_jatuh_ke_plus_minus_25_persen_tanpa_p25_p75(cloud, monkeypatch):
-    """Fallback ±25% saat profil/meta tidak punya p25/p75."""
-    meta_tanpa_persen = {k: v for k, v in cloud.META.items()
-                         if k not in ("p25_harga", "p75_harga")}
-    monkeypatch.setattr(cloud, "META", meta_tanpa_persen)
+def test_rentang_jatuh_ke_plus_minus_25_persen_tanpa_faktor(cloud, monkeypatch):
+    """Fallback ±25% saat meta lama belum punya rentang_faktor."""
+    meta_tanpa_faktor = {k: v for k, v in cloud.META.items()
+                         if k != "rentang_faktor"}
+    monkeypatch.setattr(cloud, "META", meta_tanpa_faktor)
     isi = cloud.app.test_client().post("/predict", json=_masukan()).get_json()
     harga = isi["estimasi_harga_rupiah"]
     assert isi["rentang_bawah"] == cloud._rupiah(harga * 0.75)
