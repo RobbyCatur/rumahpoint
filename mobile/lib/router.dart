@@ -39,12 +39,16 @@ const _ruteTerproteksi = {
 /// Router dibangun ulang saat status sesi berubah. Redirect adalah satu-satunya
 /// penentu akses; layar tidak perlu memanggil `go('/login')` sendiri.
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authControllerProvider);
+  final nav = ref.watch(
+    authControllerProvider.select(
+      (s) => (status: s.status, sudahMasuk: s.sudahMasuk, keLogin: s.keLogin),
+    ),
+  );
 
-  final awal = switch (auth.status) {
+  final awal = switch (nav.status) {
     AuthStatus.memuat => '/memuat',
     AuthStatus.masuk => '/beranda',
-    AuthStatus.keluar => auth.keLogin ? '/login' : '/',
+    AuthStatus.keluar => nav.keLogin ? '/login' : '/',
   };
 
   final router = GoRouter(
@@ -52,11 +56,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final lokasi = state.matchedLocation;
 
-      if (auth.status == AuthStatus.memuat) {
+      if (nav.status == AuthStatus.memuat) {
         return lokasi == '/memuat' ? null : '/memuat';
       }
 
-      if (auth.sudahMasuk) {
+      if (nav.sudahMasuk) {
         return _rutePublik.contains(lokasi) ? '/beranda' : null;
       }
 

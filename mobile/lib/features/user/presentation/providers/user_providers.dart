@@ -46,6 +46,27 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
     );
   }
 
+  void syncAuthUser(User? next) {
+    if (!mounted) return;
+    if (next == null) {
+      _photoRevision++;
+      state = const AsyncValue.data(null);
+      return;
+    }
+    final current = state.value;
+    state = AsyncValue.data(
+      User(
+        id: next.id,
+        nama: next.nama,
+        email: next.email,
+        avatarBase64: current?.avatarBase64,
+      ),
+    );
+    if (current == null) {
+      _muatFoto(next);
+    }
+  }
+
   Future<Failure?> updateProfilePhoto(String? avatarBase64) async {
     if (!mounted) return const LocalFailure('Sesi akun sudah berubah.');
     _photoRevision++;
@@ -69,8 +90,15 @@ class UserNotifier extends StateNotifier<AsyncValue<User?>> {
 
 final userProvider =
     StateNotifierProvider.autoDispose<UserNotifier, AsyncValue<User?>>((ref) {
-      final auth = ref.watch(authControllerProvider);
-      return UserNotifier(ref.watch(userRepositoryProvider), auth.user);
+      ref.watch(accountScopeProvider);
+      final repository = ref.watch(userRepositoryProvider);
+      final initial = ref.read(authControllerProvider).user;
+      final notifier = UserNotifier(repository, initial);
+      ref.listen<User?>(
+        authControllerProvider.select((s) => s.user),
+        (_, next) => notifier.syncAuthUser(next),
+      );
+      return notifier;
     });
 
 /// Prioritas lokasi GPS untuk form prediksi, disimpan lokal dan di-reset saat

@@ -129,6 +129,24 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
     }
   }
 
+  Future<void> _ubahNama(String currentName) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTone.of(context).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
+      ),
+      builder: (_) => _UbahNamaSheet(initialName: currentName),
+    );
+    if (saved == true && mounted) {
+      showAppSnackBar(context, 'Nama berhasil diperbarui.');
+    }
+  }
+
   Future<void> _simpanSandi() async {
     if (_menyimpanSandi) return;
     if (!(_sandiKey.currentState?.validate() ?? false)) return;
@@ -220,6 +238,26 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                         icon: Icons.person_outline_rounded,
                         label: 'Nama',
                         value: user.nama,
+                        onTap: () => _ubahNama(user.nama),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 15,
+                              color: AppTone.of(context).accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Ubah',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: AppTone.of(context).accent,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ],
+                        ),
                       ),
                       Divider(height: 1, color: AppTone.of(context).border),
                       _InfoRow(
@@ -236,8 +274,8 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Nama dan email mengikuti data akun dan tidak bisa diubah '
-                  'dari aplikasi. Hubungi admin lewat kanal bantuan bila perlu '
+                  'Email mengikuti data akun dan tidak bisa diubah dari '
+                  'aplikasi. Hubungi admin lewat kanal bantuan bila perlu '
                   'memperbaikinya.',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -436,17 +474,19 @@ class _InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.trailing,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = AppTone.of(context);
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
@@ -475,6 +515,158 @@ class _InfoRow extends StatelessWidget {
           ),
           ?trailing,
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.field),
+      child: content,
+    );
+  }
+}
+
+class _UbahNamaSheet extends ConsumerStatefulWidget {
+  const _UbahNamaSheet({required this.initialName});
+
+  final String initialName;
+
+  @override
+  ConsumerState<_UbahNamaSheet> createState() => _UbahNamaSheetState();
+}
+
+class _UbahNamaSheetState extends ConsumerState<_UbahNamaSheet> {
+  static final _reUsername = RegExp(r'^[A-Za-z0-9._-]{3,30}$');
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initialName,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String? _validate(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Nama wajib diisi';
+    }
+    if (trimmed.length < 3 || trimmed.length > 30) {
+      return 'Nama harus 3–30 karakter';
+    }
+    if (!_reUsername.hasMatch(trimmed)) {
+      return 'Gunakan huruf, angka, titik, _ atau - tanpa spasi';
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final baru = _ctrl.text.trim();
+    if (baru == widget.initialName) {
+      Navigator.pop(context, false);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final failure = await ref
+        .read(authControllerProvider.notifier)
+        .ubahNama(baru);
+    if (!mounted) return;
+    if (failure != null) {
+      if (failure.code == 'session_expired') {
+        Navigator.pop(context, false);
+        return;
+      }
+      setState(() {
+        _saving = false;
+        _error = failure.message;
+      });
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = AppTone.of(context);
+    return PopScope(
+      canPop: !_saving,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            20 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Ubah nama',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleMedium?.copyWith(color: tone.text),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.pop(context, false),
+                      child: const Text('Batal'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Nama akun ditampilkan di beranda dan profil.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: tone.textMuted),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _ctrl,
+                  enabled: !_saving,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
+                  validator: _validate,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama akun',
+                    helperText: '3–30 karakter: huruf, angka, titik, _ atau -',
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  AppNote(message: _error!, tone: AppNoteTone.danger),
+                ],
+                const SizedBox(height: 16),
+                AppButton(
+                  label: _saving ? 'Menyimpan...' : 'Simpan nama',
+                  loading: _saving,
+                  onPressed: _saving ? null : _submit,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

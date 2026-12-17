@@ -34,6 +34,7 @@ class FakeAuthRepository implements AuthRepository {
     this.resetRequestFailure,
     this.resetPasswordFailure,
     this.changePasswordFailure,
+    this.updateUsernameFailure,
     this.googleFailure,
     this.perluVerifikasiSaatDaftar = true,
   });
@@ -53,6 +54,7 @@ class FakeAuthRepository implements AuthRepository {
   Failure? resetRequestFailure;
   Failure? resetPasswordFailure;
   Failure? changePasswordFailure;
+  Failure? updateUsernameFailure;
   Failure? googleFailure;
 
   /// true = meniru backend baru (daftar mengembalikan tantangan verifikasi).
@@ -65,6 +67,7 @@ class FakeAuthRepository implements AuthRepository {
   int resetRequestCalls = 0;
   int resetPasswordCalls = 0;
   int changePasswordCalls = 0;
+  int updateUsernameCalls = 0;
   int googleCalls = 0;
   int logoutCalls = 0;
   String? lastEmail;
@@ -171,6 +174,37 @@ class FakeAuthRepository implements AuthRepository {
     lastPassword = oldPassword;
     lastNewPassword = newPassword;
     return changePasswordFailure;
+  }
+
+  @override
+  Future<({AuthSession? session, Failure? failure})> updateUsername({
+    required String username,
+  }) async {
+    updateUsernameCalls++;
+    lastUsername = username;
+    if (updateUsernameFailure != null) {
+      return (session: null, failure: updateUsernameFailure);
+    }
+    final current = session;
+    if (current == null) {
+      return (
+        session: null,
+        failure: const LocalFailure(
+          'Sesi masuk sudah berakhir. Masuk kembali.',
+          code: 'session_expired',
+        ),
+      );
+    }
+    final updated = current.copyWith(
+      user: User(
+        id: current.user.id,
+        nama: username,
+        email: current.user.email,
+        avatarBase64: current.user.avatarBase64,
+      ),
+    );
+    session = updated;
+    return (session: updated, failure: null);
   }
 
   @override

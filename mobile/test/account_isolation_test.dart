@@ -253,4 +253,48 @@ void main() {
       expect(result.failure, isNotNull);
     },
   );
+
+  test(
+    'Ubah username mempertahankan accountScope, riwayat, draft, dan foto profil lokal',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository.masuk(nama: 'ratna', email: 'ratna@uji.id'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(authControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+
+      final userSub = container.listen(userProvider, (_, _) {});
+      addTearDown(userSub.close);
+
+      final scopeAwal = container.read(accountScopeProvider);
+      expect(scopeAwal, isNotNull);
+
+      final predRepo = container.read(predictionRepositoryProvider);
+      await predRepo.saveHistory([sample()]);
+      await predRepo.saveDraft({'lt': 150});
+      await container.read(userProvider.notifier).updateProfilePhoto('foto-A');
+
+      final controller = container.read(predictionControllerProvider.notifier);
+      await controller.loadHistory();
+      expect(container.read(predictionControllerProvider).history, hasLength(1));
+
+      final failure = await container
+          .read(authControllerProvider.notifier)
+          .ubahNama('ratna_baru');
+
+      expect(failure, isNull);
+      expect(container.read(accountScopeProvider), scopeAwal);
+      expect(container.read(predictionControllerProvider).history, hasLength(1));
+      expect((await predRepo.loadDraft())!['lt'], 150);
+      final user = container.read(userProvider).value!;
+      expect(user.nama, 'ratna_baru');
+      expect(user.avatarBase64, 'foto-A');
+    },
+  );
 }

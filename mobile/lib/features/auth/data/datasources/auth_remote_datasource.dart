@@ -85,6 +85,22 @@ class AuthRemoteDatasource {
     }
   }
 
+  Future<Map<String, dynamic>> updateUsername({
+    required String accessToken,
+    required String username,
+  }) async {
+    try {
+      final resp = await _dio.patch(
+        '/auth/profile',
+        data: {'username': username},
+        options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+      );
+      return _asMap(resp.data);
+    } on DioException catch (e) {
+      throw _toApiException(e);
+    }
+  }
+
   Future<Map<String, dynamic>> refresh(String refreshToken) =>
       _post('/auth/refresh', {'refresh_token': refreshToken});
 
@@ -103,22 +119,29 @@ class AuthRemoteDatasource {
   ) async {
     try {
       final resp = await _dio.post(path, data: data);
-      final body = resp.data;
-      if (body is Map) return Map<String, dynamic>.from(body);
-      throw const AuthApiException(
-        'RumahPoint menerima data yang tidak dapat diproses. Coba lagi.',
-      );
+      return _asMap(resp.data);
     } on DioException catch (e) {
-      final body = e.response?.data;
-      final kode = body is Map && body['code'] is String
-          ? body['code'] as String
-          : null;
-      throw AuthApiException(
-        _pesan(e),
-        statusCode: e.response?.statusCode,
-        code: kode,
-      );
+      throw _toApiException(e);
     }
+  }
+
+  Map<String, dynamic> _asMap(dynamic body) {
+    if (body is Map) return Map<String, dynamic>.from(body);
+    throw const AuthApiException(
+      'RumahPoint menerima data yang tidak dapat diproses. Coba lagi.',
+    );
+  }
+
+  AuthApiException _toApiException(DioException e) {
+    final body = e.response?.data;
+    final kode = body is Map && body['code'] is String
+        ? body['code'] as String
+        : null;
+    return AuthApiException(
+      _pesan(e),
+      statusCode: e.response?.statusCode,
+      code: kode,
+    );
   }
 
   String _pesan(DioException e) {

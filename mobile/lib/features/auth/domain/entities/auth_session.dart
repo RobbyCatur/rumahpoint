@@ -18,4 +18,20 @@ class AuthSession {
   final String refreshToken;
   final String familyId;
   final DateTime accessExpiresAt;
+
+  AuthSession copyWith({
+    User? user,
+    String? accessToken,
+    String? refreshToken,
+    String? familyId,
+    DateTime? accessExpiresAt,
+  }) {
+    return AuthSession(
+      user: user ?? this.user,
+      accessToken: accessToken ?? this.accessToken,
+      refreshToken: refreshToken ?? this.refreshToken,
+      familyId: familyId ?? this.familyId,
+      accessExpiresAt: accessExpiresAt ?? this.accessExpiresAt,
+    );
+  }
 }

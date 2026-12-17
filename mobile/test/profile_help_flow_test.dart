@@ -461,4 +461,140 @@ void main() {
       expect(copiedText, 'https://rumahpoint.soraven.web.id');
     },
   );
+
+  testWidgets(
+    'PersonalInfoScreen memvalidasi form ubah nama, menampilkan galat 409 di form, dan mengizinkan perubahan kapitalisasi',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(_allTutorialSeen);
+      useTallSurface(tester);
+      final fake = FakeAuthRepository.masuk(
+        nama: 'ratna',
+        email: 'ratna@rumahpoint.id',
+      );
+      await pumpAplikasi(tester, auth: fake);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ratna'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+      expect(find.textContaining('Nama dan email'), findsNothing);
+      expect(
+        find.textContaining('Email mengikuti data akun'),
+        findsOneWidget,
+      );
+
+      // Buka form ubah nama -> isi awal = nama saat ini.
+      await tester.tap(find.text('Ubah'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'ratna'), findsOneWidget);
+
+      // Nama tidak berubah (hanya spasi tepi) -> tutup tanpa request.
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        '  ratna  ',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+      expect(fake.updateUsernameCalls, 0);
+      expect(find.text('Simpan nama'), findsNothing);
+
+      // Validasi format klien: terlalu pendek & spasi di tengah.
+      await tester.tap(find.text('Ubah'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        'ab',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nama harus 3–30 karakter'), findsOneWidget);
+      expect(fake.updateUsernameCalls, 0);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        'ratna sari',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Gunakan huruf, angka, titik, _ atau - tanpa spasi'),
+        findsOneWidget,
+      );
+      expect(fake.updateUsernameCalls, 0);
+
+      // Error server 409 tampil di dalam form tanpa mengetik ulang.
+      fake.updateUsernameFailure = const NetworkFailure(
+        'username sudah terdaftar',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        'budi',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+      expect(fake.updateUsernameCalls, 1);
+      expect(find.text('username sudah terdaftar'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'budi'), findsOneWidget);
+
+      // Ubah kapitalisasi saja ("ratna" -> "Ratna") tetap dikirim & berhasil.
+      fake.updateUsernameFailure = null;
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        'Ratna',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+
+      expect(fake.updateUsernameCalls, 2);
+      expect(fake.lastUsername, 'Ratna');
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+      expect(find.text('Nama berhasil diperbarui.'), findsOneWidget);
+      expect(find.text('Ratna'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Ubah nama di PersonalInfoScreen tidak terlempar oleh router dan langsung sinkron ke Profil serta Beranda',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(_allTutorialSeen);
+      useTallSurface(tester);
+      final fake = FakeAuthRepository.masuk(
+        nama: 'ratna',
+        email: 'ratna@rumahpoint.id',
+      );
+      await pumpAplikasi(tester, auth: fake);
+
+      expect(find.textContaining('ratna'), findsOneWidget);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ratna'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+
+      await tester.tap(find.text('Ubah'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama akun'),
+        '  ratna_baru  ',
+      );
+      await tester.tap(find.text('Simpan nama'));
+      await tester.pumpAndSettle();
+
+      // Tetap di PersonalInfoScreen (GoRouter tidak rebuilt ke /beranda).
+      expect(find.byType(PersonalInfoScreen), findsOneWidget);
+      expect(find.text('ratna_baru'), findsOneWidget);
+      expect(find.text('Nama berhasil diperbarui.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('ratna_baru'), findsOneWidget);
+
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ratna_baru'), findsOneWidget);
+    },
+  );
 }

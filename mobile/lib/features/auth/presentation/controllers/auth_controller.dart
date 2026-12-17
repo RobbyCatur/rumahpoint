@@ -134,6 +134,21 @@ class AuthController extends StateNotifier<AuthState> {
     state = const AuthState.keluar(keLogin: true);
   }
 
+  /// Ubah username akun aktif tanpa memutus sesi maupun berpindah layar.
+  Future<Failure?> ubahNama(String username) async {
+    final epoch = ++_epoch;
+    final hasil = await _repository.updateUsername(username: username);
+    if (!mounted || epoch != _epoch) return hasil.failure;
+    if (hasil.session != null) {
+      state = AuthState.masuk(hasil.session!.user);
+      return null;
+    }
+    if (hasil.failure?.code == 'session_expired') {
+      state = const AuthState.keluar(keLogin: true);
+    }
+    return hasil.failure;
+  }
+
   Future<Failure?> masukGoogle() async {
     final epoch = ++_epoch;
     final hasil = await _repository.loginWithGoogle();

@@ -216,6 +216,79 @@ class AuthRepositoryImpl implements AuthRepository, SessionAccess {
   }
 
   @override
+  Future<({AuthSession? session, Failure? failure})> updateUsername({
+    required String username,
+  }) async {
+    final generation = _generation;
+    try {
+      var sesi = await sessionForRequest();
+      if (sesi == null || sesi.accessToken.isEmpty) {
+        return (
+          session: null,
+          failure: const LocalFailure(
+            'Sesi masuk sudah berakhir. Masuk kembali.',
+            code: 'session_expired',
+          ),
+        );
+      }
+      Map<String, dynamic> data;
+      try {
+        data = await _remote.updateUsername(
+          accessToken: sesi.accessToken,
+          username: username,
+        );
+      } on AuthApiException catch (e) {
+        if (e.statusCode != 401) rethrow;
+        sesi = await sessionForRequest(forceRefresh: true);
+        if (sesi == null || sesi.accessToken.isEmpty) {
+          throw const SessionExpired();
+        }
+        data = await _remote.updateUsername(
+          accessToken: sesi.accessToken,
+          username: username,
+        );
+      }
+      if (generation != _generation) throw const SessionExpired();
+      final model = sesi is AuthSessionModel
+          ? sesi
+          : AuthSessionModel(
+              user: sesi.user,
+              accessToken: sesi.accessToken,
+              refreshToken: sesi.refreshToken,
+              familyId: sesi.familyId,
+              accessExpiresAt: sesi.accessExpiresAt,
+            );
+      final next = model.withUpdatedProfile(data);
+      await _simpan(next);
+      return (session: next, failure: null);
+    } on SessionExpired {
+      return (
+        session: null,
+        failure: const LocalFailure(
+          'Sesi masuk sudah berakhir. Masuk kembali.',
+          code: 'session_expired',
+        ),
+      );
+    } on AuthApiException catch (e) {
+      return (session: null, failure: NetworkFailure(e.message, code: e.code));
+    } on FormatException {
+      return (
+        session: null,
+        failure: const NetworkFailure(
+          'RumahPoint menerima data akun yang tidak dapat diproses. Coba lagi.',
+        ),
+      );
+    } catch (_) {
+      return (
+        session: null,
+        failure: const NetworkFailure(
+          'Nama belum berhasil diperbarui. Coba lagi beberapa saat lagi.',
+        ),
+      );
+    }
+  }
+
+  @override
   Future<({AuthSession? session, Failure? failure})> loginWithGoogle() async {
     try {
       final token = await _google.idToken();

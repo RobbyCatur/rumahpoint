@@ -46,6 +46,12 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
+  /// Ubah username akun yang sedang masuk dan perbarui sesi lokal tanpa
+  /// mencabut refresh token maupun sesi perangkat lain.
+  Future<({AuthSession? session, Failure? failure})> updateUsername({
+    required String username,
+  });
+
   /// Buka sesi lewat Google Sign-In. `null` failure + `null` session berarti
   /// pengguna membatalkan dialog Google.
   Future<({AuthSession? session, Failure? failure})> loginWithGoogle();

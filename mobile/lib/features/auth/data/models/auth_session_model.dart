@@ -1,4 +1,5 @@
 import '../../../user/data/models/user_model.dart';
+import '../../../user/domain/entities/user.dart';
 import '../../domain/entities/auth_session.dart';
 
 /// Mapping JSON backend / penyimpanan lokal ke [AuthSession].
@@ -57,4 +58,62 @@ class AuthSessionModel extends AuthSession {
     'family_id': familyId,
     'access_expires_at': accessExpiresAt.toUtc().toIso8601String(),
   };
+
+  @override
+  AuthSessionModel copyWith({
+    User? user,
+    String? accessToken,
+    String? refreshToken,
+    String? familyId,
+    DateTime? accessExpiresAt,
+  }) {
+    return AuthSessionModel(
+      user: user ?? this.user,
+      accessToken: accessToken ?? this.accessToken,
+      refreshToken: refreshToken ?? this.refreshToken,
+      familyId: familyId ?? this.familyId,
+      accessExpiresAt: accessExpiresAt ?? this.accessExpiresAt,
+    );
+  }
+
+  /// Gabungkan respons `PATCH /auth/profile` ke sesi aktif sambil
+  /// mempertahankan `refreshToken` dan `familyId`.
+  AuthSessionModel withUpdatedProfile(Map<String, dynamic> json) {
+    final userJson = json['user'];
+    if (userJson is! Map) {
+      throw const FormatException('Respons profil tidak lengkap');
+    }
+    final parsedUser = UserModel.fromAuthJson(
+      Map<String, dynamic>.from(userJson),
+    );
+    final nextUser = UserModel(
+      id: parsedUser.id ?? user.id,
+      nama: parsedUser.nama.isNotEmpty ? parsedUser.nama : user.nama,
+      email: parsedUser.email.isNotEmpty ? parsedUser.email : user.email,
+    );
+    final rawAccess = json['access_token']?.toString().trim() ?? '';
+    final nextAccess = rawAccess.isNotEmpty ? rawAccess : accessToken;
+    return copyWith(
+      user: nextUser,
+      accessToken: nextAccess,
+      accessExpiresAt: _parseExpiry(json, accessExpiresAt),
+    );
+  }
+
+  static DateTime _parseExpiry(Map<String, dynamic> json, DateTime fallback) {
+    final expiresIn = json['expires_in'];
+    if (expiresIn is num) {
+      return DateTime.now().toUtc().add(Duration(seconds: expiresIn.toInt()));
+    }
+    final raw = json['access_kedaluarsa']?.toString().trim() ?? '';
+    if (raw.isNotEmpty) {
+      final normalized = raw.contains('T') ? raw : raw.replaceFirst(' ', 'T');
+      final hasTz =
+          normalized.endsWith('Z') ||
+          RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(normalized);
+      final parsed = DateTime.tryParse(hasTz ? normalized : '${normalized}Z');
+      if (parsed != null) return parsed.toUtc();
+    }
+    return fallback;
+  }
 }
