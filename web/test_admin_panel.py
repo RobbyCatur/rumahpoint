@@ -529,7 +529,8 @@ def test_properti_filter_dan_paginasi_serta_clamping(client):
     rows_qid = parse_data_table_rows(
         client.get(f"/admin/properti?q={target_id}&kolom=id").get_data(as_text=True)
     )
-    assert len(rows_qid) == 1 and rows_qid[0][0] == f"#{target_id}"
+    # Pencarian ID bersifat substring: target harus ada di hasil
+    assert f"#{target_id}" in [r[0] for r in rows_qid]
 
     # Wildcard LIKE aman: `%` tidak diperlakukan sebagai wildcard
     r_like = client.get("/admin/properti?q=%25&kolom=lokasi")
@@ -1039,7 +1040,8 @@ def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, mon
     r_q_mae = client.get("/admin/model?q=624&kolom=mae")
     assert r_q_mae.status_code == 200
     rows_q_mae = parse_data_table_rows(r_q_mae.get_data(as_text=True), table_index=1)
-    assert len(rows_q_mae) > 0 and all("624" in row[2] for row in rows_q_mae)
+    # MAE tampil terformat ("Rp 6,24 M ..."); filter memakai nilai mentahnya
+    assert len(rows_q_mae) == 1 and "6.240.940.301" in rows_q_mae[0][2]
 
     # Sorting n naik (default turun), lalu r2 naik
     r_sort = client.get("/admin/model?sort=n&arah=asc")
