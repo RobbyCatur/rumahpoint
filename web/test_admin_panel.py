@@ -34,6 +34,7 @@ ADMIN_ROUTES = (
     "/admin/riwayat",
     "/admin/pengguna",
     "/admin/kualitas",
+    "/admin/visualisasi",
     "/admin/model",
     "/admin/pengaturan",
 )
@@ -517,44 +518,73 @@ def test_properti_filter_dan_paginasi_serta_clamping(client):
     assert r_low.status_code == 200
     assert "Menampilkan 1&ndash;25 dari 30 data" in r_low.get_data(as_text=True)
 
-    # Filter q teks, q ID, dan wildcard LIKE aman
-    r_q = client.get("/admin/properti?q=sura")
-    rows_q = parse_data_table_rows(r_q.get_data(as_text=True))
+    # Pencarian per kolom (substring, tidak peka huruf besar/kecil)
+    rows_q = parse_data_table_rows(
+        client.get("/admin/properti?q=sura&kolom=lokasi").get_data(as_text=True)
+    )
     assert len(rows_q) == 18
     assert all("Surabaya" in row[1] for row in rows_q)
 
     target_id = ids_sby[5]
-    r_qid = client.get(f"/admin/properti?q={target_id}")
-    rows_qid = parse_data_table_rows(r_qid.get_data(as_text=True))
+    rows_qid = parse_data_table_rows(
+        client.get(f"/admin/properti?q={target_id}&kolom=id").get_data(as_text=True)
+    )
     assert len(rows_qid) == 1 and rows_qid[0][0] == f"#{target_id}"
 
-    r_like = client.get("/admin/properti?q=%25")
+    # Wildcard LIKE aman: `%` tidak diperlakukan sebagai wildcard
+    r_like = client.get("/admin/properti?q=%25&kolom=lokasi")
     assert r_like.status_code == 200
     assert len(parse_data_table_rows(r_like.get_data(as_text=True))) == 0
 
-    # Filter kota, kategori, sumber (manual-web vs bawaan)
-    rows_kota = parse_data_table_rows(
-        client.get("/admin/properti?kota=Bekasi").get_data(as_text=True)
-    )
-    assert len(rows_kota) == 12 and all("Bekasi" in r[1] for r in rows_kota)
-
+    # Pencarian kolom kategori & sumber
     rows_kat = parse_data_table_rows(
-        client.get("/admin/properti?kota=Surabaya&kategori=Murah").get_data(as_text=True)
+        client.get("/admin/properti?q=murah&kolom=kategori").get_data(as_text=True)
     )
-    assert len(rows_kat) == 9 and all(r[7] == "Murah" for r in rows_kat)
+    assert len(rows_kat) == 15 and all(r[7] == "Murah" for r in rows_kat)
 
     rows_manual = parse_data_table_rows(
-        client.get("/admin/properti?sumber=manual-web").get_data(as_text=True)
+        client.get("/admin/properti?q=manual&kolom=sumber").get_data(as_text=True)
     )
     assert len(rows_manual) == 4 and all(r[8] == "manual-web" for r in rows_manual)
 
-    r_bawaan = client.get("/admin/properti?sumber=bawaan&per_page=50")
-    rows_bawaan = parse_data_table_rows(r_bawaan.get_data(as_text=True))
-    assert len(rows_bawaan) == 26
-    assert all(r[8] != "manual-web" for r in rows_bawaan)
+    # Sortir: ID naik (1..30) lalu ID turun (30..1)
+    r_asc = client.get("/admin/properti?sort=id&arah=asc&per_page=50")
+    rows_asc = parse_data_table_rows(r_asc.get_data(as_text=True))
+    assert len(rows_asc) == 30
+    assert rows_asc[0][0] == f"#{ids_sby[0]}" and rows_asc[-1][0] == f"#{rows_asc[1][0].replace('#', '')}"
+    ids_asc = [_parse_id_desimal(r[0].lstrip("#")) for r in rows_asc]
+    assert ids_asc == sorted(ids_asc)
+
+    r_desc = client.get("/admin/properti?sort=id&arah=desc&per_page=50")
+    ids_desc = [_parse_id_desimal(r[0].lstrip("#")) for r in parse_data_table_rows(r_desc.get_data(as_text=True))]
+    assert ids_desc == sorted(ids_desc, reverse=True)
+
+    # Sortir: lokasi A-Z lalu Z-A
+    r_lok_asc = client.get("/admin/properti?sort=lokasi&arah=asc&per_page=50")
+    lok_asc = [r[1] for r in parse_data_table_rows(r_lok_asc.get_data(as_text=True))]
+    assert lok_asc == sorted(lok_asc)
+
+    r_lok_desc = client.get("/admin/properti?sort=lokasi&arah=desc&per_page=50")
+    lok_desc = [r[1] for r in parse_data_table_rows(r_lok_desc.get_data(as_text=True))]
+    assert lok_desc == sorted(lok_desc, reverse=True)
+
+    # Sortir harga: naik lalu turun
+    r_h_asc = client.get("/admin/properti?sort=harga&arah=asc&per_page=50")
+    h_asc = [_parse_id_desimal(r[6].replace("Rp", "").replace(".", "").split(",")[0]) for r in parse_data_table_rows(r_h_asc.get_data(as_text=True))]
+    assert h_asc == sorted(h_asc)
+
+    r_h_desc = client.get("/admin/properti?sort=harga&arah=desc&per_page=50")
+    h_desc = [_parse_id_desimal(r[6].replace("Rp", "").replace(".", "").split(",")[0]) for r in parse_data_table_rows(r_h_desc.get_data(as_text=True))]
+    assert h_desc == sorted(h_desc, reverse=True)
+
+    # Urut default ID turun bila arah hilang; nilai kolom tidak dikenal diabaikan
+    r_buruk = client.get("/admin/properti?sort=kota&arah=sideways")
+    assert r_buruk.status_code == 200
+    assert "Menampilkan 1&ndash;25 dari 30 data" in r_buruk.get_data(as_text=True)
 
 
 def test_properti_pencarian_budget_toleransi_dan_input_invalid(client):
+    """Pencarian budget lama dihapus; diganti cari per kolom numerik + sortir harga."""
     harga_daftar = [
         300_000_000,
         420_000_000,
@@ -571,49 +601,31 @@ def test_properti_pencarian_budget_toleransi_dan_input_invalid(client):
 
     assert login_admin(client).status_code == 302
 
-    for param in ("500000000", "500.000.000"):
-        r = client.get(f"/admin/properti?budget={param}")
-        assert r.status_code == 200
-        html = r.get_data(as_text=True)
-        assert "Selisih Budget" in html
-        assert "Pas (0,0%)" in html
-        assert "-Rp 20,00 jt (-4,0%)" in html
-        assert "+Rp 30,00 jt (+6,0%)" in html
-        rows = parse_data_table_rows(html)
-        urutan_harga = [id_ke_harga[row[0]] for row in rows]
-        assert urutan_harga == sorted(
-            harga_daftar, key=lambda val: abs(val - 500_000_000)
-        )
+    # Pencarian substring pada kolom harga (mis. "750" -> 1 baris)
+    r_h = client.get("/admin/properti?q=750&kolom=harga")
+    assert r_h.status_code == 200
+    rows_h = parse_data_table_rows(r_h.get_data(as_text=True))
+    assert len(rows_h) == 1 and id_ke_harga[rows_h[0][0]] == 750_000_000
 
-    # Toleransi ±10% (450 jt .. 550 jt) -> 480, 500, 530 jt
-    r10 = client.get("/admin/properti?budget=500000000&toleransi=10")
-    assert r10.status_code == 200
-    rows10 = parse_data_table_rows(r10.get_data(as_text=True))
-    assert [id_ke_harga[row[0]] for row in rows10] == [
-        500_000_000,
-        480_000_000,
-        530_000_000,
-    ]
+    # Pencarian substring pada kolom LT (mis. "100" -> luas_m2=100 semua)
+    rows_lt = parse_data_table_rows(
+        client.get("/admin/properti?q=100&kolom=lt").get_data(as_text=True)
+    )
+    assert len(rows_lt) == 7 and all(r[2].startswith("100") for r in rows_lt)
 
-    # Toleransi ±20% (400 jt .. 600 jt) -> 420, 480, 500, 530, 590 jt
-    r20 = client.get("/admin/properti?budget=500000000&toleransi=20")
-    assert r20.status_code == 200
-    rows20 = parse_data_table_rows(r20.get_data(as_text=True))
-    assert [id_ke_harga[row[0]] for row in rows20] == [
-        500_000_000,
-        480_000_000,
-        530_000_000,
-        420_000_000,
-        590_000_000,
-    ]
+    # Sortir harga naik/turun
+    r_asc = client.get("/admin/properti?sort=harga&arah=asc")
+    urut_asc = [id_ke_harga[row[0]] for row in parse_data_table_rows(r_asc.get_data(as_text=True))]
+    assert urut_asc == sorted(harga_daftar)
 
-    # Budget invalid tidak pernah error 500
-    for bad in ("abc", "-500", "0"):
-        rb = client.get(f"/admin/properti?budget={bad}")
-        assert rb.status_code == 200
-        html_bad = rb.get_data(as_text=True)
-        assert "Filter budget diabaikan" in html_bad
-        assert "Selisih Budget" not in html_bad
+    r_desc = client.get("/admin/properti?sort=harga&arah=desc")
+    urut_desc = [id_ke_harga[row[0]] for row in parse_data_table_rows(r_desc.get_data(as_text=True))]
+    assert urut_desc == sorted(harga_daftar, reverse=True)
+
+    # Kolom tidak dikenal diabaikan -> daftar penuh tanpa error
+    r_buruk = client.get("/admin/properti?sort=budget&kolom=budget&q=abc")
+    assert r_buruk.status_code == 200
+    assert "Selisih Budget" not in r_buruk.get_data(as_text=True)
 
 
 def test_properti_crud_csrf_validasi_dan_anti_open_redirect(client):
@@ -787,35 +799,26 @@ def test_riwayat_empty_state_filter_tanggal_dan_paginasi(client):
     assert "Menampilkan 26&ndash;28 dari 28 riwayat" in r2.get_data(as_text=True)
     assert len(parse_data_table_rows(r2.get_data(as_text=True))) == 3
 
-    # Filter q (username/email), kota, kategori, rentang tanggal
-    rows_q = parse_data_table_rows(client.get("/admin/riwayat?q=citra").get_data(as_text=True))
+    # Pencarian per kolom (substring, case-insensitive)
+    rows_q = parse_data_table_rows(
+        client.get("/admin/riwayat?q=citra&kolom=pengguna").get_data(as_text=True)
+    )
     assert len(rows_q) == 10 and all("citra" in row[2].lower() for row in rows_q)
 
-    rows_kota = parse_data_table_rows(client.get("/admin/riwayat?kota=Depok").get_data(as_text=True))
+    rows_kota = parse_data_table_rows(
+        client.get("/admin/riwayat?q=depok&kolom=lokasi").get_data(as_text=True)
+    )
     assert len(rows_kota) == 10 and all("Depok" in row[3] for row in rows_kota)
 
     rows_kat = parse_data_table_rows(
-        client.get("/admin/riwayat?kategori=Murah&per_page=50").get_data(as_text=True)
+        client.get("/admin/riwayat?q=murah&kolom=kategori&per_page=50").get_data(as_text=True)
     )
     assert len(rows_kat) == 18 and all(row[6] == "Murah" for row in rows_kat)
 
-    rows_tgl = parse_data_table_rows(
-        client.get("/admin/riwayat?dari=2026-11-01&sampai=2026-11-30").get_data(as_text=True)
-    )
-    assert len(rows_tgl) == 10 and all("November 2026" in row[1] for row in rows_tgl)
-
-    # Format tanggal invalid & rentang terbalik tidak pernah 500
-    r_bad_fmt = client.get("/admin/riwayat?dari=12/01/2026")
-    assert r_bad_fmt.status_code == 200
-    assert "Format tanggal Dari" in r_bad_fmt.get_data(as_text=True)
-
-    r_bad_cal = client.get("/admin/riwayat?sampai=2026-02-30")
-    assert r_bad_cal.status_code == 200
-    assert "tidak valid di kalender" in r_bad_cal.get_data(as_text=True)
-
-    r_terbalik = client.get("/admin/riwayat?dari=2026-12-10&sampai=2026-11-01")
-    assert r_terbalik.status_code == 200
-    assert "lebih besar daripada tanggal" in r_terbalik.get_data(as_text=True)
+    # Parameter filter lama tidak lagi dipakai: diabaikan, bukan error
+    r_lama = client.get("/admin/riwayat?kota=Depok&kategori=Mahal&dari=2026-11-01&sampai=2026-11-30")
+    assert r_lama.status_code == 200
+    assert "Menampilkan 1&ndash;25 dari 28 riwayat" in r_lama.get_data(as_text=True)
 
 
 def test_riwayat_filter_jenis_prediksi_dan_budget(client):
@@ -831,36 +834,26 @@ def test_riwayat_filter_jenis_prediksi_dan_budget(client):
         estimasi_harga=480_000_000, sumber="budget", budget=500_000_000,
     )
 
+    # Halaman default (Riwayat Prediksi) hanya memuat sumber prediksi
     html = client.get("/admin/riwayat").get_data(as_text=True)
-    assert len(parse_data_table_rows(html)) == 2
-    # Penanda budget hanya muncul untuk baris dari fitur rekomendasi (teks
-    # "Dari budget" juga ada sebagai opsi dropdown filter, jadi hitung badge-nya).
-    assert html.count('>Dari budget</span>') == 1
-    # Di mode default, nominal budget bukan kolom mandiri (hanya badge).
+    assert len(parse_data_table_rows(html)) == 1
+    assert html.count('>Dari budget</span>') == 0
     assert "Budget Rp 500,00 jt" not in html
 
+    # Halaman budget (menu terpisah) hanya memuat sumber budget
     rows_budget = parse_data_table_rows(
         client.get("/admin/riwayat?jenis=budget").get_data(as_text=True)
     )
     assert len(rows_budget) == 1 and "Dari budget" in rows_budget[0][3]
-    # Di halaman budget, kolom "Budget" (nominal input) tampil sebagai kolom
-    # mandiri dengan format rupiah penuh, dan spesifikasi diberi label
-    # "Properti Rekomendasi".
     html_budget = client.get("/admin/riwayat?jenis=budget").get_data(as_text=True)
     assert ">Budget<" in html_budget and "Rp 500.000.000" in html_budget
     assert "Properti Rekomendasi" in html_budget
-    # Nominal budget TIDAK lagi jadi sub-label di kolom estimasi.
     assert "cell-sub\">Budget Rp" not in html_budget
 
-    rows_prediksi = parse_data_table_rows(
-        client.get("/admin/riwayat?jenis=prediksi").get_data(as_text=True)
-    )
-    assert len(rows_prediksi) == 1 and "Dari budget" not in rows_prediksi[0][3]
-
-    # Nilai di luar dua jenis dikenal diabaikan, bukan error 500.
+    # Nilai jenis tidak dikenal dianggap prediksi (bukan error)
     r_salah = client.get("/admin/riwayat?jenis=kamera")
     assert r_salah.status_code == 200
-    assert len(parse_data_table_rows(r_salah.get_data(as_text=True))) == 2
+    assert len(parse_data_table_rows(r_salah.get_data(as_text=True))) == 1
 
 
 def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):
@@ -876,17 +869,31 @@ def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):
     assert "Tidak dapat menonaktifkan akun sendiri" in html
     assert "budi@example.com" in html and "citra@example.com" in html
 
-    # Filter q, role, status
-    rows_q = parse_data_table_rows(client.get("/admin/pengguna?q=budi").get_data(as_text=True))
+    # Pencarian per kolom (substring, case-insensitive)
+    rows_q = parse_data_table_rows(
+        client.get("/admin/pengguna?q=budi&kolom=pengguna").get_data(as_text=True)
+    )
     assert len(rows_q) == 1 and "budi" in rows_q[0][1]
 
-    rows_admin = parse_data_table_rows(client.get("/admin/pengguna?role=admin").get_data(as_text=True))
+    rows_admin = parse_data_table_rows(
+        client.get("/admin/pengguna?q=admin&kolom=role").get_data(as_text=True)
+    )
     assert len(rows_admin) == 1 and ADMIN_EMAIL in rows_admin[0][1]
 
-    rows_user = parse_data_table_rows(client.get("/admin/pengguna?role=user").get_data(as_text=True))
+    rows_user = parse_data_table_rows(
+        client.get("/admin/pengguna?q=user&kolom=role").get_data(as_text=True)
+    )
     assert len(rows_user) == 2
 
-    assert "Tidak ada akun yang cocok" in client.get("/admin/pengguna?status=nonaktif").get_data(as_text=True)
+    rows_aktif = parse_data_table_rows(
+        client.get("/admin/pengguna?q=aktif&kolom=status").get_data(as_text=True)
+    )
+    assert len(rows_aktif) == 3
+
+    # Parameter filter lama diabaikan, bukan error
+    r_lama = client.get("/admin/pengguna?role=user&status=nonaktif")
+    assert r_lama.status_code == 200
+    assert "Menampilkan 1&ndash;3 dari 3 akun" in r_lama.get_data(as_text=True)
 
     csrf = ambil_csrf(client, "/admin/pengguna")
 
@@ -902,7 +909,7 @@ def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):
     )
     assert r_deact.status_code == 200 and r_deact.get_json()["is_active"] is False
 
-    rows_nonaktif = parse_data_table_rows(client.get("/admin/pengguna?status=nonaktif").get_data(as_text=True))
+    rows_nonaktif = parse_data_table_rows(client.get("/admin/pengguna?q=nonaktif&kolom=status").get_data(as_text=True))
     assert len(rows_nonaktif) == 1 and "budi" in rows_nonaktif[0][1]
 
     assert client.get(
@@ -946,6 +953,73 @@ def test_pengguna_filter_badge_dan_aksi_api_dengan_csrf(client):
 # ------------------------------------------------------------------ 5. Model & Pengaturan
 
 
+def test_visualisasi_dinamis_dan_tetap_aman_saat_kosong(client, tmp_path, monkeypatch):
+    """Halaman visualisasi menghitung ulang grafik tiap render (bukan gambar statis)."""
+    assert login_admin(client).status_code == 302
+
+    # Kondisi kosong: belum ada properti/riwayat, halaman tetap 200.
+    r = client.get("/admin/visualisasi")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "Alur data" in html
+    assert "Belum ada data properti" in html
+    assert "Status akun" in html
+
+    # Tambah properti: komposisi kategori langsung berubah tanpa restart.
+    tambah_properti_db(webapp.DB, kota="Surabaya", harga=500_000_000, kategori_harga="Murah")
+    tambah_properti_db(
+        webapp.DB, kota="Surabaya", harga=620_000_000, kategori_harga="Murah",
+        sumber="manual-web",
+    )
+    tambah_properti_db(
+        webapp.DB, kota="Bandung", harga=900_000_000, kategori_harga="Mahal",
+        luas_bangunan=None, sumber="impor-csv",
+    )
+    html2 = client.get("/admin/visualisasi").get_data(as_text=True)
+    assert 'aria-label="Dataset: 2 Murah, 1 Mahal"' in html2
+    assert "2 Murah" in html2 and "manual-web" in html2
+
+    tambah_properti_db(webapp.DB, kota="Bandung", harga=850_000_000, kategori_harga="Murah")
+    html3 = client.get("/admin/visualisasi").get_data(as_text=True)
+    assert 'aria-label="Dataset: 3 Murah, 1 Mahal"' in html3
+
+    # Riwayat: donut jenis perhitungan ikut berubah saat baris baru disimpan.
+    con = sqlite3.connect(webapp.DB)
+    admin_id = con.execute("SELECT id FROM users WHERE role='admin'").fetchone()[0]
+    con.close()
+    tambah_history_db(
+        webapp.DB, user_id=admin_id, lokasi="Surabaya",
+        estimasi_harga=520_000_000, sumber="prediksi",
+    )
+    tambah_history_db(
+        webapp.DB, user_id=admin_id, lokasi="Surabaya",
+        estimasi_harga=480_000_000, sumber="budget", budget=500_000_000,
+    )
+    html4 = client.get("/admin/visualisasi").get_data(as_text=True)
+    assert "Riwayat: 50.0% cek harga, 50.0% dari budget" in html4
+    assert "1 cek harga" in html4 and "1 dari budget" in html4
+
+    tambah_history_db(
+        webapp.DB, user_id=admin_id, lokasi="Bandung",
+        estimasi_harga=700_000_000, sumber="prediksi",
+    )
+    html5 = client.get("/admin/visualisasi").get_data(as_text=True)
+    assert "Riwayat: 66.7% cek harga" in html5
+
+    # Metrik model nyata ikut tampil (dari ml/metrics.json).
+    assert "0,5138" in html5 and "Klasifikasi Murah/Mahal" in html5
+
+    # Tanpa dokumentasi.json dan metrics.json: fallback tetap dirender 200.
+    root_kosong = tmp_path / "root_visualisasi_kosong"
+    root_kosong.mkdir()
+    monkeypatch.setitem(webapp.ADMIN_DEPS, "ROOT", str(root_kosong))
+    monkeypatch.setitem(webapp.ADMIN_DEPS, "load_dokumentasi", lambda: None)
+    html6 = client.get("/admin/visualisasi").get_data(as_text=True)
+    assert "Dokumentasi belum ada" in html6
+    assert "Jalankan python ml/laporan.py" in html6
+    assert "Metrik regresi belum tersedia" in html6
+
+
 def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, monkeypatch):
     assert login_admin(client).status_code == 302
 
@@ -957,32 +1031,34 @@ def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, mon
     assert "86,59%" in html
     assert "Matriks Konfusi" in html
 
-    # Filter r2_negatif
-    r_neg = client.get("/admin/model?filter=r2_negatif")
-    assert r_neg.status_code == 200
-    rows_neg = parse_data_table_rows(r_neg.get_data(as_text=True), table_index=1)
-    assert len(rows_neg) > 0
-    assert all("Negatif" in row[4] and _parse_id_desimal(row[3]) < 0 for row in rows_neg)
-
-    # Filter aman (n >= 100 & R2 >= 0)
-    r_aman = client.get("/admin/model?filter=aman")
-    assert r_aman.status_code == 200
-    rows_aman = parse_data_table_rows(r_aman.get_data(as_text=True), table_index=1)
-    assert len(rows_aman) > 0
-    assert all("Aman" in row[4] and _parse_id_desimal(row[3]) >= 0 for row in rows_aman)
-
-    # Filter q
+    # Filter q (default kolom kota) & kolom lain
     r_q = client.get("/admin/model?q=Surabaya")
     rows_q = parse_data_table_rows(r_q.get_data(as_text=True), table_index=1)
     assert len(rows_q) == 1 and rows_q[0][0] == "Surabaya"
 
-    # Sorting r2_asc
-    r_sort = client.get("/admin/model?urut=r2_asc")
+    r_q_mae = client.get("/admin/model?q=624&kolom=mae")
+    assert r_q_mae.status_code == 200
+    rows_q_mae = parse_data_table_rows(r_q_mae.get_data(as_text=True), table_index=1)
+    assert len(rows_q_mae) > 0 and all("624" in row[2] for row in rows_q_mae)
+
+    # Sorting n naik (default turun), lalu r2 naik
+    r_sort = client.get("/admin/model?sort=n&arah=asc")
     assert r_sort.status_code == 200
     rows_sort = parse_data_table_rows(r_sort.get_data(as_text=True), table_index=1)
-    daftar_r2 = [_parse_id_desimal(row[3]) for row in rows_sort]
+    daftar_n = [_parse_id_desimal(row[1]) for row in rows_sort]
+    assert len(daftar_n) >= 2
+    assert daftar_n == sorted(daftar_n)
+
+    r_r2 = client.get("/admin/model?sort=r2&arah=asc")
+    rows_r2 = parse_data_table_rows(r_r2.get_data(as_text=True), table_index=1)
+    daftar_r2 = [_parse_id_desimal(row[3]) for row in rows_r2]
     assert len(daftar_r2) >= 2
     assert daftar_r2 == sorted(daftar_r2)
+
+    # Parameter filter lama (filter/urut) diabaikan, bukan error
+    r_lama = client.get("/admin/model?filter=aman&urut=n_desc")
+    assert r_lama.status_code == 200
+    assert "Menampilkan 1&ndash;25 dari" in r_lama.get_data(as_text=True)
 
     # Graceful fallback saat metrics.json hilang dan load_dokumentasi -> None
     root_kosong = tmp_path / "root_kosong"
@@ -1017,7 +1093,7 @@ def test_model_metrik_filter_sorting_dan_graceful_fallback(client, tmp_path, mon
     rows_parsial = parse_data_table_rows(html_parsial, table_index=-1)
     assert len(rows_parsial) == 2 and len(rows_parsial[0]) == 5
     rows_parsial_aman = parse_data_table_rows(
-        client.get("/admin/model?filter=aman").get_data(as_text=True), table_index=-1
+        client.get("/admin/model?q=Surabaya&kolom=kota").get_data(as_text=True), table_index=-1
     )
     assert len(rows_parsial_aman) == 1 and rows_parsial_aman[0][0] == "Surabaya"
 
@@ -1207,8 +1283,8 @@ def test_impor_csv_template_default_lewati_duplikat_dan_bom_titik_koma(client):
     assert "Impor CSV berhasil: 2 baris ditambahkan." in html1
     assert "Impor CSV berhasil" in html1
 
-    # Filter sumber baru `impor-csv` dan ringkasan jumlahnya.
-    r_filter = client.get("/admin/properti?sumber=impor-csv")
+    # Pencarian kolom sumber `impor-csv` dan ringkasan jumlahnya.
+    r_filter = client.get("/admin/properti?q=impor-csv&kolom=sumber")
     html_filter = r_filter.get_data(as_text=True)
     rows_filter = parse_data_table_rows(html_filter)
     assert len(rows_filter) == 2 and all(row[8] == "impor-csv" for row in rows_filter)
@@ -1469,19 +1545,12 @@ def test_visualisasi_budget_di_properti_dan_dashboard(client):
     )
     assert login_admin(client).status_code == 302
 
+    # Pencarian budget di halaman properti dihapus: parameter lama diabaikan
     r = client.get("/admin/properti?budget=500000000")
     assert r.status_code == 200
     html = r.get_data(as_text=True)
-    assert "Histogram harga hasil filter" in html
-    assert "histogram-bar" in html and "histogram-target" in html
-    assert "Komposisi terhadap target budget" in html
-    assert "6 baris cocok" in html
-    assert "Di bawah target:" in html and "Sekitar target:" in html and "Di atas target:" in html
-    assert "50,0%" in html and "Sekitar target: <strong>3</strong> (50,0%)" in html
-
-    r_invalid = client.get("/admin/properti?budget=abc")
-    html_invalid = r_invalid.get_data(as_text=True)
-    assert "Histogram harga hasil filter" not in html_invalid
+    assert "Histogram harga hasil filter" not in html
+    assert "Selisih Budget" not in html
 
     r_dash = client.get("/admin")
     assert r_dash.status_code == 200

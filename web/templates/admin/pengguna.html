@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% import "admin/_tabel_urut.html" as urut %}
 {% block title %}Manajemen Pengguna | Panel Admin Rumah Point{% endblock %}
 {% block page_crumb %}Pengguna{% endblock %}
 {% block page_title %}Manajemen Pengguna{% endblock %}
@@ -41,67 +42,6 @@
   </div>
 </section>
 
-<section class="panel" aria-labelledby="filter-pengguna-title">
-  <div class="panel-head">
-    <div>
-      <h2 class="panel-title" id="filter-pengguna-title">Filter Pengguna</h2>
-      <p class="panel-sub">Cari akun berdasarkan username, email, atau ID, lalu saring menurut role dan status aktif.</p>
-    </div>
-    {% if has_active_filter %}
-    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset Semua Filter</a>
-    {% endif %}
-  </div>
-
-  <div class="panel-body">
-    <form class="filter-form" method="get" action="{{ url_for('admin_panel.pengguna_list') }}">
-      <div class="filter-row-pengguna">
-        <div class="field">
-          <label for="filter-pengguna-q">Cari username, email, atau ID</label>
-          <input
-            class="input input-sm"
-            id="filter-pengguna-q"
-            type="text"
-            name="q"
-            value="{{ filters.q }}"
-            placeholder="Contoh: budi atau budi@example.com">
-        </div>
-
-        <div class="field">
-          <label for="filter-pengguna-role">Role</label>
-          <select class="select select-sm" id="filter-pengguna-role" name="role">
-            <option value="">Semua role</option>
-            <option value="user"{% if filters.role == 'user' %} selected{% endif %}>User</option>
-            <option value="admin"{% if filters.role == 'admin' %} selected{% endif %}>Admin</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-pengguna-status">Status</label>
-          <select class="select select-sm" id="filter-pengguna-status" name="status">
-            <option value="">Semua status</option>
-            <option value="aktif"{% if filters.status == 'aktif' %} selected{% endif %}>Aktif</option>
-            <option value="nonaktif"{% if filters.status == 'nonaktif' %} selected{% endif %}>Nonaktif</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-pengguna-per-page">Per halaman</label>
-          <select class="select select-sm" id="filter-pengguna-per-page" name="per_page">
-            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 baris</option>
-            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 baris</option>
-            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 baris</option>
-          </select>
-        </div>
-
-        <div class="filter-actions-inline">
-          <button class="button button-primary button-sm" type="submit">Terapkan</button>
-          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset</a>
-        </div>
-      </div>
-    </form>
-  </div>
-</section>
-
 <section class="panel" aria-labelledby="tabel-pengguna-title">
   <div class="panel-head">
     <div>
@@ -112,10 +52,13 @@
         {% elif summary.total == 0 %}
         Belum ada akun pengguna terdaftar
         {% else %}
-        Tidak ada akun yang cocok dengan filter saat ini
+        Tidak ada akun yang cocok dengan kriteria saat ini
         {% endif %}
       </p>
     </div>
+    {% set ekstra = {} %}
+    {% set action_url = url_for('admin_panel.pengguna_list') %}
+    {% include "admin/_cari_tabel.html" %}
   </div>
 
   {% if rows %}
@@ -123,13 +66,13 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th class="num">ID</th>
-          <th>Pengguna</th>
-          <th>Role</th>
-          <th>Status</th>
-          <th class="num">Sesi Aktif</th>
-          <th class="num">Riwayat</th>
-          <th>Aktivitas</th>
+          {{ urut.th_urut('id', 'ID', filters, sort_url, num=True) }}
+          {{ urut.th_urut('pengguna', 'Pengguna', filters, sort_url) }}
+          {{ urut.th_urut('role', 'Role', filters, sort_url) }}
+          {{ urut.th_urut('status', 'Status', filters, sort_url) }}
+          {{ urut.th_urut('sesi', 'Sesi Aktif', filters, sort_url, num=True) }}
+          {{ urut.th_urut('riwayat', 'Riwayat', filters, sort_url, num=True) }}
+          {{ urut.th_urut('aktivitas', 'Aktivitas', filters, sort_url) }}
           <th class="num">Aksi</th>
         </tr>
       </thead>
@@ -163,7 +106,7 @@
           <td class="num">{{ u.sesi_aktif|angka }}</td>
           <td class="num">
             {% if u.jumlah_riwayat > 0 %}
-            <a class="table-inline-link" href="{{ url_for('admin_panel.riwayat_list', q=u.email) }}">{{ u.jumlah_riwayat|angka }}</a>
+            <a class="table-inline-link" href="{{ url_for('admin_panel.riwayat_list', q=u.email, kolom='pengguna') }}">{{ u.jumlah_riwayat|angka }}</a>
             {% else %}
             0
             {% endif %}
@@ -267,10 +210,10 @@
       </svg>
     </div>
     <h3>Tidak ada akun yang cocok</h3>
-    <p>Tidak ditemukan akun yang sesuai dengan kata kunci, role, atau status aktif saat ini.</p>
+    <p>Tidak ditemukan akun yang sesuai dengan kata kunci pada kolom yang dipilih. Coba kata kunci lain atau reset pencarian.</p>
     {% if has_active_filter %}
     <div class="empty-state-actions">
-      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.pengguna_list') }}">Reset Semua Filter</a>
+      <a class="button button-secondary button-sm" href="{{ reset_url }}">Reset Semua Filter</a>
     </div>
     {% endif %}
   </div>

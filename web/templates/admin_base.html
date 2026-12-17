@@ -89,6 +89,16 @@
           <span>Kualitas data</span>
         </a>
 
+        <a class="sidebar-link{% if active_menu == 'visualisasi' %} is-active{% endif %}" href="{{ url_for('admin_panel.visualisasi_view') }}"{% if active_menu == 'visualisasi' %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"></path>
+            <rect x="7" y="10" width="3" height="7" rx="1"></rect>
+            <rect x="13" y="6" width="3" height="11" rx="1"></rect>
+            <rect x="19" y="13" width="2" height="4" rx="1"></rect>
+          </svg>
+          <span>Visualisasi</span>
+        </a>
+
         <a class="sidebar-link{% if active_menu == 'model' %} is-active{% endif %}" href="{{ url_for('admin_panel.model_metrik') }}"{% if active_menu == 'model' %} aria-current="page"{% endif %}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 3v18h18"></path>

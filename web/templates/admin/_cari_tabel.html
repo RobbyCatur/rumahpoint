@@ -1,0 +1,25 @@
+{# Form pencarian di kanan judul tabel admin.
+   `action_url` = URL tujuan form (GET), `ekstra` = dict parameter tersembunyi tetap
+   (mis. {"jenis": "budget"}), `filters` = hasil _bangun_query_tabel
+   (punya `q`, `kolom`, `sort`, `arah`, `per_page`), `kolom_pilihan` = daftar
+   {"key", "label"} dari _opsi_kolom, `reset_url` = URL tanpa pencarian. #}
+<form class="table-tools" method="get" action="{{ action_url }}">
+  {% for k, v in (ekstra or {}).items() %}
+  <input type="hidden" name="{{ k }}" value="{{ v }}">
+  {% endfor %}
+  <input type="hidden" name="sort" value="{{ filters.sort }}">
+  <input type="hidden" name="arah" value="{{ filters.arah }}">
+  {% if filters.per_page != 25 %}<input type="hidden" name="per_page" value="{{ filters.per_page }}">{% endif %}
+  <label class="sr-only" for="table-cari-q">Kata kunci pencarian</label>
+  <input class="input input-sm table-tools-input" id="table-cari-q" type="search" name="q" value="{{ filters.q }}" placeholder="Cari di kolom terpilih&hellip;">
+  <label class="sr-only" for="table-cari-kolom">Kolom yang dicari</label>
+  <select class="select select-sm table-tools-kolom" id="table-cari-kolom" name="kolom">
+    {% for k in kolom_pilihan %}
+    <option value="{{ k.key }}"{% if filters.kolom == k.key %} selected{% endif %}>{{ k.label }}</option>
+    {% endfor %}
+  </select>
+  <button class="button button-primary button-sm" type="submit">Search</button>
+  {% if filters.q %}
+  <a class="button button-ghost button-sm" href="{{ reset_url }}">Reset</a>
+  {% endif %}
+</form>

@@ -1,7 +1,9 @@
 {% extends "admin_base.html" %}
-{% block title %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %} | Panel Admin Rumah Point{% endblock %}
-{% block page_crumb %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %}{% endblock %}
-{% block page_title %}{% if filters.jenis == 'budget' %}Riwayat Budget{% elif filters.jenis == 'prediksi' %}Riwayat Cek Harga{% else %}Riwayat Prediksi{% endif %}{% endblock %}
+{% import "admin/_tabel_urut.html" as urut %}
+{% set is_budget = filters.jenis == 'budget' %}
+{% block title %}{{ 'Riwayat Budget' if is_budget else 'Riwayat Prediksi' }} | Panel Admin Rumah Point{% endblock %}
+{% block page_crumb %}{{ 'Riwayat Budget' if is_budget else 'Riwayat Prediksi' }}{% endblock %}
+{% block page_title %}{{ 'Riwayat Budget' if is_budget else 'Riwayat Prediksi' }}{% endblock %}
 
 {% block topbar_actions %}
 <a class="button button-secondary" href="/admin/pengguna">Kelola Pengguna</a>
@@ -9,14 +11,14 @@
 {% endblock %}
 
 {% block content %}
-{% set judul_riwayat = 'Riwayat Budget' if filters.jenis == 'budget' else ('Riwayat Cek Harga' if filters.jenis == 'prediksi' else 'Riwayat Prediksi') %}
+{% set judul_riwayat = 'Riwayat Budget' if is_budget else 'Riwayat Prediksi' %}
 <section class="summary-strip summary-strip--4" aria-label="Ringkasan riwayat prediksi">
   <div class="summary-strip-item summary-strip-item--stack">
-    <span class="summary-strip-label">Total Riwayat</span>
-    <strong>{{ summary.total_cocok|angka }} {{ 'pencarian' if filters.jenis == 'budget' else 'prediksi' }}</strong>
+    <span class="summary-strip-label">Total {{ 'Pencarian' if is_budget else 'Prediksi' }}</span>
+    <strong>{{ summary.total_cocok|angka }} {{ 'pencarian' if is_budget else 'prediksi' }}</strong>
     <span class="summary-strip-sub">
       {% if has_active_filter %}
-      dari {{ history_total|angka }} total tersimpan
+      dari {{ history_total|angka }} total {{ 'pencarian budget' if is_budget else 'prediksi' }} tersimpan
       {% else %}
       Lintas semua pengguna aktif
       {% endif %}
@@ -26,7 +28,7 @@
   <div class="summary-strip-item summary-strip-item--stack">
     <span class="summary-strip-label">Pengguna Unik</span>
     <strong>{{ summary.pengguna_unik|angka }} akun</strong>
-    <span class="summary-strip-sub">Pembuat {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} pada hasil</span>
+    <span class="summary-strip-sub">Pembuat {{ 'pencarian budget' if is_budget else 'prediksi' }} pada hasil</span>
   </div>
 
   <div class="summary-strip-item summary-strip-item--stack">
@@ -54,103 +56,6 @@
   </div>
 </section>
 
-{% for warn in filters.warnings %}
-<div class="alert alert--amber" role="alert">{{ warn }}</div>
-{% endfor %}
-
-<section class="panel" aria-labelledby="filter-riwayat-title">
-  <div class="panel-head">
-    <div>
-      <h2 class="panel-title" id="filter-riwayat-title">Filter {{ judul_riwayat }}</h2>
-      <p class="panel-sub">Telusuri {{ judul_riwayat|lower }} pengguna berdasarkan akun, lokasi, kategori harga, atau rentang tanggal.</p>
-    </div>
-    {% if has_active_filter %}
-    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
-    {% endif %}
-  </div>
-
-  <div class="panel-body">
-    <form class="filter-form" method="get" action="{{ url_for('admin_panel.riwayat_list') }}">
-      <div class="filter-row-riwayat">
-        <div class="field">
-          <label for="filter-riwayat-q">Cari pengguna, lokasi, atau ID</label>
-          <input
-            class="input input-sm"
-            id="filter-riwayat-q"
-            type="text"
-            name="q"
-            value="{{ filters.q }}"
-            placeholder="Username, email, kota, atau ID">
-        </div>
-
-        <div class="field">
-          <label for="filter-riwayat-kota">Kota</label>
-          <select class="select select-sm" id="filter-riwayat-kota" name="kota">
-            <option value="">Semua kota</option>
-            {% for c in cities %}
-            <option value="{{ c }}"{% if filters.kota == c %} selected{% endif %}>{{ c }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-riwayat-kategori">Kategori Harga</label>
-          <select class="select select-sm" id="filter-riwayat-kategori" name="kategori">
-            <option value="">Semua kategori</option>
-            <option value="Murah"{% if filters.kategori == 'Murah' %} selected{% endif %}>Murah</option>
-            <option value="Mahal"{% if filters.kategori == 'Mahal' %} selected{% endif %}>Mahal</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-riwayat-jenis">Jenis</label>
-          <select class="select select-sm" id="filter-riwayat-jenis" name="jenis">
-            <option value="">Semua jenis</option>
-            <option value="prediksi"{% if filters.jenis == 'prediksi' %} selected{% endif %}>Cek harga</option>
-            <option value="budget"{% if filters.jenis == 'budget' %} selected{% endif %}>Dari budget</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="filter-row-riwayat-dates">
-        <div class="field">
-          <label for="filter-riwayat-dari">Dari tanggal</label>
-          <input
-            class="input input-sm"
-            id="filter-riwayat-dari"
-            type="date"
-            name="dari"
-            value="{{ filters.dari }}">
-        </div>
-
-        <div class="field">
-          <label for="filter-riwayat-sampai">Sampai tanggal</label>
-          <input
-            class="input input-sm"
-            id="filter-riwayat-sampai"
-            type="date"
-            name="sampai"
-            value="{{ filters.sampai }}">
-        </div>
-
-        <div class="field">
-          <label for="filter-riwayat-per-page">Per halaman</label>
-          <select class="select select-sm" id="filter-riwayat-per-page" name="per_page">
-            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 baris</option>
-            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 baris</option>
-            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 baris</option>
-          </select>
-        </div>
-
-        <div class="filter-actions-inline">
-          <button class="button button-primary button-sm" type="submit">Terapkan</button>
-          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset</a>
-        </div>
-      </div>
-    </form>
-  </div>
-</section>
-
 <section class="panel" aria-labelledby="tabel-riwayat-title">
   <div class="panel-head">
     <div>
@@ -159,12 +64,15 @@
         {% if total_filtered > 0 %}
         Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} riwayat
         {% elif history_total == 0 %}
-        Belum ada riwayat prediksi tersimpan di database
+        Belum ada {{ 'pencarian budget' if is_budget else 'riwayat prediksi' }} tersimpan di database
         {% else %}
-        Tidak ada riwayat yang cocok dengan filter saat ini
+        Tidak ada riwayat yang cocok dengan kriteria saat ini
         {% endif %}
       </p>
     </div>
+    {% set ekstra = {'jenis': 'budget'} if is_budget else {} %}
+    {% set action_url = url_for('admin_panel.riwayat_list', jenis='budget') if is_budget else url_for('admin_panel.riwayat_list') %}
+    {% include "admin/_cari_tabel.html" %}
   </div>
 
   {% if rows %}
@@ -172,15 +80,17 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th class="num">ID</th>
-          <th>Waktu</th>
-          <th>Pengguna</th>
-          <th>Lokasi</th>
-          <th>{% if filters.jenis == 'budget' %}Properti Rekomendasi{% else %}Spesifikasi{% endif %}</th>
-          {% if filters.jenis == 'budget' %}<th class="num">Budget</th>{% endif %}
-          <th class="num">Estimasi Harga</th>
-          <th>Kategori</th>
-          <th class="num">Keyakinan</th>
+          {{ urut.th_urut('id', 'ID', filters, sort_url, num=True) }}
+          {{ urut.th_urut('waktu', 'Waktu', filters, sort_url) }}
+          {{ urut.th_urut('pengguna', 'Pengguna', filters, sort_url) }}
+          {{ urut.th_urut('lokasi', 'Lokasi', filters, sort_url) }}
+          {{ urut.th_urut('spesifikasi', 'Properti Rekomendasi' if is_budget else 'Spesifikasi', filters, sort_url) }}
+          {% if is_budget %}
+          {{ urut.th_urut('budget', 'Budget', filters, sort_url, num=True) }}
+          {% endif %}
+          {{ urut.th_urut('estimasi', 'Estimasi Harga', filters, sort_url, num=True) }}
+          {{ urut.th_urut('kategori', 'Kategori', filters, sort_url) }}
+          {{ urut.th_urut('keyakinan', 'Keyakinan', filters, sort_url, num=True) }}
         </tr>
       </thead>
       <tbody>
@@ -190,7 +100,7 @@
           <td>{{ r.created_at|tanggal }}</td>
           <td>
             {% if r.email %}
-            <a class="table-user-link" href="/admin/pengguna?q={{ r.email|urlencode }}">
+            <a class="table-user-link" href="{{ url_for('admin_panel.pengguna_list', q=r.email, kolom='pengguna') }}">
               <strong>{{ r.username or 'Pengguna' }}</strong>
               <span class="cell-sub">{{ r.email }}</span>
             </a>
@@ -221,7 +131,7 @@
               {%- endif -%}
             </span>
           </td>
-          {% if filters.jenis == 'budget' %}
+          {% if is_budget %}
           <td class="num">
             {% if r.budget is not none %}
             <strong>{{ r.budget|rupiah }}</strong>
@@ -299,8 +209,8 @@
         <path d="M12 7v5l3 2"></path>
       </svg>
     </div>
-    <h3>Belum ada {{ judul_riwayat|lower }}</h3>
-    <p>Database belum memiliki {{ judul_riwayat|lower }}. Riwayat akan muncul di sini setelah pengguna aplikasi mobile menyimpan hasil {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} melalui <code>POST /history</code>.</p>
+    <h3>Belum ada {{ 'pencarian budget' if is_budget else 'riwayat prediksi' }}</h3>
+    <p>Database belum memiliki {{ 'pencarian budget' if is_budget else 'riwayat prediksi' }}. Riwayat akan muncul di sini setelah pengguna aplikasi mobile menyimpan hasil {{ 'pencarian budget' if is_budget else 'prediksi' }} melalui <code>POST /history</code>.</p>
   </div>
   {% else %}
   <div class="empty-state">
@@ -311,10 +221,10 @@
       </svg>
     </div>
     <h3>Tidak ada riwayat yang cocok</h3>
-    <p>Tidak ditemukan {{ 'pencarian budget' if filters.jenis == 'budget' else 'prediksi' }} yang sesuai dengan filter aktif. Coba ubah kata kunci, kota, kategori, atau rentang tanggal.</p>
+    <p>Tidak ditemukan {{ 'pencarian budget' if is_budget else 'prediksi' }} yang sesuai dengan kata kunci pada kolom yang dipilih. Coba kata kunci lain atau reset pencarian.</p>
     {% if has_active_filter %}
     <div class="empty-state-actions">
-      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.riwayat_list') }}">Reset Semua Filter</a>
+      <a class="button button-secondary button-sm" href="{{ reset_url }}">Reset Semua Filter</a>
     </div>
     {% endif %}
   </div>

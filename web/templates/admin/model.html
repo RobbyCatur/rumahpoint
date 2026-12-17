@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% import "admin/_tabel_urut.html" as urut %}
 {% block title %}Model &amp; Metrik | Panel Admin Rumah Point{% endblock %}
 {% block page_crumb %}Model &amp; Metrik{% endblock %}
 {% block page_title %}Model &amp; Metrik{% endblock %}
@@ -433,64 +434,13 @@ python ml/laporan.py</code></pre>
         {% elif total_filtered > 0 %}
         Menampilkan {{ start_idx|angka }}&ndash;{{ end_idx|angka }} dari {{ total_filtered|angka }} kota terevaluasi
         {% else %}
-        Tidak ada kota yang cocok dengan filter saat ini
+        Tidak ada kota yang cocok dengan kriteria saat ini
         {% endif %}
       </p>
     </div>
-    {% if has_active_filter %}
-    <a class="button button-ghost button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset Semua Filter</a>
-    {% endif %}
-  </div>
-
-  <div class="panel-body">
-    <form class="filter-form" method="get" action="{{ url_for('admin_panel.model_metrik') }}">
-      <div class="filter-row-model">
-        <div class="field">
-          <label for="filter-model-q">Cari nama kota</label>
-          <input
-            class="input input-sm"
-            id="filter-model-q"
-            type="text"
-            name="q"
-            value="{{ filters.q }}"
-            placeholder="Contoh: Surabaya atau Depok">
-        </div>
-
-        <div class="field">
-          <label for="filter-model-status">Filter evaluasi</label>
-          <select class="select select-sm" id="filter-model-status" name="filter">
-            <option value="">Semua kota</option>
-            <option value="aman"{% if filters.filter == 'aman' %} selected{% endif %}>Aman (n &ge; 100 &amp; R&sup2; &ge; 0)</option>
-            <option value="r2_negatif"{% if filters.filter == 'r2_negatif' %} selected{% endif %}>R&sup2; negatif (&lt; 0)</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-model-urut">Urutkan</label>
-          <select class="select select-sm" id="filter-model-urut" name="urut">
-            <option value="n_desc"{% if filters.urut == 'n_desc' %} selected{% endif %}>Sampel uji terbanyak</option>
-            <option value="r2_desc"{% if filters.urut == 'r2_desc' %} selected{% endif %}>R&sup2; tertinggi</option>
-            <option value="r2_asc"{% if filters.urut == 'r2_asc' %} selected{% endif %}>R&sup2; terendah</option>
-            <option value="mae_asc"{% if filters.urut == 'mae_asc' %} selected{% endif %}>MAE terkecil</option>
-            <option value="nama_asc"{% if filters.urut == 'nama_asc' %} selected{% endif %}>Nama kota (A&ndash;Z)</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="filter-model-per-page">Per halaman</label>
-          <select class="select select-sm" id="filter-model-per-page" name="per_page">
-            <option value="25"{% if per_page == 25 %} selected{% endif %}>25 kota</option>
-            <option value="50"{% if per_page == 50 %} selected{% endif %}>50 kota</option>
-            <option value="100"{% if per_page == 100 %} selected{% endif %}>100 kota</option>
-          </select>
-        </div>
-
-        <div class="filter-actions-inline">
-          <button class="button button-primary button-sm" type="submit">Terapkan</button>
-          <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset</a>
-        </div>
-      </div>
-    </form>
+    {% set ekstra = {} %}
+    {% set action_url = url_for('admin_panel.model_metrik') %}
+    {% include "admin/_cari_tabel.html" %}
   </div>
 
   {% if rows %}
@@ -498,10 +448,10 @@ python ml/laporan.py</code></pre>
     <table class="data-table">
       <thead>
         <tr>
-          <th>Kota</th>
-          <th class="num">Sampel Uji (n)</th>
-          <th class="num">MAE (Rp)</th>
-          <th class="num">R&sup2;</th>
+          {{ urut.th_urut('kota', 'Kota', filters, sort_url) }}
+          {{ urut.th_urut('n', 'Sampel Uji (n)', filters, sort_url, num=True) }}
+          {{ urut.th_urut('mae', 'MAE (Rp)', filters, sort_url, num=True) }}
+          {{ urut.th_urut('r2', 'R&sup2;', filters, sort_url, num=True) }}
           <th>Status</th>
         </tr>
       </thead>
@@ -589,10 +539,10 @@ python ml/laporan.py</code></pre>
       </svg>
     </div>
     <h3>Tidak ada kota yang cocok</h3>
-    <p>Tidak ditemukan kota yang sesuai dengan kata kunci atau filter evaluasi saat ini.</p>
+    <p>Tidak ditemukan kota yang sesuai dengan kata kunci pada kolom yang dipilih. Coba kata kunci lain atau reset pencarian.</p>
     {% if has_active_filter %}
     <div class="empty-state-actions">
-      <a class="button button-secondary button-sm" href="{{ url_for('admin_panel.model_metrik') }}">Reset Semua Filter</a>
+      <a class="button button-secondary button-sm" href="{{ reset_url }}">Reset Semua Filter</a>
     </div>
     {% endif %}
   </div>

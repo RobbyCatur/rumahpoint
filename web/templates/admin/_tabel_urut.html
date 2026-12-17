@@ -1,0 +1,17 @@
+{# Makro bersama untuk header kolom yang bisa diurutkan di tabel admin.
+   `filters` = dict hasil _bangun_query_tabel (punya `sort` & `arah`),
+   `sort_url` = pabrik URL sortir (lihat _sort_url_pabrik). #}
+{% macro ikon_urut() -%}
+<svg class="th-sort-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg>
+{%- endmacro %}
+
+{% macro th_urut(key, label, filters, sort_url, num=False) -%}
+{%- set aktif = filters.sort == key -%}
+<th class="{% if num %}num {% endif %}th-urut{% if aktif %} is-sorted{% endif %}"{% if aktif %} aria-sort="{% if filters.arah == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
+  <span class="th-urut-isi">{{ label }}
+    <a class="th-sort{% if aktif %} is-active{% endif %}" href="{{ sort_url(key) }}" title="Urutkan {{ label }} ({% if aktif and filters.arah == 'asc' %}menurun{% else %}menaik{% endif %})" aria-label="Urutkan kolom {{ label }}">
+      {{ ikon_urut() }}{% if aktif %}<span class="th-sort-arah" aria-hidden="true">{% if filters.arah == 'asc' %}&#9650;{% else %}&#9660;{% endif %}</span>{% endif %}
+    </a>
+  </span>
+</th>
+{%- endmacro %}

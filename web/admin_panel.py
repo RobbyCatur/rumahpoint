@@ -135,6 +135,215 @@ def _distribusi_kategori(murah: int, mahal: int) -> dict:
     }
 
 
+def _parse_budget(raw_text: str):
+    """Urai input budget Rupiah; kembalikan `(float | None, pesan_peringatan | None)`."""
+    teks = (raw_text or "").strip()
+    if not teks:
+        return None, None
+    bersih = re.sub(r"(?i)^rp\s*", "", teks)
+    bersih = re.sub(r"[\s.,_]+", "", bersih)
+    if not bersih:
+        return None, f'Nominal budget "{teks}" tidak valid. Filter budget diabaikan.'
+    try:
+        nilai = float(bersih)
+    except ValueError:
+        return None, f'Nominal budget "{teks}" harus berupa angka Rupiah positif. Filter budget diabaikan.'
+    if not math.isfinite(nilai) or nilai <= 0:
+        return None, "Nominal budget harus lebih besar dari Rp 0. Filter budget diabaikan."
+    return nilai, None
+
+
+def _format_harga_sumbu(nilai) -> str:
+    """Label singkat sumbu histogram harga (Rupiah) tanpa bergantung filter Jinja."""
+    try:
+        n = float(nilai)
+    except (TypeError, ValueError):
+        return "—"
+    if n >= 1e12:
+        return f"{n / 1e12:.1f} T".replace(".", ",")
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} M".replace(".", ",")
+    if n >= 1e6:
+        return f"{n / 1e6:.0f} jt"
+    if n >= 1e3:
+        return f"{n / 1e3:.0f} rb"
+    return f"{n:.0f}"
+
+
+def _histogram_harga(harga_list, budget, jumlah_bin=10) -> dict:
+    """Kelompokkan harga hasil filter ke bin setara + posisi garis target budget."""
+    nilai = [float(h) for h in harga_list if h is not None]
+    if not nilai:
+        return {
+            "tersedia": False,
+            "total": 0,
+            "bars": [],
+            "budget_persen": 50.0,
+            "budget_di_luar": "",
+        }
+    hmin = min(nilai)
+    hmax = max(nilai)
+    hmin_plot = hmin
+    hmax_plot = hmax
+    if hmax_plot <= hmin_plot:
+        hmax_plot = hmin_plot + max(1.0, abs(hmin_plot) * 0.02)
+    lebar = hmax_plot - hmin_plot
+    bins = max(1, int(jumlah_bin))
+    counts = [0] * bins
+    for h in nilai:
+        if lebar <= 0:
+            idx = 0
+        else:
+            idx = int(((h - hmin_plot) / lebar) * bins)
+        idx = min(max(idx, 0), bins - 1)
+        counts[idx] += 1
+    max_count = max(counts) or 1
+    bars = []
+    for i, jumlah in enumerate(counts):
+        bawah = hmin_plot + lebar * i / bins
+        atas = hmin_plot + lebar * (i + 1) / bins
+        bars.append({
+            "jumlah": jumlah,
+            "tinggi_persen": round((jumlah / max_count) * 100, 1) if jumlah else 0.0,
+            "rentang": f"{_format_harga_sumbu(bawah)} – {_format_harga_sumbu(atas)}",
+        })
+    try:
+        budget_val = float(budget)
+    except (TypeError, ValueError):
+        budget_val = None
+    if budget_val is None or lebar <= 0:
+        budget_persen = 50.0
+    else:
+        budget_persen = ((budget_val - hmin_plot) / lebar) * 100.0
+    budget_di_luar = ""
+    if budget_val is not None:
+        if budget_val < hmin:
+            budget_di_luar = "bawah"
+        elif budget_val > hmax:
+            budget_di_luar = "atas"
+    return {
+        "tersedia": True,
+        "total": len(nilai),
+        "bars": bars,
+        "min_label": _format_harga_sumbu(hmin),
+        "max_label": _format_harga_sumbu(hmax),
+        "min_harga": hmin,
+        "max_harga": hmax,
+        "budget_persen": round(min(max(budget_persen, 0.0), 100.0), 1),
+        "budget_di_luar": budget_di_luar,
+    }
+
+
+def _komposisi_budget(harga_list, budget) -> dict:
+    """Bagi harga hasil filter menjadi di bawah, sekitar (±5%), dan di atas target."""
+    nilai = [float(h) for h in harga_list if h is not None]
+    total = len(nilai)
+    if total == 0:
+        return {
+            "total": 0,
+            "bawah": 0,
+            "pas": 0,
+            "atas": 0,
+            "persen_bawah": 0.0,
+            "persen_pas": 0.0,
+            "persen_atas": 0.0,
+            "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
+        }
+    target = float(budget)
+    batas = target * (SELISIH_PAS_BUDGET_PERSEN / 100.0)
+    bawah = sum(1 for h in nilai if h < target - batas)
+    pas = sum(1 for h in nilai if target - batas <= h <= target + batas)
+    atas = total - bawah - pas
+    return {
+        "total": total,
+        "bawah": bawah,
+        "pas": pas,
+        "atas": atas,
+        "persen_bawah": round((bawah / total) * 100, 1),
+        "persen_pas": round((pas / total) * 100, 1),
+        "persen_atas": round((atas / total) * 100, 1),
+        "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
+    }
+
+
+def _parse_query_id(q: str):
+    """Urai query angka ASCII menjadi int 64-bit SQLite yang aman; None bila melampaui batas."""
+    if not q or not q.isascii() or not q.isdigit():
+        return None
+    val = int(q)
+    return val if val <= _SQLITE_INT_MAX else None
+
+
+def _parse_iso_date(raw_text: str, label: str):
+    """Validasi tanggal YYYY-MM-DD; kembalikan `(tanggal | None, peringatan | None)`."""
+    teks = (raw_text or "").strip()
+    if not teks:
+        return None, None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", teks):
+        return (
+            None,
+            f'Format tanggal {label} "{teks}" tidak valid (gunakan YYYY-MM-DD). Filter tanggal diabaikan.',
+        )
+    try:
+        datetime.strptime(teks, "%Y-%m-%d")
+    except ValueError:
+        return (
+            None,
+            f'Tanggal {label} "{teks}" tidak valid di kalender. Filter tanggal diabaikan.',
+        )
+    return teks, None
+
+
+def _persen(bagian, total) -> float:
+    """Persentase aman terhadap pembagi nol, satu desimal."""
+    try:
+        angka = float(bagian or 0)
+        pembagi = float(total or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if pembagi <= 0:
+        return 0.0
+    return round((angka / pembagi) * 100, 1)
+
+
+def _lengkapi_bar(rows, kunci="jumlah"):
+    """Lengkapi baris agregat dengan `persen` (dari total) dan `lebar` (dari nilai maks)."""
+    total = sum(int(r.get(kunci) or 0) for r in rows)
+    maks = max((int(r.get(kunci) or 0) for r in rows), default=1) or 1
+    for r in rows:
+        nilai = int(r.get(kunci) or 0)
+        r["persen"] = _persen(nilai, total)
+        r["lebar"] = round((nilai / maks) * 100, 1)
+    return rows
+
+
+def _hitung_buckets(kota_rows, ambang):
+    """Histogram jumlah wilayah per rentang baris (dipakai kualitas & visualisasi)."""
+    buckets_def = (
+        ("1-9 baris", 1, 9),
+        ("10-49 baris", 10, 49),
+        ("50-99 baris", 50, 99),
+        ("100-499 baris", 100, 499),
+        ("500-999 baris", 500, 999),
+        ("1.000+ baris", 1000, None),
+    )
+    buckets = []
+    for label, bawah, atas in buckets_def:
+        jumlah_kota = sum(
+            1 for r in kota_rows
+            if r["jumlah"] >= bawah and (atas is None or r["jumlah"] <= atas)
+        )
+        buckets.append({
+            "label": label,
+            "jumlah_kota": jumlah_kota,
+            "aman": bawah >= ambang,
+        })
+    max_bucket = max((b["jumlah_kota"] for b in buckets), default=0) or 1
+    for b in buckets:
+        b["tinggi_px"] = max(4, round((b["jumlah_kota"] / max_bucket) * 130))
+    return buckets
+
+
 def _label_bulan(ym: str) -> str:
     """Ubah `YYYY-MM` menjadi label singkat `Des 26` agar rapi di sumbu X SVG."""
     if not ym or "-" not in ym:
@@ -402,137 +611,6 @@ def render_dashboard(deps: dict):
     )
 
 
-def _parse_budget(raw_text: str):
-    """Urai input budget Rupiah; kembalikan `(float | None, pesan_peringatan | None)`."""
-    teks = (raw_text or "").strip()
-    if not teks:
-        return None, None
-    bersih = re.sub(r"(?i)^rp\s*", "", teks)
-    bersih = re.sub(r"[\s.,_]+", "", bersih)
-    if not bersih:
-        return None, f'Nominal budget "{teks}" tidak valid. Filter budget diabaikan.'
-    try:
-        nilai = float(bersih)
-    except ValueError:
-        return None, f'Nominal budget "{teks}" harus berupa angka Rupiah positif. Filter budget diabaikan.'
-    if not math.isfinite(nilai) or nilai <= 0:
-        return None, "Nominal budget harus lebih besar dari Rp 0. Filter budget diabaikan."
-    return nilai, None
-
-
-def _format_harga_sumbu(nilai) -> str:
-    """Label singkat sumbu histogram harga (Rupiah) tanpa bergantung filter Jinja."""
-    try:
-        n = float(nilai)
-    except (TypeError, ValueError):
-        return "—"
-    if n >= 1e12:
-        return f"{n / 1e12:.1f} T".replace(".", ",")
-    if n >= 1e9:
-        return f"{n / 1e9:.1f} M".replace(".", ",")
-    if n >= 1e6:
-        return f"{n / 1e6:.0f} jt"
-    if n >= 1e3:
-        return f"{n / 1e3:.0f} rb"
-    return f"{n:.0f}"
-
-
-def _histogram_harga(harga_list, budget, jumlah_bin=10) -> dict:
-    """Kelompokkan harga hasil filter ke bin setara + posisi garis target budget."""
-    nilai = [float(h) for h in harga_list if h is not None]
-    if not nilai:
-        return {
-            "tersedia": False,
-            "total": 0,
-            "bars": [],
-            "budget_persen": 50.0,
-            "budget_di_luar": "",
-        }
-    hmin = min(nilai)
-    hmax = max(nilai)
-    hmin_plot = hmin
-    hmax_plot = hmax
-    if hmax_plot <= hmin_plot:
-        hmax_plot = hmin_plot + max(1.0, abs(hmin_plot) * 0.02)
-    lebar = hmax_plot - hmin_plot
-    bins = max(1, int(jumlah_bin))
-    counts = [0] * bins
-    for h in nilai:
-        if lebar <= 0:
-            idx = 0
-        else:
-            idx = int(((h - hmin_plot) / lebar) * bins)
-        idx = min(max(idx, 0), bins - 1)
-        counts[idx] += 1
-    max_count = max(counts) or 1
-    bars = []
-    for i, jumlah in enumerate(counts):
-        bawah = hmin_plot + lebar * i / bins
-        atas = hmin_plot + lebar * (i + 1) / bins
-        bars.append({
-            "jumlah": jumlah,
-            "tinggi_persen": round((jumlah / max_count) * 100, 1) if jumlah else 0.0,
-            "rentang": f"{_format_harga_sumbu(bawah)} – {_format_harga_sumbu(atas)}",
-        })
-    try:
-        budget_val = float(budget)
-    except (TypeError, ValueError):
-        budget_val = None
-    if budget_val is None or lebar <= 0:
-        budget_persen = 50.0
-    else:
-        budget_persen = ((budget_val - hmin_plot) / lebar) * 100.0
-    budget_di_luar = ""
-    if budget_val is not None:
-        if budget_val < hmin:
-            budget_di_luar = "bawah"
-        elif budget_val > hmax:
-            budget_di_luar = "atas"
-    return {
-        "tersedia": True,
-        "total": len(nilai),
-        "bars": bars,
-        "min_label": _format_harga_sumbu(hmin),
-        "max_label": _format_harga_sumbu(hmax),
-        "min_harga": hmin,
-        "max_harga": hmax,
-        "budget_persen": round(min(max(budget_persen, 0.0), 100.0), 1),
-        "budget_di_luar": budget_di_luar,
-    }
-
-
-def _komposisi_budget(harga_list, budget) -> dict:
-    """Bagi harga hasil filter menjadi di bawah, sekitar (±5%), dan di atas target."""
-    nilai = [float(h) for h in harga_list if h is not None]
-    total = len(nilai)
-    if total == 0:
-        return {
-            "total": 0,
-            "bawah": 0,
-            "pas": 0,
-            "atas": 0,
-            "persen_bawah": 0.0,
-            "persen_pas": 0.0,
-            "persen_atas": 0.0,
-            "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
-        }
-    target = float(budget)
-    batas = target * (SELISIH_PAS_BUDGET_PERSEN / 100.0)
-    bawah = sum(1 for h in nilai if h < target - batas)
-    pas = sum(1 for h in nilai if target - batas <= h <= target + batas)
-    atas = total - bawah - pas
-    return {
-        "total": total,
-        "bawah": bawah,
-        "pas": pas,
-        "atas": atas,
-        "persen_bawah": round((bawah / total) * 100, 1),
-        "persen_pas": round((pas / total) * 100, 1),
-        "persen_atas": round((atas / total) * 100, 1),
-        "batas_persen": SELISIH_PAS_BUDGET_PERSEN,
-    }
-
-
 def _kumpulkan_pemakaian_budget(con) -> dict:
     """Agregat riwayat pencarian budget untuk panel visualisasi dashboard admin."""
     row = con.execute(
@@ -612,14 +690,6 @@ def _daftar_halaman_ringkas(halaman_aktif: int, total_pages: int):
 _SQLITE_INT_MAX = 9_223_372_036_854_775_807
 
 
-def _parse_query_id(q: str):
-    """Urai query angka ASCII menjadi int 64-bit SQLite yang aman; None bila melampaui batas."""
-    if not q or not q.isascii() or not q.isdigit():
-        return None
-    val = int(q)
-    return val if val <= _SQLITE_INT_MAX else None
-
-
 def _escape_like(text: str) -> str:
     """Escape karakter wildcard SQL LIKE agar pencarian substring tetap literal."""
     escaped = (
@@ -648,107 +718,111 @@ def _parse_page_per_page(args):
     return page, per_page
 
 
-def _parse_iso_date(raw_text: str, label: str):
-    """Validasi tanggal YYYY-MM-DD; kembalikan `(tanggal | None, peringatan | None)`."""
-    teks = (raw_text or "").strip()
-    if not teks:
-        return None, None
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", teks):
-        return (
-            None,
-            f'Format tanggal {label} "{teks}" tidak valid (gunakan YYYY-MM-DD). Filter tanggal diabaikan.',
-        )
-    try:
-        datetime.strptime(teks, "%Y-%m-%d")
-    except ValueError:
-        return (
-            None,
-            f'Tanggal {label} "{teks}" tidak valid di kalender. Filter tanggal diabaikan.',
-        )
-    return teks, None
+def _bangun_query_tabel(args, kolom, default_sort, default_arah="desc"):
+    """Parse parameter pencarian per kolom & pengurutan tabel admin.
 
-
-def _bangun_query_properti(args):
-    """Parse dan sanitasi seluruh parameter filter untuk `/admin/properti`."""
+    `kolom` adalah registry {kunci: {label, sql, teks?, cari?}}; kunci yang
+    tidak dikenal jatuh ke kolom pertama / urutan bawaan agar URL aneh aman.
+    """
     q = (args.get("q") or "").strip()
-    kota = (args.get("kota") or "").strip()
-    kategori = (args.get("kategori") or "").strip()
-    if kategori not in ("Murah", "Mahal"):
-        kategori = ""
-    sumber = (args.get("sumber") or "").strip()
-    if sumber not in ("manual-web", "impor-csv", "bawaan"):
-        sumber = ""
-
-    budget_raw = (args.get("budget") or "").strip()
-    budget, budget_warning = _parse_budget(budget_raw)
-
-    toleransi_raw = (args.get("toleransi") or "").strip()
-    toleransi = toleransi_raw if (budget is not None and toleransi_raw in ("10", "20", "30")) else ""
-
+    kunci_kolom = (args.get("kolom") or "").strip()
+    if kunci_kolom not in kolom:
+        kunci_kolom = next(iter(kolom))
+    sort = (args.get("sort") or "").strip()
+    if sort not in kolom:
+        sort = default_sort
+    arah = (args.get("arah") or default_arah).strip().lower()
+    if arah not in ("asc", "desc"):
+        arah = default_arah
     page, per_page = _parse_page_per_page(args)
-
     return {
         "q": q,
-        "kota": kota,
-        "kategori": kategori,
-        "sumber": sumber,
-        "budget": budget,
-        "budget_raw": budget_raw if budget is not None else "",
-        "budget_warning": budget_warning,
-        "toleransi": toleransi,
+        "kolom": kunci_kolom,
+        "sort": sort,
+        "arah": arah,
         "page": page,
         "per_page": per_page,
     }
 
 
-def _kumpulkan_data_properti(deps: dict, args):
-    """Jalankan query filter, pencarian budget + selisih, dan paginasi `properti`."""
-    f = _bangun_query_properti(args)
-    where = []
-    params = []
+def _klausa_cari_sql(f, kolom):
+    """WHERE pencarian substring case-insensitive pada kolom terpilih."""
+    if not f["q"]:
+        return None, []
+    ekspresi = kolom[f["kolom"]].get("cari") or kolom[f["kolom"]]["sql"]
+    return f"LOWER(CAST({ekspresi} AS TEXT)) LIKE ? ESCAPE '\\'", [_escape_like(f["q"])]
 
-    if f["q"]:
-        like_pat = _escape_like(f["q"])
-        qid = _parse_query_id(f["q"])
-        if qid is not None:
-            where.append(
-                "(p.id = ? OR LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
-                " OR LOWER(COALESCE(c.nama, '')) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([qid, like_pat, like_pat])
+
+def _klausa_urut_sql(f, kolom, tie_break):
+    """ORDER BY dari registry kolom; NULL selalu di akhir; tie-break deterministik."""
+    k = kolom[f["sort"]]
+    arah = f["arah"].upper()
+    ekspresi = k["sql"]
+    inti = f"{ekspresi} COLLATE NOCASE" if k.get("teks") else ekspresi
+    return f"ORDER BY ({ekspresi} IS NULL) ASC, {inti} {arah}, {tie_break} {arah}"
+
+
+def _opsi_kolom(kolom):
+    return [{"key": k, "label": v["label"]} for k, v in kolom.items()]
+
+
+def _page_url_pabrik(endpoint, f, default_sort, default_arah="desc", ekstra=None):
+    """page_url(n): tautan paginasi yang mempertahankan pencarian & urutan."""
+    def page_url(target_page: int) -> str:
+        params = dict(ekstra or {})
+        if f["q"]:
+            params["q"] = f["q"]
+            params["kolom"] = f["kolom"]
+        if f["sort"] != default_sort or f["arah"] != default_arah:
+            params["sort"] = f["sort"]
+            params["arah"] = f["arah"]
+        if f["per_page"] != 25:
+            params["per_page"] = f["per_page"]
+        if target_page > 1:
+            params["page"] = target_page
+        return url_for(endpoint, **params)
+    return page_url
+
+
+def _sort_url_pabrik(endpoint, f, default_sort, default_arah="desc", ekstra=None):
+    """sort_url(kunci): klik kolom sama membalik arah; kolom lain mulai asc."""
+    def sort_url(kunci: str) -> str:
+        params = dict(ekstra or {})
+        if f["q"]:
+            params["q"] = f["q"]
+            params["kolom"] = f["kolom"]
+        if kunci == f["sort"]:
+            arah = "desc" if f["arah"] == "asc" else "asc"
         else:
-            where.append(
-                "(LOWER(p.lokasi) LIKE ? ESCAPE '\\'"
-                " OR LOWER(COALESCE(c.nama, '')) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([like_pat, like_pat])
+            arah = "asc"
+        params["sort"] = kunci
+        params["arah"] = arah
+        if f["per_page"] != 25:
+            params["per_page"] = f["per_page"]
+        return url_for(endpoint, **params)
+    return sort_url
 
-    if f["kota"]:
-        where.append("(p.lokasi = ? OR c.nama = ?)")
-        params.extend([f["kota"], f["kota"]])
 
-    if f["kategori"]:
-        where.append("p.kategori_harga = ?")
-        params.append(f["kategori"])
+KOLOM_PROPERTI = {
+    "id": {"label": "ID", "sql": "p.id"},
+    "lokasi": {"label": "Lokasi", "sql": "p.lokasi", "teks": True},
+    "lt": {"label": "LT (m²)", "sql": "p.luas_m2"},
+    "lb": {"label": "LB (m²)", "sql": "p.luas_bangunan"},
+    "kt": {"label": "KT", "sql": "p.jumlah_kamar"},
+    "km": {"label": "KM", "sql": "p.jumlah_kamar_mandi"},
+    "harga": {"label": "Harga", "sql": "p.harga"},
+    "kategori": {"label": "Kategori", "sql": "p.kategori_harga", "teks": True},
+    "sumber": {"label": "Sumber", "sql": "p.sumber", "teks": True},
+}
 
-    if f["sumber"] == "manual-web":
-        where.append("p.sumber = ?")
-        params.append("manual-web")
-    elif f["sumber"] == "impor-csv":
-        where.append("p.sumber = ?")
-        params.append("impor-csv")
-    elif f["sumber"] == "bawaan":
-        where.append("COALESCE(p.sumber, '') NOT IN (?, ?)")
-        params.extend(["manual-web", "impor-csv"])
 
-    budget = f["budget"]
-    if budget is not None and f["toleransi"]:
-        tol_rasio = int(f["toleransi"]) / 100.0
-        where.append("p.harga BETWEEN ? AND ?")
-        params.extend([budget * (1.0 - tol_rasio), budget * (1.0 + tol_rasio)])
-
-    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+def _kumpulkan_data_properti(deps: dict, args):
+    """Pencarian per kolom + urut per kolom + paginasi tabel `properti`."""
+    f = _bangun_query_tabel(args, KOLOM_PROPERTI, "id")
+    cari_sql, params = _klausa_cari_sql(f, KOLOM_PROPERTI)
+    where_sql = f" WHERE {cari_sql}" if cari_sql else ""
     base_from = "FROM properti p LEFT JOIN cities c ON c.id = p.city_id"
+    order_sql = _klausa_urut_sql(f, KOLOM_PROPERTI, "p.id")
 
     con = deps["db"]()
     try:
@@ -763,41 +837,11 @@ def _kumpulkan_data_properti(deps: dict, args):
         dataset_manual_web = int(ringkas["manual_web"] or 0)
         dataset_impor_csv = int(ringkas["impor_csv"] or 0)
 
-        if budget is not None:
-            agg = con.execute(
-                f"SELECT COUNT(*) AS total,"
-                f" MIN(ABS(p.harga - ?)) AS selisih_terdekat,"
-                f" AVG(p.harga) AS rata_harga"
-                f" {base_from}{where_sql}",
-                [budget, *params],
-            ).fetchone()
-            total_filtered = int(agg["total"] or 0)
-            harga_filter = [
-                float(r["harga"])
-                for r in con.execute(
-                    f"SELECT p.harga {base_from}{where_sql}", params
-                ).fetchall()
-            ]
-            budget_summary = {
-                "budget": budget,
-                "toleransi": f["toleransi"],
-                "total_cocok": total_filtered,
-                "selisih_terdekat": agg["selisih_terdekat"],
-                "rata_harga": agg["rata_harga"],
-                "histogram": _histogram_harga(harga_filter, budget),
-                "komposisi": _komposisi_budget(harga_filter, budget),
-            }
-            order_sql = "ORDER BY ABS(p.harga - ?) ASC, p.id DESC"
-            order_params = [budget]
-        else:
-            total_filtered = int(
-                con.execute(
-                    f"SELECT COUNT(*) AS total {base_from}{where_sql}", params
-                ).fetchone()["total"] or 0
-            )
-            budget_summary = None
-            order_sql = "ORDER BY p.id DESC"
-            order_params = []
+        total_filtered = int(
+            con.execute(
+                f"SELECT COUNT(*) AS total {base_from}{where_sql}", params
+            ).fetchone()["total"] or 0
+        )
 
         total_pages = total_halaman(total_filtered, f["per_page"])
         page = min(max(f["page"], 1), total_pages)
@@ -806,72 +850,34 @@ def _kumpulkan_data_properti(deps: dict, args):
         rows_raw = con.execute(
             f"SELECT p.*, c.nama AS kota_kanonik {base_from}{where_sql}"
             f" {order_sql} LIMIT ? OFFSET ?",
-            [*params, *order_params, f["per_page"], offset],
+            [*params, f["per_page"], offset],
         ).fetchall()
     finally:
         con.close()
 
-    rows = []
-    for r in rows_raw:
-        item = dict(r)
-        if budget is not None:
-            harga_val = float(item["harga"])
-            selisih = harga_val - budget
-            selisih_persen = (selisih / budget) * 100.0
-            if abs(selisih) < 1.0:
-                status_budget = "pas"
-            elif selisih < 0:
-                status_budget = "hemat"
-            else:
-                status_budget = "lebih"
-            item["selisih"] = selisih
-            item["selisih_persen"] = selisih_persen
-            item["status_budget"] = status_budget
-        rows.append(item)
-
+    rows = [dict(r) for r in rows_raw]
     start_idx = (offset + 1) if total_filtered > 0 else 0
     end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
-    has_active_filter = any([
-        f["q"], f["kota"], f["kategori"], f["sumber"], budget is not None,
-    ])
-
-    def page_url(target_page: int) -> str:
-        query_params = {}
-        if f["q"]:
-            query_params["q"] = f["q"]
-        if f["kota"]:
-            query_params["kota"] = f["kota"]
-        if f["kategori"]:
-            query_params["kategori"] = f["kategori"]
-        if f["sumber"]:
-            query_params["sumber"] = f["sumber"]
-        if budget is not None:
-            query_params["budget"] = str(int(round(budget)))
-            if f["toleransi"]:
-                query_params["toleransi"] = f["toleransi"]
-        if f["per_page"] != 25:
-            query_params["per_page"] = f["per_page"]
-        if target_page > 1:
-            query_params["page"] = target_page
-        return url_for("admin_panel.properti_list", **query_params)
 
     return {
         "rows": rows,
         "cities": cities,
         "filters": f,
-        "budget_summary": budget_summary,
+        "kolom_pilihan": _opsi_kolom(KOLOM_PROPERTI),
         "dataset_total": dataset_total,
         "dataset_manual_web": dataset_manual_web,
         "dataset_impor_csv": dataset_impor_csv,
         "total_filtered": total_filtered,
-        "has_active_filter": has_active_filter,
+        "has_active_filter": bool(f["q"]),
         "page": page,
         "per_page": f["per_page"],
         "total_pages": total_pages,
         "start_idx": start_idx,
         "end_idx": end_idx,
         "page_numbers": _daftar_halaman_ringkas(page, total_pages),
-        "page_url": page_url,
+        "page_url": _page_url_pabrik("admin_panel.properti_list", f, "id"),
+        "sort_url": _sort_url_pabrik("admin_panel.properti_list", f, "id"),
+        "reset_url": url_for("admin_panel.properti_list"),
         "open_tambah_modal": args.get("aksi") == "tambah",
     }
 
@@ -1192,103 +1198,69 @@ def _pesan_galat_impor(galat, batas=8) -> str:
     return "Impor dibatalkan (tidak ada data yang masuk): " + pesan
 
 
-def _bangun_query_riwayat(args):
-    """Parse dan sanitasi parameter filter untuk `/admin/riwayat`."""
-    q = (args.get("q") or "").strip()
-    kota = (args.get("kota") or "").strip()
-    kategori = (args.get("kategori") or "").strip()
-    if kategori not in ("Murah", "Mahal"):
-        kategori = ""
-    jenis = (args.get("jenis") or "").strip().lower()
-    if jenis not in ("prediksi", "budget"):
-        jenis = ""
-
-    dari, dari_warn = _parse_iso_date(args.get("dari"), "Dari")
-    sampai, sampai_warn = _parse_iso_date(args.get("sampai"), "Sampai")
-    warnings = [w for w in (dari_warn, sampai_warn) if w]
-    if dari and sampai and dari > sampai:
-        warnings.append(
-            "Tanggal 'Dari' lebih besar daripada tanggal 'Sampai'; sesuaikan rentang tanggal."
-        )
-
-    page, per_page = _parse_page_per_page(args)
-    return {
-        "q": q,
-        "kota": kota,
-        "kategori": kategori,
-        "jenis": jenis,
-        "dari": dari or "",
-        "sampai": sampai or "",
-        "warnings": warnings,
-        "page": page,
-        "per_page": per_page,
+def _kolom_riwayat(jenis: str) -> dict:
+    kolom = {
+        "id": {"label": "ID", "sql": "h.id"},
+        "waktu": {"label": "Waktu", "sql": "h.created_at", "teks": True},
+        "pengguna": {
+            "label": "Pengguna",
+            "sql": "u.username",
+            "cari": "COALESCE(u.username, '') || ' ' || COALESCE(u.email, '')",
+            "teks": True,
+        },
+        "lokasi": {"label": "Lokasi", "sql": "h.lokasi", "teks": True},
+        "spesifikasi": {
+            "label": "Properti Rekomendasi" if jenis == "budget" else "Spesifikasi",
+            "sql": "h.luas_m2",
+            "cari": (
+                "COALESCE(CAST(h.luas_m2 AS TEXT), '') || ' '"
+                " || COALESCE(CAST(h.luas_bangunan AS TEXT), '') || ' '"
+                " || COALESCE(CAST(h.jumlah_kamar AS TEXT), '') || ' '"
+                " || COALESCE(CAST(h.jumlah_kamar_mandi AS TEXT), '')"
+            ),
+        },
     }
+    if jenis == "budget":
+        kolom["budget"] = {"label": "Budget", "sql": "h.budget"}
+    kolom.update({
+        "estimasi": {"label": "Estimasi Harga", "sql": "h.estimasi_harga"},
+        "kategori": {"label": "Kategori", "sql": "h.kategori_harga", "teks": True},
+        "keyakinan": {"label": "Keyakinan", "sql": "h.confidence"},
+    })
+    return kolom
 
 
 def _kumpulkan_data_riwayat(deps: dict, args):
-    """Jalankan query filter lintas pengguna, agregat KPI, dan paginasi `history`."""
-    f = _bangun_query_riwayat(args)
-    where = []
-    params = []
+    """Riwayat dipisah per jenis halaman: `jenis=budget` hanya sumber budget, lainnya prediksi."""
+    jenis = "budget" if (args.get("jenis") or "").strip().lower() == "budget" else "prediksi"
+    ekstra = {"jenis": "budget"} if jenis == "budget" else {}
+    kolom = _kolom_riwayat(jenis)
+    f = _bangun_query_tabel(args, kolom, "id")
+    f["jenis"] = jenis
 
-    if f["q"]:
-        like_pat = _escape_like(f["q"])
-        qid = _parse_query_id(f["q"])
-        if qid is not None:
-            where.append(
-                "(h.id = ? OR LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
-                " OR LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'"
-                " OR LOWER(h.lokasi) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([qid, like_pat, like_pat, like_pat])
-        else:
-            where.append(
-                "(LOWER(COALESCE(u.username, '')) LIKE ? ESCAPE '\\'"
-                " OR LOWER(COALESCE(u.email, '')) LIKE ? ESCAPE '\\'"
-                " OR LOWER(h.lokasi) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([like_pat, like_pat, like_pat])
-
-    if f["kota"]:
-        where.append("h.lokasi = ?")
-        params.append(f["kota"])
-
-    if f["kategori"]:
-        where.append("h.kategori_harga = ?")
-        params.append(f["kategori"])
-
-    if f["jenis"]:
-        where.append("h.sumber = ?")
-        params.append(f["jenis"])
-
-    if f["dari"]:
-        where.append("date(h.created_at) >= ?")
-        params.append(f["dari"])
-
-    if f["sampai"]:
-        where.append("date(h.created_at) <= ?")
-        params.append(f["sampai"])
-
-    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    cari_sql, cari_params = _klausa_cari_sql(f, kolom)
+    where = ["COALESCE(h.sumber, 'prediksi') = ?"]
+    params = [jenis]
+    if cari_sql:
+        where.append(cari_sql)
+        params.extend(cari_params)
+    where_sql = " WHERE " + " AND ".join(where)
     base_from = (
         "FROM history h"
         " LEFT JOIN users u ON u.id = h.user_id"
         " LEFT JOIN cities c ON c.id = h.city_id"
     )
+    order_sql = _klausa_urut_sql(f, kolom, "h.id")
 
     con = deps["db"]()
     try:
-        kota_riwayat = {
-            r["lokasi"]
-            for r in con.execute(
-                "SELECT DISTINCT lokasi FROM history"
-                " WHERE lokasi IS NOT NULL AND TRIM(lokasi) <> ''"
-            ).fetchall()
-        }
-        cities = sorted(set(deps["city_options"](con)) | kota_riwayat)
-
         history_total = int(
-            con.execute("SELECT COUNT(*) AS total FROM history").fetchone()["total"] or 0
+            con.execute(
+                "SELECT COUNT(*) AS total FROM history"
+                " WHERE COALESCE(sumber, 'prediksi') = ?",
+                [jenis],
+            ).fetchone()["total"]
+            or 0
         )
 
         agg_row = con.execute(
@@ -1315,8 +1287,7 @@ def _kumpulkan_data_riwayat(deps: dict, args):
                 f" h.estimasi_harga, h.rentang_bawah, h.rentang_atas,"
                 f" h.kategori_harga, h.confidence, h.sumber, h.budget, h.created_at,"
                 f" u.username, u.email, c.nama AS kota_kanonik, c.provinsi"
-                f" {base_from}{where_sql}"
-                f" ORDER BY h.id DESC LIMIT ? OFFSET ?",
+                f" {base_from}{where_sql} {order_sql} LIMIT ? OFFSET ?",
                 [*params, f["per_page"], offset],
             ).fetchall()
         ]
@@ -1325,100 +1296,67 @@ def _kumpulkan_data_riwayat(deps: dict, args):
 
     start_idx = (offset + 1) if total_filtered > 0 else 0
     end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
-    has_active_filter = any([
-        f["q"], f["kota"], f["kategori"], f["jenis"], f["dari"], f["sampai"],
-    ])
-
-    def page_url(target_page: int) -> str:
-        query_params = {}
-        if f["q"]:
-            query_params["q"] = f["q"]
-        if f["kota"]:
-            query_params["kota"] = f["kota"]
-        if f["kategori"]:
-            query_params["kategori"] = f["kategori"]
-        if f["jenis"]:
-            query_params["jenis"] = f["jenis"]
-        if f["dari"]:
-            query_params["dari"] = f["dari"]
-        if f["sampai"]:
-            query_params["sampai"] = f["sampai"]
-        if f["per_page"] != 25:
-            query_params["per_page"] = f["per_page"]
-        if target_page > 1:
-            query_params["page"] = target_page
-        return url_for("admin_panel.riwayat_list", **query_params)
 
     return {
         "rows": rows,
-        "cities": cities,
         "filters": f,
+        "kolom_pilihan": _opsi_kolom(kolom),
         "summary": summary,
         "proporsi": _distribusi_kategori(summary["jumlah_murah"], summary["jumlah_mahal"]),
         "history_total": history_total,
         "total_filtered": total_filtered,
-        "has_active_filter": has_active_filter,
+        "has_active_filter": bool(f["q"]),
         "page": page,
         "per_page": f["per_page"],
         "total_pages": total_pages,
         "start_idx": start_idx,
         "end_idx": end_idx,
         "page_numbers": _daftar_halaman_ringkas(page, total_pages),
-        "page_url": page_url,
-    }
-
-
-def _bangun_query_pengguna(args):
-    """Parse dan sanitasi parameter filter untuk `/admin/pengguna`."""
-    q = (args.get("q") or "").strip()
-    role = (args.get("role") or "").strip().lower()
-    if role not in ("user", "admin"):
-        role = ""
-    status = (args.get("status") or "").strip().lower()
-    if status not in ("aktif", "nonaktif"):
-        status = ""
-    page, per_page = _parse_page_per_page(args)
-    return {
-        "q": q,
-        "role": role,
-        "status": status,
-        "page": page,
-        "per_page": per_page,
+        "page_url": _page_url_pabrik("admin_panel.riwayat_list", f, "id", ekstra=ekstra),
+        "sort_url": _sort_url_pabrik("admin_panel.riwayat_list", f, "id", ekstra=ekstra),
+        "reset_url": url_for("admin_panel.riwayat_list", **ekstra),
     }
 
 
 def _kumpulkan_data_pengguna(deps: dict, args):
-    """Jalankan query filter pengguna, ringkasan akun, sesi aktif, dan paginasi."""
-    f = _bangun_query_pengguna(args)
-    where = []
-    params = []
-
-    if f["q"]:
-        like_pat = _escape_like(f["q"])
-        qid = _parse_query_id(f["q"])
-        if qid is not None:
-            where.append(
-                "(u.id = ? OR LOWER(u.username) LIKE ? ESCAPE '\\'"
-                " OR LOWER(u.email) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([qid, like_pat, like_pat])
-        else:
-            where.append(
-                "(LOWER(u.username) LIKE ? ESCAPE '\\'"
-                " OR LOWER(u.email) LIKE ? ESCAPE '\\')"
-            )
-            params.extend([like_pat, like_pat])
-
-    if f["role"]:
-        where.append("u.role = ?")
-        params.append(f["role"])
-
-    if f["status"] == "aktif":
-        where.append("u.is_active = 1")
-    elif f["status"] == "nonaktif":
-        where.append("u.is_active = 0")
-
-    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    """Pencarian per kolom + urut per kolom + paginasi tabel pengguna."""
+    kolom = {
+        "id": {"label": "ID", "sql": "u.id"},
+        "pengguna": {
+            "label": "Pengguna",
+            "sql": "u.username",
+            "cari": "COALESCE(u.username, '') || ' ' || COALESCE(u.email, '')",
+            "teks": True,
+        },
+        "role": {"label": "Role", "sql": "u.role", "teks": True},
+        "status": {
+            "label": "Status",
+            "sql": "u.is_active",
+            "cari": "CASE WHEN u.is_active = 1 THEN 'aktif' ELSE 'nonaktif' END",
+        },
+        "sesi": {
+            "label": "Sesi Aktif",
+            "sql": (
+                "(SELECT COUNT(*) FROM refresh_tokens r"
+                " WHERE r.user_id = u.id AND r.revoked_at IS NULL"
+                " AND r.expires_at > datetime('now'))"
+            ),
+        },
+        "riwayat": {
+            "label": "Riwayat",
+            "sql": "(SELECT COUNT(*) FROM history h WHERE h.user_id = u.id)",
+        },
+        "aktivitas": {
+            "label": "Aktivitas",
+            "sql": "u.created_at",
+            "cari": "COALESCE(u.created_at, '') || ' ' || COALESCE(u.last_login_at, '')",
+            "teks": True,
+        },
+    }
+    f = _bangun_query_tabel(args, kolom, "id")
+    cari_sql, params = _klausa_cari_sql(f, kolom)
+    where_sql = f" WHERE {cari_sql}" if cari_sql else ""
+    order_sql = _klausa_urut_sql(f, kolom, "u.id")
 
     con = deps["db"]()
     try:
@@ -1459,9 +1397,7 @@ def _kumpulkan_data_pengguna(deps: dict, args):
                 "  WHERE r.user_id = u.id AND r.revoked_at IS NULL"
                 "    AND r.expires_at > datetime('now')) AS sesi_aktif,"
                 " (SELECT COUNT(*) FROM history h WHERE h.user_id = u.id) AS jumlah_riwayat"
-                f" FROM users u{where_sql}"
-                " ORDER BY CASE WHEN u.role='admin' THEN 0 ELSE 1 END, u.id DESC"
-                " LIMIT ? OFFSET ?",
+                f" FROM users u{where_sql} {order_sql} LIMIT ? OFFSET ?",
                 [*params, f["per_page"], offset],
             ).fetchall()
         ]
@@ -1470,61 +1406,47 @@ def _kumpulkan_data_pengguna(deps: dict, args):
 
     start_idx = (offset + 1) if total_filtered > 0 else 0
     end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
-    has_active_filter = any([f["q"], f["role"], f["status"]])
-
-    def page_url(target_page: int) -> str:
-        query_params = {}
-        if f["q"]:
-            query_params["q"] = f["q"]
-        if f["role"]:
-            query_params["role"] = f["role"]
-        if f["status"]:
-            query_params["status"] = f["status"]
-        if f["per_page"] != 25:
-            query_params["per_page"] = f["per_page"]
-        if target_page > 1:
-            query_params["page"] = target_page
-        return url_for("admin_panel.pengguna_list", **query_params)
 
     return {
         "rows": rows,
         "filters": f,
+        "kolom_pilihan": _opsi_kolom(kolom),
         "summary": summary,
         "current_admin_id": deps["id_admin"](),
         "total_filtered": total_filtered,
-        "has_active_filter": has_active_filter,
+        "has_active_filter": bool(f["q"]),
         "page": page,
         "per_page": f["per_page"],
         "total_pages": total_pages,
         "start_idx": start_idx,
         "end_idx": end_idx,
         "page_numbers": _daftar_halaman_ringkas(page, total_pages),
-        "page_url": page_url,
+        "page_url": _page_url_pabrik("admin_panel.pengguna_list", f, "id"),
+        "sort_url": _sort_url_pabrik("admin_panel.pengguna_list", f, "id"),
+        "reset_url": url_for("admin_panel.pengguna_list"),
     }
 
 
-def _bangun_query_model(args):
-    """Parse dan sanitasi parameter filter & pengurutan untuk `/admin/model`."""
-    q = (args.get("q") or "").strip()
-    flt = (args.get("filter") or "").strip()
-    if flt not in ("r2_negatif", "aman"):
-        flt = ""
-    urut = (args.get("urut") or "").strip()
-    if urut not in ("n_desc", "r2_desc", "r2_asc", "mae_asc", "nama_asc"):
-        urut = "n_desc"
-    page, per_page = _parse_page_per_page(args)
-    return {
-        "q": q,
-        "filter": flt,
-        "urut": urut,
-        "page": page,
-        "per_page": per_page,
-    }
+KOLOM_MODEL = {
+    "kota": {"label": "Kota", "sql": "kota", "teks": True},
+    "n": {"label": "Sampel Uji (n)", "sql": "n"},
+    "mae": {"label": "MAE (Rp)", "sql": "mae_rupiah"},
+    "r2": {"label": "R²", "sql": "r2"},
+}
+
+
+def _nilai_cari_model(c: dict, kunci: str) -> str:
+    if kunci == "kota":
+        return str(c.get("kota") or "")
+    if kunci == "n":
+        return str(c["n"])
+    nilai = c.get("mae_rupiah") if kunci == "mae" else c.get("r2")
+    return "" if nilai is None else str(nilai)
 
 
 def _kumpulkan_data_model(deps: dict, args):
     """Kumpulkan metrik model, provenance, kesegaran DB, dan evaluasi kota."""
-    f = _bangun_query_model(args)
+    f = _bangun_query_tabel(args, KOLOM_MODEL, "n")
     root_dir = deps.get("ROOT") or os.path.dirname(
         os.path.dirname(os.path.abspath(__file__))
     )
@@ -1634,46 +1556,23 @@ def _kumpulkan_data_model(deps: dict, args):
     filtered = list(all_cities)
     if f["q"]:
         q_low = f["q"].lower()
-        filtered = [c for c in filtered if q_low in c["kota"].lower()]
-    if f["filter"] == "r2_negatif":
-        filtered = [c for c in filtered if c["r2"] is not None and c["r2"] < 0]
-    elif f["filter"] == "aman":
         filtered = [
             c for c in filtered
-            if c["n"] >= 100 and c["r2"] is not None and c["r2"] >= 0
+            if q_low in _nilai_cari_model(c, f["kolom"]).lower()
         ]
 
-    if f["urut"] == "r2_desc":
-        filtered.sort(
-            key=lambda c: (
-                c["r2"] is None,
-                -(c["r2"] if c["r2"] is not None else 0.0),
-                -c["n"],
-                c["kota"].lower(),
-            )
-        )
-    elif f["urut"] == "r2_asc":
-        filtered.sort(
-            key=lambda c: (
-                c["r2"] is None,
-                c["r2"] if c["r2"] is not None else 0.0,
-                -c["n"],
-                c["kota"].lower(),
-            )
-        )
-    elif f["urut"] == "mae_asc":
-        filtered.sort(
-            key=lambda c: (
-                c["mae_rupiah"] is None,
-                c["mae_rupiah"] if c["mae_rupiah"] is not None else 0.0,
-                -c["n"],
-                c["kota"].lower(),
-            )
-        )
-    elif f["urut"] == "nama_asc":
-        filtered.sort(key=lambda c: c["kota"].lower())
+    kunci = f["sort"]
+    if kunci == "kota":
+        nilai_key = lambda c: c["kota"].lower()
+        ada_nilai = [c for c in filtered if c.get("kota")]
+        tanpa_nilai = [c for c in filtered if not c.get("kota")]
     else:
-        filtered.sort(key=lambda c: (-c["n"], c["kota"].lower()))
+        field = "n" if kunci == "n" else ("mae_rupiah" if kunci == "mae" else "r2")
+        nilai_key = lambda c: (c[field], c["kota"].lower())
+        ada_nilai = [c for c in filtered if c.get(field) is not None]
+        tanpa_nilai = [c for c in filtered if c.get(field) is None]
+    ada_nilai.sort(key=nilai_key, reverse=(f["arah"] == "desc"))
+    filtered = ada_nilai + tanpa_nilai
 
     total_filtered = len(filtered)
     total_pages = total_halaman(total_filtered, f["per_page"])
@@ -1682,21 +1581,6 @@ def _kumpulkan_data_model(deps: dict, args):
     rows = filtered[offset : offset + f["per_page"]]
     start_idx = (offset + 1) if total_filtered > 0 else 0
     end_idx = min(offset + len(rows), total_filtered) if total_filtered > 0 else 0
-    has_active_filter = any([f["q"], f["filter"], f["urut"] != "n_desc"])
-
-    def page_url(target_page: int) -> str:
-        query_params = {}
-        if f["q"]:
-            query_params["q"] = f["q"]
-        if f["filter"]:
-            query_params["filter"] = f["filter"]
-        if f["urut"] != "n_desc":
-            query_params["urut"] = f["urut"]
-        if f["per_page"] != 25:
-            query_params["per_page"] = f["per_page"]
-        if target_page > 1:
-            query_params["page"] = target_page
-        return url_for("admin_panel.model_metrik", **query_params)
 
     provenance = (dok.get("provenance") or {}) if dok else {}
     ringkasan_dok = (dok.get("ringkasan") or {}) if dok else {}
@@ -1719,15 +1603,18 @@ def _kumpulkan_data_model(deps: dict, args):
         "city_summary": city_summary,
         "rows": rows,
         "filters": f,
+        "kolom_pilihan": _opsi_kolom(KOLOM_MODEL),
         "total_filtered": total_filtered,
-        "has_active_filter": has_active_filter,
+        "has_active_filter": bool(f["q"]),
         "page": page,
         "per_page": f["per_page"],
         "total_pages": total_pages,
         "start_idx": start_idx,
         "end_idx": end_idx,
         "page_numbers": _daftar_halaman_ringkas(page, total_pages),
-        "page_url": page_url,
+        "page_url": _page_url_pabrik("admin_panel.model_metrik", f, "n"),
+        "sort_url": _sort_url_pabrik("admin_panel.model_metrik", f, "n"),
+        "reset_url": url_for("admin_panel.model_metrik"),
     }
 
 
@@ -1771,28 +1658,7 @@ def _kumpulkan_data_kualitas(deps: dict, args) -> dict:
     kota_aman = sum(1 for r in kota_rows if r["jumlah"] >= AMBANG_AMAN)
     tipis_rows = [r for r in kota_rows if r["jumlah"] < AMBANG_AMAN]
 
-    buckets_def = (
-        ("1-9 baris", 1, 9),
-        ("10-49 baris", 10, 49),
-        ("50-99 baris", 50, 99),
-        ("100-499 baris", 100, 499),
-        ("500-999 baris", 500, 999),
-        ("1.000+ baris", 1000, None),
-    )
-    buckets = []
-    for label, bawah, atas in buckets_def:
-        jumlah_kota = sum(
-            1 for r in kota_rows
-            if r["jumlah"] >= bawah and (atas is None or r["jumlah"] <= atas)
-        )
-        buckets.append({
-            "label": label,
-            "jumlah_kota": jumlah_kota,
-            "aman": bawah >= AMBANG_AMAN,
-        })
-    max_bucket = max((b["jumlah_kota"] for b in buckets), default=0) or 1
-    for b in buckets:
-        b["tinggi_px"] = max(4, round((b["jumlah_kota"] / max_bucket) * 130))
+    buckets = _hitung_buckets(kota_rows, AMBANG_AMAN)
 
     tipis = [
         {**r, "kurang": AMBANG_AMAN - r["jumlah"]}
@@ -1821,6 +1687,278 @@ def _kumpulkan_data_kualitas(deps: dict, args) -> dict:
         "tipis": tipis,
         "tipis_total": len(tipis_rows),
         "ambang": AMBANG_AMAN,
+    }
+
+
+def _konfusi_ringkas(cls):
+    """Ringkas confusion matrix 2x2 dari metrik klasifikasi (None bila tidak valid)."""
+    cm_raw = cls.get("confusion_matrix") if isinstance(cls, dict) else None
+    labels_raw = cls.get("labels") if isinstance(cls, dict) else None
+    if (
+        isinstance(cm_raw, list)
+        and len(cm_raw) == 2
+        and all(isinstance(r, list) and len(r) == 2 for r in cm_raw)
+        and isinstance(labels_raw, list)
+        and len(labels_raw) == 2
+    ):
+        matrix = []
+        total = 0
+        for row in cm_raw:
+            baris = []
+            for val in row:
+                try:
+                    angka = int(val)
+                except (TypeError, ValueError):
+                    angka = 0
+                baris.append(angka)
+                total += angka
+            matrix.append(baris)
+        return {
+            "labels": [str(labels_raw[0]), str(labels_raw[1])],
+            "matrix": matrix,
+            "total": total,
+        }
+    return None
+
+
+def _kumpulkan_data_visualisasi(deps: dict) -> dict:
+    """Agregat untuk halaman visualisasi: dataset, akun, riwayat, pipeline, dan model.
+
+    Seluruh angka dibaca ulang dari SQLite setiap render (dan dari dokumentasi.json
+    / metrics.json yang diperbarui saat train/laporan dijalankan), sehingga grafik
+    ikut berubah begitu data ditambah atau model dilatih ulang.
+    """
+    root_dir = deps.get("ROOT") or os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))
+    )
+    con = deps["db"]()
+    try:
+        ds_row = con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COUNT(DISTINCT city_id) AS kota,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END), 0) AS murah,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END), 0) AS mahal,"
+            " COALESCE(SUM(CASE WHEN luas_bangunan IS NULL THEN 1 ELSE 0 END), 0) AS tanpa_lb,"
+            " COALESCE(SUM(CASE WHEN COALESCE(TRIM(kategori_harga), '') = '' THEN 1 ELSE 0 END), 0) AS tanpa_kategori,"
+            " COALESCE(SUM(CASE WHEN sumber='manual-web' THEN 1 ELSE 0 END), 0) AS manual_web,"
+            " COALESCE(SUM(CASE WHEN sumber='impor-csv' THEN 1 ELSE 0 END), 0) AS impor_csv"
+            " FROM properti"
+        ).fetchone()
+        dataset = dict(ds_row)
+
+        kota_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT COALESCE(c.nama, p.lokasi) AS kota, COUNT(*) AS jumlah"
+                " FROM properti p LEFT JOIN cities c ON c.id = p.city_id"
+                " GROUP BY COALESCE(c.nama, p.lokasi)"
+                " ORDER BY jumlah DESC, kota ASC"
+            ).fetchall()
+        ]
+        sumber_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT COALESCE(NULLIF(TRIM(sumber), ''), 'tanpa sumber') AS sumber,"
+                " COUNT(*) AS jumlah"
+                " FROM properti GROUP BY 1 ORDER BY jumlah DESC, sumber ASC"
+            ).fetchall()
+        ]
+
+        akun = dict(con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COALESCE(SUM(CASE WHEN is_active=1 THEN 1 ELSE 0 END), 0) AS aktif,"
+            " COALESCE(SUM(CASE WHEN is_active=0 THEN 1 ELSE 0 END), 0) AS nonaktif,"
+            " COALESCE(SUM(CASE WHEN role='admin' THEN 1 ELSE 0 END), 0) AS admin,"
+            " COALESCE(SUM(CASE WHEN email_verified_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS terverifikasi,"
+            " COALESCE(SUM(CASE WHEN google_sub IS NOT NULL THEN 1 ELSE 0 END), 0) AS google"
+            " FROM users"
+        ).fetchone())
+
+        sesi_aktif = con.execute(
+            "SELECT COUNT(*) AS c FROM refresh_tokens"
+            " WHERE revoked_at IS NULL AND expires_at > datetime('now')"
+        ).fetchone()["c"]
+
+        riwayat = dict(con.execute(
+            "SELECT COUNT(*) AS total,"
+            " COUNT(DISTINCT user_id) AS pengguna,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Murah' THEN 1 ELSE 0 END), 0) AS murah,"
+            " COALESCE(SUM(CASE WHEN kategori_harga='Mahal' THEN 1 ELSE 0 END), 0) AS mahal,"
+            " COALESCE(SUM(CASE WHEN sumber='budget' THEN 1 ELSE 0 END), 0) AS budget,"
+            " COALESCE(SUM(CASE WHEN COALESCE(sumber, 'prediksi') <> 'budget' THEN 1 ELSE 0 END), 0) AS prediksi"
+            " FROM history"
+        ).fetchone())
+
+        riwayat_kota_rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT lokasi AS kota, COUNT(*) AS jumlah"
+                " FROM history GROUP BY lokasi"
+                " ORDER BY jumlah DESC, lokasi ASC LIMIT 8"
+            ).fetchall()
+        ]
+
+        bulan_rows = con.execute(
+            "SELECT bulan, jumlah FROM ("
+            " SELECT strftime('%Y-%m', created_at) AS bulan, COUNT(*) AS jumlah"
+            " FROM history"
+            " WHERE created_at IS NOT NULL AND strftime('%Y-%m', created_at) IS NOT NULL"
+            " GROUP BY bulan ORDER BY bulan DESC LIMIT 12"
+            ") ORDER BY bulan ASC"
+        ).fetchall()
+    finally:
+        con.close()
+
+    kota_terisi = len(kota_rows)
+    kota_aman = sum(1 for r in kota_rows if r["jumlah"] >= AMBANG_AMAN)
+    buckets = _hitung_buckets(kota_rows, AMBANG_AMAN)
+    top_kota = _lengkapi_bar([dict(r) for r in kota_rows[:10]])
+    sumber_bars = _lengkapi_bar(sumber_rows)
+    riwayat_kota = _lengkapi_bar(riwayat_kota_rows)
+
+    akun["persen_aktif"] = _persen(akun["aktif"], akun["total"])
+    akun["persen_nonaktif"] = _persen(akun["nonaktif"], akun["total"])
+    akun["user_biasa"] = max(int(akun["total"]) - int(akun["admin"]), 0)
+    akun["belum_verifikasi"] = max(
+        int(akun["total"]) - int(akun["terverifikasi"]), 0
+    )
+    akun["non_google"] = max(int(akun["total"]) - int(akun["google"]), 0)
+    akun["persen_admin"] = _persen(akun["admin"], akun["total"])
+    akun["persen_terverifikasi"] = _persen(akun["terverifikasi"], akun["total"])
+    akun["persen_google"] = _persen(akun["google"], akun["total"])
+
+    riwayat["persen_prediksi"] = _persen(riwayat["prediksi"], riwayat["total"])
+    riwayat["persen_budget"] = _persen(riwayat["budget"], riwayat["total"])
+    riwayat["kategori"] = _distribusi_kategori(riwayat["murah"], riwayat["mahal"])
+
+    dok_loader = deps.get("load_dokumentasi")
+    dok = dok_loader() if dok_loader else None
+    if not isinstance(dok, dict):
+        dok = None
+    metrics = ringkasan_metrics(muat_metrics_json(root_dir))
+    rf = (metrics.get("random_forest") if metrics else None) or {}
+    lin = (metrics.get("baseline_linreg") if metrics else None) or {}
+    cls = (metrics.get("klasifikasi") if metrics else None) or {}
+
+    # --- Pipeline praproses (langkah non-split) ---
+    praproses = (dok.get("praproses") if dok else None) or []
+    langkah = []
+    for p in praproses:
+        try:
+            sebelum = int(p.get("sebelum") or 0)
+            sesudah = int(p.get("sesudah") or 0)
+        except (TypeError, ValueError):
+            continue
+        langkah.append({
+            "langkah": p.get("langkah") or "",
+            "sebelum": sebelum,
+            "sesudah": sesudah,
+            "dibuang": max(sebelum - sesudah, 0) if "split" not in str(p.get("langkah", "")).lower() else 0,
+            "catatan": p.get("catatan") or "",
+        })
+    dasar_pipeline = langkah[0]["sebelum"] if langkah and langkah[0]["sebelum"] else dataset["total"]
+    pipeline = [
+        {**l, "lebar": round((l["sesudah"] / dasar_pipeline) * 100, 1) if dasar_pipeline else 0.0}
+        for l in langkah if "split" not in l["langkah"].lower()
+    ]
+    if not pipeline:
+        pipeline = [{
+            "langkah": "Baris dataset (SQLite)",
+            "sebelum": dataset["total"],
+            "sesudah": dataset["total"],
+            "dibuang": 0,
+            "catatan": "Jalankan python ml/laporan.py agar jejak praproses lengkap tercatat.",
+            "lebar": 100.0,
+        }]
+
+    split_dok = ((dok.get("ringkasan") or {}).get("split_uji") if dok else None) or {}
+    prov_split = ((dok.get("provenance") or {}).get("split") if dok else None) or {}
+    n_latih = split_dok.get("n_latih") or prov_split.get("n_latih") or 0
+    n_uji = split_dok.get("n_uji") or prov_split.get("n_uji") or 0
+    split = {
+        "n_latih": int(n_latih),
+        "n_uji": int(n_uji),
+        "persen_latih": _persen(n_latih, (n_latih or 0) + (n_uji or 0)),
+        "persen_uji": _persen(n_uji, (n_latih or 0) + (n_uji or 0)),
+    }
+
+    # --- Model & evaluasi ---
+    mae_log_max = max(
+        (float(v) for v in (rf.get("mae_log10"), lin.get("mae_log10")) if v is not None),
+        default=0.0,
+    ) or 1.0
+    mae_rp_max = max(
+        (float(v) for v in (rf.get("mae_rupiah"), lin.get("mae_rupiah")) if v is not None),
+        default=0.0,
+    ) or 1.0
+
+    def _lebar(nilai, acuan):
+        try:
+            return round(max(min(float(nilai or 0), acuan) / acuan * 100, 0.0), 1)
+        except (TypeError, ValueError):
+            return 0.0
+
+    klasifikasi = []
+    for nama, kunci in (
+        ("Accuracy", "accuracy"),
+        ("Precision", "precision"),
+        ("Recall", "recall"),
+        ("F1-Score", "f1"),
+    ):
+        nilai = cls.get(kunci)
+        if nilai is not None:
+            klasifikasi.append({
+                "nama": nama,
+                "nilai": float(nilai),
+                "lebar": round(max(min(float(nilai), 1.0), 0.0) * 100, 1),
+            })
+
+    galat = ((dok.get("evaluasi_jujur") or {}).get("galat") if dok else None) or {}
+
+    def _metrik_aman(d):
+        d = d if isinstance(d, dict) else {}
+        return {
+            "r2": d.get("r2"),
+            "mae_log10": d.get("mae_log10"),
+            "mae_rupiah": d.get("mae_rupiah"),
+            "rmse_rupiah": d.get("rmse_rupiah"),
+        }
+
+    model = {
+        "tersedia": bool(rf or lin or cls),
+        "rf": _metrik_aman(rf),
+        "lin": _metrik_aman(lin),
+        "cls": cls,
+        "r2_rf_lebar": _lebar(rf.get("r2"), 1.0),
+        "r2_lin_lebar": _lebar(lin.get("r2"), 1.0),
+        "mae_log_rf_lebar": _lebar(rf.get("mae_log10"), mae_log_max),
+        "mae_log_lin_lebar": _lebar(lin.get("mae_log10"), mae_log_max),
+        "mae_rp_rf_lebar": _lebar(rf.get("mae_rupiah"), mae_rp_max),
+        "mae_rp_lin_lebar": _lebar(lin.get("mae_rupiah"), mae_rp_max),
+        "klasifikasi": klasifikasi,
+        "konfusi": _konfusi_ringkas(cls),
+        "galat": galat,
+    }
+
+    return {
+        "dataset": dataset,
+        "kota_rows": kota_rows,
+        "top_kota": top_kota,
+        "sumber_bars": sumber_bars,
+        "buckets": buckets,
+        "kota_terisi": kota_terisi,
+        "kota_aman": kota_aman,
+        "persen_kota_aman": _persen(kota_aman, kota_terisi),
+        "ambang": AMBANG_AMAN,
+        "akun": akun,
+        "sesi_aktif": int(sesi_aktif or 0),
+        "riwayat": riwayat,
+        "riwayat_kota": riwayat_kota,
+        "tren_bulanan": _bangun_tren_svg(bulan_rows),
+        "pipeline": pipeline,
+        "split": split,
+        "model": model,
+        "dok_tersedia": dok is not None,
     }
 
 
@@ -1968,6 +2106,16 @@ def create_admin_blueprint(deps: dict) -> Blueprint:
         return render_template(
             "admin/model.html",
             active_menu="model",
+            **data,
+        )
+
+    @bp.get("/admin/visualisasi")
+    @login_required
+    def visualisasi_view():
+        data = _kumpulkan_data_visualisasi(deps)
+        return render_template(
+            "admin/visualisasi.html",
+            active_menu="visualisasi",
             **data,
         )
 

@@ -1,0 +1,544 @@
+{% extends "admin_base.html" %}
+{% block title %}Visualisasi | Panel admin Rumah Point{% endblock %}
+{% block page_crumb %}Visualisasi{% endblock %}
+{% block page_title %}Visualisasi seluruh data{% endblock %}
+
+{% block topbar_actions %}
+<a class="button button-secondary" href="/admin/model">Model &amp; metrik</a>
+<a class="button button-accent" href="/admin/properti?aksi=tambah">Tambah data properti</a>
+{% endblock %}
+
+{% block content %}
+<p class="field-hint" style="margin: 0 0 14px;">
+  Semua grafik di halaman ini dihitung ulang dari SQLite dan dari
+  <code>dokumentasi.json</code> / <code>metrics.json</code> setiap halaman dibuka.
+  Data properti, akun, dan riwayat langsung berubah saat baris ditambah; bagian
+  praproses dan model ikut berubah setelah <code>ml/train.py</code> + <code>ml/laporan.py</code> dijalankan ulang.
+</p>
+
+<section class="kpi-grid" aria-label="Ringkasan seluruh data">
+  <article class="kpi-card kpi-card--accent">
+    <p class="kpi-label">Baris properti</p>
+    <p class="kpi-value">{{ dataset.total|angka }}</p>
+    <p class="kpi-meta">{{ dataset.kota|angka }} wilayah berisi &middot; {{ dataset.manual_web|angka }} manual-web &middot; {{ dataset.impor_csv|angka }} impor-csv</p>
+  </article>
+  <article class="kpi-card">
+    <p class="kpi-label">Akun pengguna</p>
+    <p class="kpi-value">{{ akun.total|angka }}</p>
+    <p class="kpi-meta">{{ akun.aktif|angka }} aktif ({{ akun.persen_aktif|desimal(1) }}%) &middot; {{ akun.nonaktif|angka }} nonaktif &middot; {{ akun.admin|angka }} admin</p>
+  </article>
+  <article class="kpi-card kpi-card--teal">
+    <p class="kpi-label">Riwayat tersimpan</p>
+    <p class="kpi-value">{{ riwayat.total|angka }}</p>
+    <p class="kpi-meta">{{ riwayat.prediksi|angka }} cek harga &middot; {{ riwayat.budget|angka }} dari budget &middot; {{ riwayat.pengguna|angka }} pengguna unik</p>
+  </article>
+  <article class="kpi-card">
+    <p class="kpi-label">Sesi aktif</p>
+    <p class="kpi-value">{{ sesi_aktif|angka }}</p>
+    <p class="kpi-meta">Refresh token yang belum dicabut dan belum kedaluwarsa</p>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Alur data dari mentah sampai siap latih">
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Alur data: mentah &rarr; siap latih</h2>
+        <p class="panel-sub">Jejak praproses dari <code>dokumentasi.json</code>; panjang bar = baris yang tersisa setelah tiap langkah</p>
+      </div>
+      {% if dok_tersedia %}
+      <span class="badge badge--success">Terhubung ke dokumentasi</span>
+      {% else %}
+      <span class="badge badge--neutral">Dokumentasi belum ada</span>
+      {% endif %}
+    </div>
+    <div class="panel-body panel-body--flush">
+      <div class="vis-pipeline">
+        {% for s in pipeline %}
+        <div class="vis-step">
+          <div class="vis-step-head">
+            <strong>{{ s.langkah }}</strong>
+            <span>
+              {{ s.sebelum|angka }} &rarr; <strong>{{ s.sesudah|angka }}</strong>
+              {% if s.dibuang %}<em class="vis-delta">&minus;{{ s.dibuang|angka }}</em>{% endif %}
+            </span>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ s.lebar }}%;"></span>
+          </div>
+          {% if s.catatan %}<p class="vis-step-note">{{ s.catatan }}</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Pembagian data latih dan uji</h2>
+        <p class="panel-sub">Split 80/20 dengan seed tetap; model hanya melihat bagian latih saat dilatih</p>
+      </div>
+      {% if split.n_latih and split.n_uji %}
+      <span class="badge badge--neutral">{{ (split.persen_latih)|desimal(0) }}% / {{ (split.persen_uji)|desimal(0) }}%</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      <div class="dist-block">
+        <div class="dist-head">
+          <strong>{{ split.n_latih|angka }} latih &middot; {{ split.n_uji|angka }} uji</strong>
+          <span>{{ (split.n_latih + split.n_uji)|angka }} baris</span>
+        </div>
+        <div class="stacked-track" role="img" aria-label="{{ split.n_latih }} baris latih dan {{ split.n_uji }} baris uji">
+          <span class="stacked-seg stacked-seg--murah" style="width: {{ split.persen_latih }}%;"></span>
+          <span class="stacked-seg stacked-seg--mahal" style="width: {{ split.persen_uji }}%;"></span>
+        </div>
+        <div class="dist-legend">
+          <span class="legend-item"><span class="legend-dot legend-dot--murah" aria-hidden="true"></span>Latih: <strong>{{ split.n_latih|angka }}</strong></span>
+          <span class="legend-item"><span class="legend-dot legend-dot--mahal" aria-hidden="true"></span>Uji: <strong>{{ split.n_uji|angka }}</strong></span>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Komposisi dataset properti">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Kategori harga dataset</h2>
+        <p class="panel-sub">Murah/Mahal relatif terhadap median harga kotanya</p>
+      </div>
+      {% if dataset.total > 0 %}
+      <span class="badge badge--neutral">{{ dataset.total|angka }} baris</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if dataset.total > 0 %}
+      {% set total_kat = dataset.murah + dataset.mahal %}
+      <div class="donut-row donut-row--single">
+        <div class="donut-block">
+          <div class="donut" style="--p: {{ ((dataset.murah / total_kat * 100) if total_kat else 0)|round(1) }}%;" role="img" aria-label="Dataset: {{ dataset.murah }} Murah, {{ dataset.mahal }} Mahal">
+            <div class="donut-center">
+              <strong>{{ ((dataset.murah / total_kat * 100) if total_kat else 0)|desimal(0) }}%</strong>
+              <span>Murah</span>
+            </div>
+          </div>
+          <div class="donut-caption">
+            <strong>Dataset properti</strong>
+            <span>{{ dataset.murah|angka }} Murah &middot; {{ dataset.mahal|angka }} Mahal</span>
+          </div>
+        </div>
+      </div>
+      <p class="field-hint" style="margin-top:12px;">Kategori kosong: {{ dataset.tanpa_kategori|angka }} baris. Luas bangunan kosong: {{ dataset.tanpa_lb|angka }} baris (diisi median saat latih).</p>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada data properti</h3>
+        <p>Tambahkan baris lewat Data properti atau jalankan <code>database/seed.py</code>.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Asal baris data</h2>
+        <p class="panel-sub">Kontribusi setiap kolom <code>sumber</code></p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if sumber_bars %}
+      <div class="bar-list">
+        {% for s in sumber_bars %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ s.sumber }}</span>
+            <strong>{{ s.jumlah|angka }} &middot; {{ s.persen|desimal(1) }}%</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ s.lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada baris data.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Sepuluh wilayah dengan data terbanyak</h2>
+        <p class="panel-sub">Garis ambang {{ ambang }} baris menentukan peringatan cakupan di aplikasi</p>
+      </div>
+      <a class="panel-link" href="/admin/properti">Jelajahi data</a>
+    </div>
+    <div class="panel-body">
+      {% if top_kota %}
+      <div class="bar-list">
+        {% for k in top_kota %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ k.kota }}</span>
+            <strong>{{ k.jumlah|angka }} baris</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill {% if k.jumlah >= ambang %}bar-fill--success{% else %}bar-fill--danger{% endif %}" style="width: {{ k.lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada wilayah berisi data.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Sebaran wilayah menurut jumlah baris</h2>
+        <p class="panel-sub">{{ kota_terisi|angka }} wilayah berisi &middot; {{ kota_aman|angka }} siap ({{ persen_kota_aman|desimal(1) }}%)</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if kota_terisi > 0 %}
+      <div class="bucket-grid" role="img" aria-label="Histogram jumlah wilayah per rentang jumlah baris data">
+        {% for b in buckets %}
+        <div class="bucket">
+          <span class="bucket-value">{{ b.jumlah_kota|angka }}</span>
+          <span class="bucket-bar {% if b.aman %}bucket-bar--ok{% else %}bucket-bar--thin{% endif %}" style="height: {{ b.tinggi_px }}px;" aria-hidden="true"></span>
+          <span class="bucket-label">{{ b.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada wilayah untuk diukur.</p>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Akun dan sesi">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Status akun</h2>
+        <p class="panel-sub">{{ akun.total|angka }} pengguna terdaftar</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if akun.total > 0 %}
+      <div class="donut-row donut-row--single">
+        <div class="donut-block">
+          <div class="donut" style="--p: {{ akun.persen_aktif }}%;" role="img" aria-label="Akun: {{ akun.persen_aktif }}% aktif, {{ akun.persen_nonaktif }}% nonaktif">
+            <div class="donut-center">
+              <strong>{{ akun.persen_aktif|desimal(0) }}%</strong>
+              <span>Aktif</span>
+            </div>
+          </div>
+          <div class="donut-caption">
+            <strong>{{ akun.aktif|angka }} aktif &middot; {{ akun.nonaktif|angka }} nonaktif</strong>
+            <span>Nonaktif tidak bisa login dan tokennya langsung ditolak</span>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada akun terdaftar.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Komposisi akun</h2>
+        <p class="panel-sub">Peran, verifikasi email, dan metode masuk</p>
+      </div>
+      <span class="badge badge--neutral">{{ sesi_aktif|angka }} sesi aktif</span>
+    </div>
+    <div class="panel-body">
+      {% set akun_bars = [
+        {'label': 'Admin panel', 'jumlah': akun.admin, 'p': akun.persen_admin},
+        {'label': 'Pengguna biasa', 'jumlah': akun.user_biasa, 'p': (100 - akun.persen_admin) if akun.total else 0},
+        {'label': 'Email terverifikasi', 'jumlah': akun.terverifikasi, 'p': akun.persen_terverifikasi},
+        {'label': 'Belum verifikasi', 'jumlah': akun.belum_verifikasi, 'p': (100 - akun.persen_terverifikasi) if akun.total else 0},
+        {'label': 'Masuk Google', 'jumlah': akun.google, 'p': akun.persen_google},
+        {'label': 'Kata sandi', 'jumlah': akun.non_google, 'p': (100 - akun.persen_google) if akun.total else 0},
+      ] %}
+      <div class="bar-list">
+        {% for a in akun_bars %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ a.label }}</span>
+            <strong>{{ a.jumlah|angka }}</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ a.p }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Riwayat pengguna">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Jenis perhitungan riwayat</h2>
+        <p class="panel-sub">Cek harga vs rekomendasi dari budget</p>
+      </div>
+      {% if riwayat.total > 0 %}
+      <span class="badge badge--neutral">{{ riwayat.pengguna|angka }} pengguna</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if riwayat.total > 0 %}
+      <div class="donut-row donut-row--single">
+        <div class="donut-block">
+          <div class="donut" style="--p: {{ riwayat.persen_prediksi }}%;" role="img" aria-label="Riwayat: {{ riwayat.persen_prediksi }}% cek harga, {{ riwayat.persen_budget }}% dari budget">
+            <div class="donut-center">
+              <strong>{{ riwayat.persen_prediksi|desimal(0) }}%</strong>
+              <span>Cek harga</span>
+            </div>
+          </div>
+          <div class="donut-caption">
+            <strong>{{ riwayat.prediksi|angka }} cek harga &middot; {{ riwayat.budget|angka }} dari budget</strong>
+            <span>Kategori: {{ riwayat.kategori.murah|angka }} Murah &middot; {{ riwayat.kategori.mahal|angka }} Mahal</span>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada riwayat tersimpan.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Wilayah teratas pada riwayat</h2>
+        <p class="panel-sub">Delapan lokasi yang paling sering dihitung pengguna</p>
+      </div>
+      <a class="panel-link" href="/admin/riwayat">Buka riwayat</a>
+    </div>
+    <div class="panel-body">
+      {% if riwayat_kota %}
+      <div class="bar-list">
+        {% for r in riwayat_kota %}
+        <div class="bar-item">
+          <div class="bar-label">
+            <span class="bar-city">{{ r.kota }}</span>
+            <strong>{{ r.jumlah|angka }} &middot; {{ r.persen|desimal(1) }}%</strong>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <span class="bar-fill" style="width: {{ r.lebar }}%;"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Belum ada riwayat per wilayah.</p>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Riwayat per bulan</h2>
+        <p class="panel-sub">Sampai 12 bulan terakhir, dihitung ulang dari tabel <code>history</code></p>
+      </div>
+      {% if tren_bulanan.bars %}
+      <span class="badge badge--neutral">Puncak {{ tren_bulanan.max_jumlah|angka }} per bulan</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if tren_bulanan.bars %}
+      <div class="svg-chart-wrap">
+        <svg class="svg-column-chart" viewBox="{{ tren_bulanan.viewbox }}" role="img" aria-label="Grafik batang jumlah riwayat per bulan">
+          <line class="svg-chart-grid" x1="14" y1="{{ tren_bulanan.top_y }}" x2="466" y2="{{ tren_bulanan.top_y }}" stroke-dasharray="3 3"></line>
+          <line class="svg-chart-grid" x1="14" y1="{{ tren_bulanan.mid_y }}" x2="466" y2="{{ tren_bulanan.mid_y }}" stroke-dasharray="3 3"></line>
+          <line class="svg-chart-axis" x1="14" y1="{{ tren_bulanan.baseline_y }}" x2="466" y2="{{ tren_bulanan.baseline_y }}"></line>
+          {% for b in tren_bulanan.bars %}
+          <g>
+            <rect class="svg-chart-bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" rx="3">
+              <title>{{ b.label }}: {{ b.jumlah|angka }} riwayat</title>
+            </rect>
+            <text class="svg-chart-value" x="{{ b.cx }}" y="{{ b.val_y }}" text-anchor="middle">{{ b.jumlah }}</text>
+            <text class="svg-chart-label" x="{{ b.cx }}" y="174" text-anchor="middle">{{ b.label }}</text>
+          </g>
+          {% endfor %}
+        </svg>
+      </div>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Belum ada tren bulanan</h3>
+        <p>Grafik terisi setelah pengguna menyimpan riwayat.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="grid-2" aria-label="Evaluasi model">
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Regresi: Random Forest vs baseline</h2>
+        <p class="panel-sub">Diukur pada set uji yang sama dari <code>ml/metrics.json</code></p>
+      </div>
+      {% if model.tersedia %}
+      <span class="badge badge--success">Model aktif</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if model.rf.r2 is not none or model.lin.r2 is not none %}
+      <p class="vis-group-label">R&sup2; (semakin tinggi semakin baik)</p>
+      <div class="bar-list">
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Random Forest</span><strong>{{ model.rf.r2|desimal(4) if model.rf.r2 is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill" style="width: {{ model.r2_rf_lebar }}%;"></span></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Linear Regression</span><strong>{{ model.lin.r2|desimal(4) if model.lin.r2 is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill bar-fill--ink" style="width: {{ model.r2_lin_lebar }}%;"></span></div>
+        </div>
+      </div>
+
+      <p class="vis-group-label">MAE log10 (semakin kecil semakin baik)</p>
+      <div class="bar-list">
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Random Forest</span><strong>{{ model.rf.mae_log10|desimal(4) if model.rf.mae_log10 is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill" style="width: {{ model.mae_log_rf_lebar }}%;"></span></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Linear Regression</span><strong>{{ model.lin.mae_log10|desimal(4) if model.lin.mae_log10 is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill bar-fill--ink" style="width: {{ model.mae_log_lin_lebar }}%;"></span></div>
+        </div>
+      </div>
+
+      <p class="vis-group-label">MAE rupiah (semakin kecil semakin baik)</p>
+      <div class="bar-list">
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Random Forest</span><strong>{{ model.rf.mae_rupiah|rupiah_pendek if model.rf.mae_rupiah is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill" style="width: {{ model.mae_rp_rf_lebar }}%;"></span></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">Linear Regression</span><strong>{{ model.lin.mae_rupiah|rupiah_pendek if model.lin.mae_rupiah is not none else '&mdash;' }}</strong></div>
+          <div class="bar-track"><span class="bar-fill bar-fill--ink" style="width: {{ model.mae_rp_lin_lebar }}%;"></span></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state empty-state--compact">
+        <h3>Metrik regresi belum tersedia</h3>
+        <p>Jalankan <code>python ml/train.py</code> untuk menghasilkan <code>ml/metrics.json</code>.</p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Klasifikasi Murah/Mahal</h2>
+        <p class="panel-sub">Kinerja pada set uji, ambang median per kota</p>
+      </div>
+      {% if model.konfusi and model.konfusi.total > 0 %}
+      <span class="badge badge--neutral">{{ model.konfusi.total|angka }} sampel</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if model.klasifikasi %}
+      <div class="bar-list">
+        {% for m in model.klasifikasi %}
+        <div class="bar-item">
+          <div class="bar-label"><span class="bar-city">{{ m.nama }}</span><strong>{{ m.nilai|persen(2) }}</strong></div>
+          <div class="bar-track"><span class="bar-fill" style="width: {{ m.lebar }}%;"></span></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="field-hint">Metrik klasifikasi belum tersedia.</p>
+      {% endif %}
+
+      {% if model.konfusi %}
+      {% set l0 = model.konfusi.labels[0] %}
+      {% set l1 = model.konfusi.labels[1] %}
+      {% set m = model.konfusi.matrix %}
+      <div class="cm-section">
+        <div class="cm-head">
+          <strong>Matriks konfusi</strong>
+          <span class="field-hint">Diagonal = tebakan benar</span>
+        </div>
+        <div class="table-wrap table-wrap--boxed">
+          <table class="cm-table" aria-label="Matriks konfusi klasifikasi kategori">
+            <thead>
+              <tr>
+                <th scope="col" class="cm-corner">Aktual \ Prediksi</th>
+                <th scope="col">Pred. {{ l0 }}</th>
+                <th scope="col">Pred. {{ l1 }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Aktual {{ l0 }}</th>
+                <td class="cm-cell cm-cell--diag"><strong>{{ m[0][0]|angka }}</strong></td>
+                <td class="cm-cell cm-cell--off"><strong>{{ m[0][1]|angka }}</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">Aktual {{ l1 }}</th>
+                <td class="cm-cell cm-cell--off"><strong>{{ m[1][0]|angka }}</strong></td>
+                <td class="cm-cell cm-cell--diag"><strong>{{ m[1][1]|angka }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="panel panel--span-2">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">Sebaran galat dan pita harga</h2>
+        <p class="panel-sub">Rasio aktual vs prediksi pada set uji bersih; angka dari <code>evaluasi_jujur.galat</code></p>
+      </div>
+      {% if model.galat %}
+      <span class="badge badge--amber">Diukur pada data uji</span>
+      {% endif %}
+    </div>
+    <div class="panel-body">
+      {% if model.galat %}
+      <div class="chip-row">
+        <span class="stat-chip">Median <strong>&le; {{ model.galat.p50|desimal(2) }}&times;</strong></span>
+        <span class="stat-chip">p75 <strong>&le; {{ model.galat.p75|desimal(2) }}&times;</strong></span>
+        <span class="stat-chip">p90 <strong>&le; {{ model.galat.p90|desimal(2) }}&times;</strong></span>
+        <span class="stat-chip">p99 <strong>&le; {{ model.galat.p99|desimal(2) }}&times;</strong></span>
+      </div>
+      <div class="dist-block" style="margin-top:14px;">
+        <div class="dist-head">
+          <strong>Pita &plusmn;25% menutup {{ model.galat.pita_25_persen_tertutup|desimal(2) }}% harga asli</strong>
+          <span>Pita empiris direncanakan menutup 80%</span>
+        </div>
+        <div class="bar-track" role="img" aria-label="Pita 25 persen menutup {{ model.galat.pita_25_persen_tertutup }} persen harga asli">
+          <span class="bar-fill bar-fill--danger" style="width: {{ model.galat.pita_25_persen_tertutup }}%;"></span>
+        </div>
+      </div>
+      <p class="field-hint" style="margin-top:12px;">
+        Artinya: separuh prediksi meleset maksimal {{ model.galat.p50|desimal(2) }} kali, 9 dari 10 meleset maksimal
+        {{ model.galat.p90|desimal(2) }} kali. Pita tetap harus dibaca sebagai perkiraan kasar, bukan jaminan harga.
+      </p>
+      {% else %}
+      <p class="field-hint">Sebaran galat belum tercatat di <code>dokumentasi.json</code>.</p>
+      {% endif %}
+    </div>
+  </article>
+</section>
+{% endblock %}
