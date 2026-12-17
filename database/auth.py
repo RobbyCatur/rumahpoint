@@ -107,11 +107,24 @@ def cek_sandi(sandi, hash_tersimpan):
         return False
 
 
+PESAN_USERNAME = "username 3-30 karakter: huruf, angka, titik, garis bawah, dasbor"
+
+
+def validasi_username(username):
+    """Validasi tipe dan format username; kembalikan versi tanpa spasi tepi."""
+    if not isinstance(username, str):
+        raise ValueError("username wajib teks")
+    bersih = _rapikan(username)
+    if not RE_USERNAME.fullmatch(bersih):
+        raise ValueError(PESAN_USERNAME)
+    return bersih
+
+
 def validasi_akun(username, email, sandi):
     """Kembalikan daftar pesan error (kosong = valid)."""
     galat = []
     if not RE_USERNAME.match(username or ""):
-        galat.append("username 3-30 karakter: huruf, angka, titik, garis bawah, dasbor")
+        galat.append(PESAN_USERNAME)
     if not RE_EMAIL.match(email or ""):
         galat.append("format email tidak sah")
     if not sandi or len(sandi) < PANJANG_MIN_SANDI:
@@ -325,8 +338,8 @@ STATUS_NONAKTIF = "nonaktif"
 STATUS_BELUM_VERIFIKASI = "belum_verifikasi"
 
 
-def _paket(user, access, raw_refresh, family, kedaluarsa_epoch):
-    """Badan respons /auth/login|register|refresh. `expires_in` = detik sisa (RFC 6749)."""
+def _paket_akses(user, access, kedaluarsa_epoch):
+    """Payload sesi tanpa refresh token (dipakai _paket & ubah_username)."""
     return {
         "user": _profil(user),
         "token_type": "Bearer",
@@ -334,6 +347,13 @@ def _paket(user, access, raw_refresh, family, kedaluarsa_epoch):
         "expires_in": max(kedaluarsa_epoch - epoch_now(), 0),
         "access_kedaluarsa": simpan_waktu(
             datetime.fromtimestamp(kedaluarsa_epoch, timezone.utc).replace(tzinfo=None)),
+    }
+
+
+def _paket(user, access, raw_refresh, family, kedaluarsa_epoch):
+    """Badan respons /auth/login|register|refresh. `expires_in` = detik sisa (RFC 6749)."""
+    return {
+        **_paket_akses(user, access, kedaluarsa_epoch),
         "refresh_token": raw_refresh,
         "family_id": family,
     }
@@ -571,6 +591,29 @@ def ganti_sandi(con, email, sandi_baru):
                 (hash_sandi(sandi_baru), user["id"]))
     cabut_sesi(con, user_id=user["id"])  # ganti sandi = semua sesi perangkat mati
     return user["id"]
+
+
+def ubah_username(con, user_id, username_baru):
+    """Ubah username akun aktif dan terbitkan access token baru tanpa mencabut sesi."""
+    username = validasi_username(username_baru)
+    user = con.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if user is None or not user["is_active"]:
+        raise LookupError("akun nonaktif atau tidak ada")
+    bentrok = con.execute(
+        "SELECT id FROM users WHERE username=? AND id<>?",
+        (username, user["id"]),
+    ).fetchone()
+    if bentrok is not None:
+        raise sqlite3.IntegrityError("username sudah terdaftar")
+    try:
+        con.execute("UPDATE users SET username=? WHERE id=?", (username, user["id"]))
+        con.commit()
+    except sqlite3.IntegrityError as exc:
+        con.rollback()
+        raise sqlite3.IntegrityError("username sudah terdaftar") from exc
+    user_baru = ambil_user(con, user_id=user["id"])
+    access, kedaluarsa = buat_access_token(user_baru)
+    return _paket_akses(user_baru, access, kedaluarsa)
 
 
 def tandai_email_terverifikasi(con, user_id):

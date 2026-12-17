@@ -37,7 +37,8 @@ from database.auth import (BATAS_DAFTAR_IP, BATAS_GOOGLE_IP,  # noqa: E402
                            cari_user_google, cek_kode_email, daftar_sesi,
                            ganti_sandi, hapus_percobaan, kedaluarsa_refresh, masuk,
                            pastikan_admin, sandi_benar, tandai_email_terverifikasi,
-                           tautkan_google, tukar_refresh_token, verifikasi)
+                           tautkan_google, tukar_refresh_token, ubah_username,
+                           verifikasi)
 from google_auth import (GoogleAuthConfigError, GoogleAuthError,  # noqa: E402
                          verifikasi_id_token)
 from mailer import MailError, kirim_kode_email  # noqa: E402
@@ -1470,6 +1471,26 @@ def auth_change_password():
     con.close()
     return jsonify({"status": "ok",
                     "catatan": "semua sesi perangkat dicabut; masuk lagi dengan sandi baru"})
+
+
+@app.patch("/auth/profile")
+@user_required
+def auth_profile_update():
+    """Ubah username milik akun aktif dan terbitkan access token baru."""
+    p = payload()
+    raw = p.get("username") if isinstance(p, dict) else None
+    con = db()
+    try:
+        data = ubah_username(con, id_aktif(), raw)
+        return jsonify(data)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "username sudah terdaftar"}), 409
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 401
+    finally:
+        con.close()
 
 
 @app.get("/auth/sessions")

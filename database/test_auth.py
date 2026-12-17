@@ -364,3 +364,68 @@ def test_kosongkan_tabel_latih_tidak_menghapus_akun(con):
     assert auth.ambil_user(con, user_id=user["id"]) is not None
     assert con.execute("SELECT COUNT(*) c FROM history").fetchone()["c"] == 1
     assert con.execute("SELECT COUNT(*) c FROM refresh_tokens").fetchone()["c"] == 1
+
+
+# ------------------------------------------------------------------ ubah username
+
+def test_ubah_username_sukses_trim_dan_sinkron_jwt(con):
+    user = auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    hasil = auth.ubah_username(con, user["id"], "  ratna.baru_01  ")
+    assert hasil["user"]["username"] == "ratna.baru_01"
+    assert hasil["token_type"] == "Bearer"
+    assert "refresh_token" not in hasil
+    klaim = auth.baca_access_token(hasil["access_token"])
+    assert klaim["nama"] == "ratna.baru_01"
+    assert klaim["sub"] == str(user["id"])
+    assert auth.ambil_user(con, user_id=user["id"])["username"] == "ratna.baru_01"
+
+
+def test_ubah_username_kapitalisasi_sendiri(con):
+    user = auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    hasil = auth.ubah_username(con, user["id"], "Ratna")
+    assert hasil["user"]["username"] == "Ratna"
+    assert auth.baca_access_token(hasil["access_token"])["nama"] == "Ratna"
+    assert auth.ambil_user(con, user_id=user["id"])["username"] == "Ratna"
+
+
+def test_ubah_username_menolak_format_dan_non_string(con):
+    user = auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    for bukan_teks in (None, 123, True, ["ratna"]):
+        with pytest.raises(ValueError, match="wajib teks"):
+            auth.ubah_username(con, user["id"], bukan_teks)
+    for format_salah in ("", "   ", "ab", "a" * 31, "ratna sari", "ratna!", "ratna@mail"):
+        with pytest.raises(ValueError, match="3-30 karakter"):
+            auth.ubah_username(con, user["id"], format_salah)
+    assert auth.ambil_user(con, user_id=user["id"])["username"] == "ratna"
+
+
+def test_ubah_username_menolak_bentrok_case_insensitive(con):
+    auth.buat_user(con, "Robby", "robby@example.com", "sandi-kuat-8")
+    ratna = auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    for calon in ("robby", "ROBBY"):
+        with pytest.raises(sqlite3.IntegrityError, match="sudah terdaftar"):
+            auth.ubah_username(con, ratna["id"], calon)
+    assert auth.ambil_user(con, user_id=ratna["id"])["username"] == "ratna"
+
+
+def test_ubah_username_menolak_user_tidak_ada_atau_nonaktif(con):
+    with pytest.raises(LookupError, match="nonaktif atau tidak ada"):
+        auth.ubah_username(con, 9999, "baru_ok")
+    user = auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    con.execute("UPDATE users SET is_active=0 WHERE id=?", (user["id"],))
+    con.commit()
+    with pytest.raises(LookupError, match="nonaktif atau tidak ada"):
+        auth.ubah_username(con, user["id"], "ratna_baru")
+
+
+def test_ubah_username_mempertahankan_refresh_token(con):
+    auth.buat_user(con, "ratna", "ratna@example.com", "sandi-kuat-8")
+    _, sesi_a = auth.masuk(con, "ratna@example.com", "sandi-kuat-8")
+    _, sesi_b = auth.masuk(con, "ratna@example.com", "sandi-kuat-8")
+    auth.ubah_username(con, sesi_a["user"]["id"], "ratna_v2")
+    status_a, baru_a = auth.tukar_refresh_token(con, sesi_a["refresh_token"])
+    assert status_a == auth.STATUS_OK
+    assert baru_a["user"]["username"] == "ratna_v2"
+    assert auth.baca_access_token(baru_a["access_token"])["nama"] == "ratna_v2"
+    status_b, _ = auth.tukar_refresh_token(con, sesi_b["refresh_token"])
+    assert status_b == auth.STATUS_OK

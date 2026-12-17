@@ -625,6 +625,98 @@ def test_sesi_user_lain_tidak_bisa_dicabut(client):
         "refresh_token": s["refresh_token"]}).status_code == 200
 
 
+# ------------------------------------------------------------------ ubah profil (/auth/profile)
+
+def test_patch_profile_menolak_tanpa_atau_token_tidak_sah(client):
+    assert client.patch("/auth/profile", json={"username": "baru_ok"}).status_code == 401
+    assert client.patch("/auth/profile", headers=bearer(client, "abc.def.ghi"),
+                        json={"username": "baru_ok"}).status_code == 401
+    s = sesi(client)
+    con = auth.koneksi(webapp.DB)
+    con.execute("UPDATE users SET is_active=0 WHERE id=?", (s["user"]["id"],))
+    con.commit()
+    con.close()
+    assert client.patch("/auth/profile", headers=bearer(client, s["access_token"]),
+                        json={"username": "baru_ok"}).status_code == 401
+
+
+def test_patch_profile_ubah_username_sukses_dan_refresh_sinkron(client):
+    s = sesi(client)
+    s2 = client.post("/auth/login", json={"email": AKUN["email"],
+                                          "password": AKUN["password"]}).get_json()
+    r = client.patch("/auth/profile", headers=bearer(client, s["access_token"]),
+                     json={"username": "  ratna.baru  "})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert set(data.keys()) == {
+        "user", "token_type", "access_token", "expires_in", "access_kedaluarsa"}
+    assert data["token_type"] == "Bearer"
+    assert data["user"]["username"] == "ratna.baru"
+    assert abs(data["expires_in"] - auth.TTL_AKSES_DETIK) <= 2
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
+                        data["access_kedaluarsa"])
+    klaim = auth.baca_access_token(data["access_token"])
+    assert klaim["nama"] == "ratna.baru" and klaim["sub"] == str(s["user"]["id"])
+
+    con = auth.koneksi(webapp.DB)
+    assert auth.ambil_user(con, user_id=s["user"]["id"])["username"] == "ratna.baru"
+    con.close()
+
+    ref = client.post("/auth/refresh", json={"refresh_token": s["refresh_token"]})
+    assert ref.status_code == 200
+    ref_data = ref.get_json()
+    assert ref_data["user"]["username"] == "ratna.baru"
+    assert auth.baca_access_token(ref_data["access_token"])["nama"] == "ratna.baru"
+    assert client.post("/auth/refresh", json={
+        "refresh_token": s2["refresh_token"]}).status_code == 200
+
+
+def test_patch_profile_ubah_kapitalisasi_milik_sendiri(client):
+    s = sesi(client)
+    r = client.patch("/auth/profile", headers=bearer(client, s["access_token"]),
+                     json={"username": "Ratna"})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["user"]["username"] == "Ratna"
+    assert auth.baca_access_token(data["access_token"])["nama"] == "Ratna"
+
+
+def test_patch_profile_menolak_payload_dan_format_salah(client):
+    s = sesi(client)
+    h = bearer(client, s["access_token"])
+    for payload_salah in (
+        {}, {"username": None}, {"username": 123}, {"username": True},
+        {"username": "ab"}, {"username": "a" * 31},
+        {"username": "ratna baru"}, {"username": "ratna!"}, ["ratna"],
+    ):
+        r = client.patch("/auth/profile", headers=h, json=payload_salah)
+        assert r.status_code == 400 and "error" in r.get_json()
+
+
+def test_patch_profile_menolak_bentrok_username_409(client):
+    s = sesi(client)
+    sesi(client, username="Budi", email="budi@example.com", password="sandi-kuat-8")
+    r = client.patch("/auth/profile", headers=bearer(client, s["access_token"]),
+                     json={"username": "budi"})
+    assert r.status_code == 409
+    assert r.get_json()["error"] == "username sudah terdaftar"
+    con = auth.koneksi(webapp.DB)
+    assert auth.ambil_user(con, user_id=s["user"]["id"])["username"] == "ratna"
+    con.close()
+
+
+def test_patch_profile_cors_preflight_mengizinkan_patch(client):
+    r = client.options("/auth/profile", headers={
+        "Origin": "https://rumahpoint.soraven.web.id",
+        "Access-Control-Request-Method": "PATCH",
+        "Access-Control-Request-Headers": "Authorization,Content-Type",
+    })
+    assert r.status_code in (200, 204)
+    assert "PATCH" in r.headers.get("Access-Control-Allow-Methods", "")
+    assert r.headers.get("Access-Control-Allow-Origin") in (
+        "*", "https://rumahpoint.soraven.web.id")
+
+
 # ------------------------------------------------------------------ kelola akun admin
 
 def admin_token(client):
