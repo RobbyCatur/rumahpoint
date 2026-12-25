@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import sys
+from contextlib import closing
 
 import pytest
 
@@ -499,6 +500,20 @@ def test_history_paginasi(client):
 
 
 # ------------------------------------------------------------------ admin + stats
+
+@pytest.mark.parametrize("akun_ada", [False, True])
+def test_login_tidak_membuat_atau_mempromosikan_admin(client, akun_ada):
+    with closing(sqlite3.connect(webapp.DB)) as con:
+        if akun_ada:
+            con.execute("UPDATE users SET role='user'")
+        else:
+            con.execute("DELETE FROM users")
+        con.commit()
+        respons = client.post("/admin/login", data={"password": os.environ["ADMIN_PASSWORD"]})
+        assert respons.status_code == 503
+        assert con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == int(akun_ada)
+        assert not con.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
+
 
 def test_panel_admin_login_dari_tabel_users(client):
     r = client.post("/admin/login", data={"password": "sandi-admin-uji"},

@@ -621,27 +621,33 @@ def buat_user_google(con, google_sub, email, nama):
     return ambil_user(con, user_id=user["id"])
 
 
-def pastikan_admin(con, email=None, username=None, sandi=None):
-    """Bootstrak akun admin dari env ADMIN_EMAIL/ADMIN_USERNAME/ADMIN_PASSWORD.
+def pastikan_admin(con, email=None, username=None, sandi=None, *, izinkan_promosi=True):
+    """Buat admin dengan sandi eksplisit tanpa mengubah sandi akun yang sudah ada.
 
-    Tidak menimpa admin yang sudah ada (hanya membuat bila belum ada), supaya
-    reseed/`migrate.py` berulang tidak pernah mereset sandi admin.
+    Promosi hanya berlaku untuk email yang ditentukan operator. Seed tidak boleh
+    mengubah peran akun, termasuk ketika alamat emailnya sama.
     """
-    email = (email or os.getenv("ADMIN_EMAIL", "admin@rumahpoint.local")).strip().lower()
-    username = username or os.getenv("ADMIN_USERNAME", "admin")
-    sandi = sandi or os.getenv("ADMIN_PASSWORD", "rumahpoint-admin")
+    target = email or os.getenv("ADMIN_EMAIL")
+    email = (target or "admin@rumahpoint.local").strip().lower()
     ada = ambil_user(con, email=email)
     if ada:
-        if ada["role"] != "admin":
-            con.execute("UPDATE users SET role='admin' WHERE id=?", (ada["id"],))
-            con.commit()
-            return "dinaikkan", ada["id"]
-        return "sudah ada", ada["id"]
+        if ada["role"] == "admin":
+            return "sudah ada", ada["id"]
+        if not izinkan_promosi:
+            return "dilewati (email sudah dipakai pengguna)", None
+        if not target:
+            raise ValueError("Tentukan ADMIN_EMAIL untuk menaikkan peran pengguna.")
+        con.execute("UPDATE users SET role='admin' WHERE id=?", (ada["id"],))
+        con.commit()
+        return "dinaikkan", ada["id"]
+
+    username = username or os.getenv("ADMIN_USERNAME", "admin")
+    if sandi is None:
+        sandi = os.getenv("ADMIN_PASSWORD")
+    if not sandi or not sandi.strip():
+        raise ValueError("Tetapkan ADMIN_PASSWORD untuk membuat admin baru.")
     user = buat_user(con, username, email, sandi, role="admin")
     return "dibuat", user["id"]
-
-
-ADMIN_BAWAAN = "rumahpoint-admin"
 
 
 # ---------------------------------------------------------------- CLI
@@ -674,11 +680,12 @@ def main():
                   f" aktif={'ya' if r['is_active'] else 'TIDAK'}"
                   f" sesi={r['sesi_aktif']} masuk={r['last_login_at'] or '-'}")
     elif args.perintah == "bootstrap-admin":
-        status, user_id = pastikan_admin(con)
+        try:
+            status, user_id = pastikan_admin(con)
+        except ValueError as exc:
+            con.close()
+            ap.error(str(exc))
         print(f"[auth] admin {status} (id={user_id}, db={args.db})")
-        if os.getenv("ADMIN_PASSWORD", ADMIN_BAWAAN) == ADMIN_BAWAAN:
-            print("[auth] PERINGATAN: memakai sandi dev bawaan 'rumahpoint-admin'."
-                  " Set env ADMIN_PASSWORD di server.")
     elif args.perintah == "bersihkan-token":
         n_token = cabut_kedaluarsa(con)
         n_percobaan = bersihkan_percobaan(con)
