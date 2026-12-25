@@ -1,151 +1,204 @@
 # Rumah Point
 
-Aplikasi mobile (Flutter) untuk **prediksi harga properti Indonesia** (regresi) dan **kategori harga Murah/Mahal** (klasifikasi), dengan **login/register**, **riwayat per-user**, serta **panel admin** untuk pengelolaan data. Proyek PBL Teknik Informatika Polinema, Semester 5.
+Rumah Point adalah aplikasi Flutter untuk memperkirakan harga rumah di Indonesia. Pengguna mengisi spesifikasi rumah dan wilayah, lalu aplikasi meminta prediksi ke layanan cloud ML. Backend web menyimpan akun, riwayat prediksi, serta data latih untuk panel admin.
 
-Prediksi dihitung **langsung oleh layanan cloud ML** (mobile → cloud). Semua yang menyentuh database (akun, riwayat, data latih) ditangani **backend web Flask + SQLite**.
+Proyek ini dibuat untuk PBL Teknik Informatika Polinema, Semester 5.
 
-## Status implementasi
+## Kondisi saat ini
 
-**Sudah berjalan & teruji**
-- Prediksi mobile → cloud: `POST /predict` (regresi + klasifikasi + rentang estimasi)
-- Dataset union (berawal 7 kota, kini **64.650 baris CSV / 64.483 dilatih**) di 403 kabupaten/kota + seed DB + training (R² **0,514**, akurasi kategori **86,6%**)
-- Web CRUD dataset properti (Flask + SQLite) + `GET /api/properti`
-- Halaman **dokumentasi model** di web (`/dokumentasi`, read-only: alasan pemilihan Random Forest +
-  perbandingan model lain, jejak praproses, visualisasi) — arahan dosen 29 Okt 2026
-- Peringatan cakupan data: garis **n≥100** (2 tingkat — aman / peringatan satu kalimat), bendera
-  `didukung` di form dibangun dari model lewat `python ml/build_wilayah.py` → **118** dari 515
-  kabupaten/kota berstatus aman. Sudah diverifikasi silang: `/predict` dan form sepakat di 515/515 entitas
-- CORS cloud, `AndroidManifest` (cleartext + INTERNET), `flutter analyze`/`test` lulus
+Fitur utama sudah terpasang di branch `main`.
 
-**Sedang dikembangkan** (desain final, lihat `docs/`)
-- Auth **JWT hybrid** (access 15 mnt + refresh 7 hari, rotasi + reuse detection)
-- Riwayat per-user server-side + cache offline
-- Layar Login/Register mobile; panel admin (role `admin`)
-- Fitur perbandingan harga penawaran penjual (`harga_diminta`)
+- Prediksi harga dan kategori `Murah` atau `Mahal` melalui `POST /predict`.
+- Pencarian properti berdasarkan budget melalui `POST /recommend-budget`.
+- Login, pendaftaran, verifikasi email, login Google, refresh token, logout, ganti sandi, lupa sandi, dan pengelolaan sesi.
+- Riwayat prediksi per akun dengan cache lokal dan sinkronisasi ke server melalui `/account/sync`.
+- Panel admin untuk dataset properti, riwayat, pengguna, model, kualitas data, visualisasi, dan pengaturan.
+- Dokumentasi model di `/dokumentasi` yang membaca metrik dan visualisasi statis.
+- Form wilayah Indonesia dengan 515 kabupaten atau kota dan penanda wilayah yang memiliki sedikitnya 100 baris data latih.
+- Berbagi hasil prediksi dan menyimpan kartu hasil ke galeri pada platform yang mendukungnya.
+- Build Android `1.0.1+3`.
+
+Prediksi berjalan langsung dari aplikasi mobile ke cloud ML. Backend web tidak menjadi perantara prediksi.
 
 ## Arsitektur
 
-```
-Mobile (Flutter) --POST /predict (tanpa DB)--> Cloud ML (:8081) --> hasil --> Mobile
-Mobile --login/register/refresh/riwayat--> Backend Web (:8080, Flask + SQLite + JWT)
-Admin (web) --CRUD dataset + statistik--> Backend Web --> SQLite --train.py--> model --> Cloud ML
+```text
+Flutter mobile -- POST /predict atau /recommend-budget --> Cloud ML (:8081)
+Flutter mobile -- auth, riwayat, account sync ------------> Backend web (:8080)
+Panel admin ------------------------------------------------> Backend web --> SQLite
+Data SQLite ------------------------------------------------> ml/train.py --> artefak model
 ```
 
-## Struktur repositori
+## Isi repositori
 
 | Path | Isi |
-|------|-----|
-| `dataset/` | Dataset union multi-kota + skrip build + sumber mentah (atribusi di `dataset/README.md`) |
-| `database/` | `seed.py` → `properti.db` (SQLite, kategori dari median harga per lokasi) |
-| `ml/` | `train.py`, hasil metrik `metrics.json` |
-| `cloud_ml/` | `app.py` (:8081) + model terlatih (`model/*.joblib`, `meta.json`) |
-| `web/` | `app.py` (:8080) CRUD dataset properti |
-| `mobile/` | Aplikasi Flutter |
-| `docs/` | Dokumen perencanaan internal (proposal, rencana eksekusi, backlog, wireframe) — lokal, tidak ikut repo |
+| --- | --- |
+| `mobile/` | Aplikasi Flutter untuk Android dan web |
+| `cloud_ml/` | API Flask untuk prediksi dan rekomendasi budget |
+| `web/` | Backend Flask, API auth dan riwayat, serta panel admin |
+| `database/` | Migrasi, seed, auth, backup, dan `properti.db` |
+| `ml/` | Training, metrik, cakupan wilayah, profil kota, dan manifest artefak |
+| `dataset/` | Dataset union, skrip penyusunan, dan atribusi sumber |
+| `docs/` | Rencana, panduan deploy, audit, dan catatan teknis |
+
+File model `.joblib` berukuran besar dan tidak menjadi bagian dari checkout Git biasa. Deploy model memakai artefak hasil satu kali training yang cocok dengan `meta.json`, `cakupan_wilayah.json`, dan `profil_kota.json`.
 
 ## Prasyarat
 
-- Python 3.10+
-- Flutter SDK (stable)
-- Android device/emulator (untuk menjalankan mobile)
+- Python 3.12
+- Flutter 3.47.2 dengan Dart yang kompatibel dengan `pubspec.lock`
+- Android SDK jika ingin menjalankan aplikasi di perangkat Android
+- Git
 
-## Cara menjalankan
+## Menyiapkan backend lokal
+
+Jalankan perintah berikut dari akar repositori.
 
 ```bash
-# 1. Dependensi Python
-pip install -r cloud_ml/requirements.txt   # seed, train, cloud (pandas, scikit-learn, flask, ...)
-pip install -r web/requirements.txt        # web CRUD
+python -m venv .venv
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+# Linux atau macOS
+# source .venv/bin/activate
 
-# 2. Siapkan database dari dataset union
-#    (seed.py membangun ulang DB lalu otomatis menerapkan migrasi skema — tabel `cities`, kolom `city_id`)
+python -m pip install --upgrade pip
+python -m pip install -r web/requirements.txt -r cloud_ml/requirements.txt pytest
+
+python database/migrate.py
+python database/auth.py bootstrap-admin
+python database/migrate.py --verify
+```
+
+`.env.example` berisi nama variabel yang dibutuhkan. File tersebut tidak dimuat otomatis. Untuk pengembangan lokal tanpa SMTP, jalankan backend web dengan `RP_MAIL_MODE=console` agar kode verifikasi tercetak di terminal. Jangan memakai mode itu di VPS.
+
+## Menyiapkan data dan model
+
+`seed.py` mengisi ulang tabel `properti` dari dataset union. Data pengguna dan riwayat dipertahankan oleh skema migrasi, tetapi entri manual dari panel admin akan hilang ketika seed dijalankan ulang.
+
+```bash
 python database/seed.py
-#    DB yang sudah ada tanpa seed: python database/migrate.py
-
-# 3. Latih model (tulis ulang cloud_ml/model/)
 python ml/train.py
+python ml/build_wilayah.py
+python ml/build_profil_kota.py
+python ml/manifest.py
+python ml/manifest.py --cek
+```
 
-# 3b. Sinkronkan bendera cakupan ke model (tulis wilayah.json + cakupan_wilayah.json)
-python ml/build_wilayah.py        # pakai --cek untuk lihat ringkasan tanpa menulis
+Jalankan layanan di terminal terpisah.
 
-# 4. Jalankan cloud ML (:8081)
+```bash
 python cloud_ml/app.py
-
-# 5. (opsional) Jalankan web CRUD dataset (:8080)
 python web/app.py
 ```
 
-Mobile:
+Cloud ML memakai port `8081`. Backend web memakai port `8080`. Gunakan variabel `PORT` jika port tersebut sudah dipakai layanan lain.
+
+## Menjalankan mobile
+
+Mobile secara bawaan memakai layanan deploy berikut.
+
+- Backend web: `https://rumahpoint.soraven.web.id`
+- Cloud ML: `https://ml.soraven.web.id`
 
 ```bash
 cd mobile
 flutter pub get
-
-# Emulator Android:
-flutter run --dart-define=ML_URL=http://10.0.2.2:8081
-
-# Device fisik via USB (adb reverse dulu):
-adb reverse tcp:8081 tcp:8081
-flutter run --dart-define=ML_URL=http://127.0.0.1:8081
+flutter analyze
+flutter test
+flutter run
 ```
 
-## Kontrak `POST /predict` (cloud ML)
-
-Field wajib: `luas_m2`, `jumlah_kamar`, `jumlah_kamar_mandi`, `usia_bangunan`, `lokasi`.
-Opsional: `luas_bangunan` (kosong → imputasi median dari `meta.json`).
+Untuk emulator Android dengan layanan lokal:
 
 ```bash
-curl -X POST http://127.0.0.1:8081/predict \
-  -H "Content-Type: application/json" \
-  -d '{"luas_m2":120,"jumlah_kamar":3,"jumlah_kamar_mandi":2,"usia_bangunan":5,"lokasi":"Depok"}'
+flutter run \
+  --dart-define=API_URL=http://10.0.2.2:8080 \
+  --dart-define=ML_URL=http://10.0.2.2:8081
 ```
 
-```json
-{
-  "estimasi_harga_rupiah": 1252500000,
-  "estimasi_harga_string": "Rp 1.25 Miliar",
-  "kategori_harga": "Mahal",
-  "confidence": 0.597,
-  "cukup_data": true,
-  "peringatan": null,
-  "rentang_bawah": "Rp 939 Juta",
-  "rentang_atas": "Rp 1.57 Miliar",
-  "input": {
-    "luas_m2": 120.0, "jumlah_kamar": 3.0, "jumlah_kamar_mandi": 2.0,
-    "usia_bangunan": 5.0, "luas_bangunan": 63.0, "lokasi": "Depok"
-  }
-}
+Untuk perangkat fisik melalui USB, jalankan `adb reverse tcp:8080 tcp:8080` dan `adb reverse tcp:8081 tcp:8081`, lalu gunakan `API_URL=http://127.0.0.1:8080` dan `ML_URL=http://127.0.0.1:8081`.
+
+Login Google di Android memerlukan `GOOGLE_SERVER_CLIENT_ID` yang berisi Web OAuth client ID.
+
+```bash
+flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<web-oauth-client-id>
 ```
 
-`cukup_data` = `false` (dengan `peringatan` berisi satu kalimat) bila wilayah itu punya kurang dari
-100 baris data latih. Angka jumlah barisnya dibaca dari `cloud_ml/model/cakupan_wilayah.json` —
-sumber yang sama dengan bendera `didukung` di form, jadi keduanya tidak boleh berbeda.
+## Kontrak cloud ML
 
-`GET /health` untuk cek kesiapan layanan.
+### `POST /predict`
 
-## Model & dataset
+Field wajib adalah `luas_m2`, `jumlah_kamar`, `jumlah_kamar_mandi`, dan `lokasi`. `luas_bangunan` boleh dikosongkan dan akan diisi memakai median dari metadata model.
 
-- **Cakupan**: 64.483 baris latih dari 595 ejaan lokasi, dipetakan ke **446 kota kanonik** (403 kabupaten/kota aset). Dari 595 itu, **27 nama (±940 baris)** adalah area setingkat provinsi yang sengaja tidak dipetakan ke pilihan user ("Lorong 2", lihat `dataset/README.md`), dan **7 nama (58 baris)** belum terpetakan. Sejak reseed 12 Nov 2026 `database/seed.py` menyatukan ejaan (`Sidoarjo` + `Kabupaten Sidoarjo` jadi satu kategori) dan `train.py` membaca nama kanonik lewat `city_id`. Sisa: **9 entitas aset** masih menerima dua nama model karena ejaan aset sendiri tidak baku; **1 di antaranya** (Banyu Asin, 117 gabungan, kategori terbesar 78) lolos garis 100 hanya karena penjumlahan. Dicatat di `dokumentasi.json`. Daftar awal dulu 7 kota: Bekasi, Bogor, Depok, Jakarta Selatan, Jakarta Utara, Surabaya, Tangerang
-- **Regresi** RandomForest: R² **0,5142**, MAE ≈ **Rp 626 juta** (log10 MAE 0,1548; metrik per-kota di `ml/metrics.json`). Bentuk galat sebenarnya, terukur di 12.897 baris uji bersih: **setengah prediksi meleset ≤1,18×**, 3 dari 4 ≤1,47×, 9 dari 10 ≤2,08×, dan 4,19 % baris meleset >3×. MAE rupiah kini tidak lagi dirusak baris harga rusak: seed sudah membuang 167 baris mustahil (`harga > Rp 100 jt/m²` atau `luas_m2 < 10`) sebelum split, dan `metrics.json` di-generate ulang 12 Nov 2026
-- **Klasifikasi**: akurasi **86,63%** (label diturunkan dari median harga per kota kanonik; kelas di data uji hampir seimbang 6.542 vs 6.355, jadi angka ini bukan hasil menebak mayoritas)
-- Rentang `rentang_bawah`/`rentang_atas` di `/predict` masih **hardcode ±25 %** dan baru menutupi **62,15 %** harga asli di data uji — pelebarannya masih menunggu keputusan tim (`docs/DISKUSI-PERINGATAN-CAKUPAN-DATA.md` §11.5)
-- Peringatan cakupan: wilayah dengan **< 100 baris** data latih diberi peringatan di form & layar hasil; benderanya dibangun ulang oleh `python ml/build_wilayah.py` tiap model dilatih
-- Alasan garis 100 dan bukti kurva belajarnya: `docs/DISKUSI-PERINGATAN-CAKUPAN-DATA.md`
-- Preprocessing: harga `log10`, parsing angka dari teks ("68.0 m2"), normalisasi nama kota, imputasi median `luas_bangunan`
-- Sumber data & atribusi (wajib dikredit, RPP §10): `dataset/README.md`
+`usia_bangunan` bukan fitur model dan tidak diperlukan oleh API cloud. Aplikasi mobile tetap dapat menyimpan kondisi bangunan sebagai informasi input pengguna, tetapi nilai tersebut tidak masuk ke pipeline model.
 
-Alur retrain: ubah data via web/admin → `python ml/train.py` → `python ml/build_wilayah.py` →
-restart cloud (`cloud_ml/model/cakupan_wilayah.json` harus ikut ter-upload; kalau hilang, API diam-diam
-pakai nama mentah dari `meta.json` dan bisa berbeda pendapat dengan bendera di form).
-(JANGAN jalankan `seed.py` setelah ada entri manual di web — seed membangun ulang DB dari CSV dan menghapus entri `manual-web`.)
+Contoh request:
 
-## Tech stack
+```bash
+curl -X POST http://127.0.0.1:8081/predict \\
+  -H "Content-Type: application/json" \\
+  -d '{"luas_m2":120,"luas_bangunan":63,"jumlah_kamar":3,"jumlah_kamar_mandi":2,"lokasi":"Depok"}'
+```
 
-Python (Flask, scikit-learn, pandas) · SQLite · Flutter/Dart (`go_router`, `Riverpod`, `dio`, `shared_preferences`; rencana: `flutter_secure_storage`).
+Respons berisi estimasi rupiah, kategori harga, confidence, status cakupan wilayah, serta `rentang_bawah` dan `rentang_atas`. Rentang itu memakai faktor galat empiris pita 80 persen dari set uji model. API membatasi input pada rentang yang dianggap wajar agar prediksi tidak memakai spesifikasi yang jauh dari data latih.
+
+### `POST /recommend-budget`
+
+Field wajib adalah `budget` dan `lokasi`. API menerima `luas_m2`, `luas_bangunan`, `jumlah_kamar`, dan `jumlah_kamar_mandi` sebagai detail opsional. Tanpa detail, API mengembalikan hingga tiga pilihan. Dengan detail, API mengisi bagian yang kosong memakai profil median wilayah dan mengembalikan selisih terhadap budget.
+
+### `GET /health`
+
+Endpoint ini mengembalikan status kesiapan layanan cloud ML.
+
+## Data dan model
+
+Dataset union berisi 64.650 baris CSV. Setelah seed dan penyaringan data tidak wajar, 64.483 baris dipakai untuk training. Data tersebut mencakup 446 kota kanonik dan dipakai untuk membangun pilihan 515 kabupaten atau kota pada form mobile.
+
+Model Random Forest memakai fitur `luas_m2`, `luas_bangunan`, `jumlah_kamar`, `jumlah_kamar_mandi`, dan `lokasi`. Harga dilatih dalam skala `log10`. `luas_bangunan` kosong diimputasi dengan median dari data training.
+
+Hasil evaluasi training terbaru:
+
+- Regresi Random Forest memiliki R² `0,5138`.
+- MAE regresi sekitar `Rp624,3 juta` pada 12.897 baris uji bersih.
+- Akurasi klasifikasi kategori `86,59%`.
+- 118 wilayah memenuhi ambang cakupan aman, yaitu sedikitnya 100 baris data latih.
+
+Metrik lengkap dan provenance artefak tersimpan di `ml/metrics.json` dan `cloud_ml/model/training_manifest.json`. Angka di halaman dokumentasi model dibaca dari berkas hasil perhitungan tersebut.
+
+## Endpoint backend web
+
+Backend web menyediakan rute publik, auth, riwayat, sinkronisasi akun, statistik, dan panel admin.
+
+- Auth: `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/verify-email`, `/auth/resend-code`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/google`, `/auth/change-password`, dan `/auth/sessions`.
+- Akun dan riwayat: `/account/sync`, `/history`, dan `/stats`.
+- Admin: `/admin`, `/admin/properti`, `/admin/riwayat`, `/admin/pengguna`, `/admin/model`, `/admin/kualitas`, `/admin/visualisasi`, dan `/admin/pengaturan`.
+- Dokumentasi model: `/dokumentasi` dan `/dokumentasi/perbandingan`.
+
+Setelah deploy atau `git pull` di VPS, terapkan migrasi dan pastikan admin tersedia sebelum me-restart PM2.
+
+```bash
+python database/migrate.py
+python database/auth.py bootstrap-admin
+python database/migrate.py --verify
+pm2 restart rumahpoint-web rumahpoint-cloud
+```
 
 ## Pengujian
 
+CI menjalankan Python 3.12, pytest backend dan cloud ML, verifikasi skema database, serta Flutter 3.47.2 dengan `flutter analyze` dan `flutter test`.
+
+Perintah lokal:
+
 ```bash
+python -m pytest -q
 cd mobile
 flutter analyze
 flutter test
 ```
+
+E2E Selenium berada di `web/requirements-dev.txt` dan tidak ikut dalam pytest default.
+
+## Sumber data dan dokumentasi
+
+Atribusi sumber dataset ada di `dataset/README.md`. Panduan deploy VPS ada di `docs/DEPLOY-VPS.md`. Rencana dan keputusan teknis ada di direktori `docs/`.
+
