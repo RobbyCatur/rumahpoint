@@ -211,7 +211,10 @@ def main():
     kota_kanonik = con.execute("SELECT COUNT(DISTINCT city_id) FROM properti").fetchone()[0]
     kota_alias = con.execute("SELECT COUNT(*) FROM cities WHERE status='alias'").fetchone()[0]
     kota_aktif = con.execute("SELECT COUNT(*) FROM cities WHERE status='aktif'").fetchone()[0]
-    status_admin, _ = pastikan_admin(con)
+    if os.getenv("ADMIN_PASSWORD", "").strip():
+        status_admin, _ = pastikan_admin(con, izinkan_promosi=False)
+    else:
+        status_admin = "dilewati (ADMIN_PASSWORD belum diatur)"
     akun = con.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
     akun_admin = con.execute("SELECT COUNT(*) c FROM users WHERE role='admin'").fetchone()["c"]
     sesi = con.execute("SELECT COUNT(*) c FROM refresh_tokens WHERE revoked_at IS NULL"
@@ -228,6 +231,9 @@ def main():
     print(f"  kota kanonik berdata      : {kota_kanonik}")
     print(f"  cities aktif / alias      : {kota_aktif} / {kota_alias}")
     print(f"  admin bootstrap           : {status_admin}")
+    if not akun_admin:
+        print("  Untuk membuat admin, tetapkan ADMIN_PASSWORD lalu jalankan"
+              " python database/auth.py bootstrap-admin")
     print(f"  users (total/admin)       : {akun} / {akun_admin}")
     print(f"  sesi aktif / riwayat      : {sesi} / {riwayat}")
 

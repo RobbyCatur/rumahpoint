@@ -36,7 +36,7 @@ from database.auth import (BATAS_DAFTAR_IP, BATAS_GOOGLE_IP,  # noqa: E402
                            cabut_sesi, cabut_sesi_id, cabut_sesi_lain,
                            cari_user_google, cek_kode_email, daftar_sesi,
                            ganti_sandi, hapus_percobaan, kedaluarsa_refresh, masuk,
-                           pastikan_admin, sandi_benar, tandai_email_terverifikasi,
+                           sandi_benar, tandai_email_terverifikasi,
                            tautkan_google, tukar_refresh_token, verifikasi)
 from google_auth import (GoogleAuthConfigError, GoogleAuthError,  # noqa: E402
                          verifikasi_id_token)
@@ -909,7 +909,9 @@ def login_post():
         resp.headers["Retry-After"] = str(tunggu)
         return resp
     if not con.execute("SELECT 1 FROM users WHERE role='admin' LIMIT 1").fetchone():
-        pastikan_admin(con)
+        con.close()
+        return render_template("login.html", error=(
+            "Panel belum dikonfigurasi. Hubungi pengelola RumahPoint.")), 503
     status, user = verifikasi(con, email, password)
     if status == STATUS_OK and user["role"] == "admin":
         hapus_percobaan(con, f"login:{email}")

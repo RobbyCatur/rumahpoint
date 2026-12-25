@@ -5,11 +5,13 @@ DB dibuat sementara (tmp_path), properti.db sungguhan tidak disentuh.
 """
 import os
 import sqlite3
+import sys
 from datetime import timedelta
 
 import pytest
 
 import auth
+import seed
 from migrate import apply as apply_migrations
 
 
@@ -221,6 +223,70 @@ def test_sandi_terlalu_pendek_ditolak(con):
 
 
 # ------------------------------------------------------------------ bootstrap admin
+
+@pytest.mark.parametrize("sandi", [None, "", " " * 10])
+def test_bootstrap_admin_baru_wajib_sandi(con, monkeypatch, sandi):
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@uji.local")
+    if sandi is None:
+        monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    else:
+        monkeypatch.setenv("ADMIN_PASSWORD", sandi)
+    with pytest.raises(ValueError, match="ADMIN_PASSWORD"):
+        auth.pastikan_admin(con)
+    assert not auth.ambil_user(con, email="admin@uji.local")
+
+
+def test_cli_bootstrap_tanpa_sandi_hanya_untuk_admin_lama(con, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["auth.py", "--db", str(tmp_path / "uji.db"),
+                                     "bootstrap-admin"])
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@uji.local")
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        auth.main()
+    assert exc.value.code == 2
+    assert "ADMIN_PASSWORD" in capsys.readouterr().err
+
+    sandi = os.urandom(20).hex()
+    monkeypatch.setenv("ADMIN_PASSWORD", sandi)
+    auth.main()
+    awal = auth.ambil_user(con, email="admin@uji.local")
+    monkeypatch.delenv("ADMIN_PASSWORD")
+    auth.main()
+    hasil = capsys.readouterr()
+    assert "sudah ada" in hasil.out
+    assert sandi not in hasil.out + hasil.err
+    assert auth.ambil_user(con, email="admin@uji.local")["password_hash"] == awal["password_hash"]
+
+
+def test_bootstrap_tidak_mempromosikan_email_bawaan_tanpa_target(con, monkeypatch):
+    monkeypatch.delenv("ADMIN_EMAIL", raising=False)
+    email = "admin@rumahpoint.local"
+    auth.buat_user(con, "operator", email, os.urandom(20).hex())
+    with pytest.raises(ValueError, match="ADMIN_EMAIL"):
+        auth.pastikan_admin(con)
+    assert auth.ambil_user(con, email=email)["role"] == "user"
+
+
+def test_seed_tidak_membuat_admin_tanpa_sandi_atau_mempromosikan_user(
+        con, tmp_path, monkeypatch):
+    csv = tmp_path / "uji.csv"
+    csv.write_text("lokasi,luas_m2,harga\nMalang,50,100000000\n", encoding="utf-8")
+    monkeypatch.setattr(seed, "CSV", str(csv))
+    monkeypatch.setattr(seed, "DB", str(tmp_path / "uji.db"))
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@uji.local")
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    seed.main()
+    assert con.execute("SELECT COUNT(*) FROM properti").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+
+    auth.buat_user(con, "operator", "admin@uji.local", os.urandom(20).hex())
+    monkeypatch.setenv("ADMIN_PASSWORD", os.urandom(20).hex())
+    seed.main()
+    assert auth.ambil_user(con, email="admin@uji.local")["role"] == "user"
+    monkeypatch.setenv("ADMIN_EMAIL", "baru@uji.local")
+    seed.main()
+    assert auth.ambil_user(con, email="baru@uji.local")["role"] == "admin"
+
 
 def test_bootstrap_admin_idempoten_dan_tidak_menimpa(con, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAIL", "admin@uji.local")
