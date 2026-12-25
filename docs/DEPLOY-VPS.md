@@ -88,23 +88,13 @@ Dari **panel provider**, catat: port SSH + daftar **port mapping eksternal→int
 
 ## 2. Ambil kode
 
-**Pastikan dari laptop sudah `git push`** (perubahan terbaru). Repo private — pilih salah satu:
+Untuk instalasi baru, ambil kode dari repositori publik.
 
 ```bash
-# a) token akses (PAT read-only)
-git clone https://<USERNAME>:<TOKEN>@github.com/RobbyCatur/rumahpoint.git /opt/rumahpoint
-
-# b) deploy key SSH
-ssh-keygen -t ed25519 -f ~/.ssh/rumahpoint -N ""
-cat ~/.ssh/rumahpoint.pub        # tempel ke GitHub > Settings > Deploy keys
-GIT_SSH_COMMAND="ssh -i ~/.ssh/rumahpoint" git clone git@github.com:RobbyCatur/rumahpoint.git /opt/rumahpoint
+git clone https://github.com/RobbyCatur/rumahpoint.git /opt/rumahpoint
 ```
 
-Tanpa git (kirim langsung dari laptop):
-
-```bash
-rsync -avz -e "ssh -p PORT_SSH" --exclude .git --exclude "mobile/build" ./ user@IP_PUBLIK:/opt/rumahpoint/
-```
+Jika server sudah menjalankan RumahPoint, ikuti langkah pembaruan di bagian 7. Jangan menyalin direktori kerja laptop beserta database, cadangan, atau konfigurasi lokal ke VPS.
 
 ## 3. Dependensi: Python venv + Node.js + PM2
 
@@ -127,6 +117,8 @@ pm2 -v
 ```
 
 ## 4. Jalankan dengan PM2
+
+Untuk instalasi baru tanpa data pengguna, ikuti [petunjuk inisialisasi database](../README.md#backend-web-di-terminal-pertama). Jalankan `seed.py` hanya saat mengisi database kosong dari CSV. Pasang artefak model hasil pelatihan dari laptop sebelum memulai Cloud ML.
 
 Uji manual dulu (Ctrl+C setelah `Listening` muncul):
 
@@ -246,8 +238,8 @@ cloudflared tunnel --url http://127.0.0.1:8081
 > 4 GB, swap sudah penuh, dan dipakai aplikasi lain. Pelatihan RF 64 ribu baris (puncak 2–3 GB)
 > berisiko OOM dan membuat `/predict` lambat. Jalur yang disarankan: **latih di laptop** (data,
 > artefak, dan `sklearn` terbukti identik — bukti hash di blok §0), lalu unggah `model/*.joblib`,
-> `meta.json`, `cakupan_wilayah.json`, dan artefak dokumentasi. Ingat juga: `seed.py` **membangun
-> ulang** DB dan menghapus entri `manual-web`. Langkah di bawah tetap berlaku bila VPS di-upgrade
+> `meta.json`, `cakupan_wilayah.json`, dan artefak dokumentasi. Ingat juga: `seed.py` mengganti isi tabel
+> properti dan menghapus entri `manual-web`. Langkah di bawah tetap berlaku bila VPS di-upgrade
 > atau pelatihan memang harus di server pada jam sepi.
 
 ### Memperbarui kode di server
@@ -256,7 +248,9 @@ cloudflared tunnel --url http://127.0.0.1:8081
 dialihkan ke `git@github.com:RobbyCatur/rumahpoint.git` (sebelumnya HTTPS tanpa kredensial, sehingga
 `git fetch` gagal dengan `could not read Username`). Jalur normal kini:
 
-`cd /opt/rumahpoint && git fetch origin && git pull --ff-only` → `pm2 restart rumahpoint-cloud rumahpoint-web`
+**Pada pembaruan pertama yang mengeluarkan `database/properti.db` dari Git, hentikan penulisan dan amankan data sebelum pull.** Ikuti [langkah pembaruan instalasi lama](../README.md#memperbarui-instalasi-lama). Pastikan variabel `RP_DB` di terminal menunjuk ke database yang sama dengan layanan web. Simpan cadangan yang sudah diperiksa di luar repositori.
+
+Tarik perubahan dengan `git fetch origin` lalu `git pull --ff-only` pada branch `main`. Pastikan database aktif tersedia, akun dan riwayat tetap lengkap, serta migrasi dan verifikasi berhasil sebelum menjalankan `pm2 restart rumahpoint-cloud rumahpoint-web`. Jangan menimpa data aktif jika Git melaporkan konflik.
 
 **Cadangan bila git tidak tersedia** (dipakai 29 Okt 2026 sebelum kunci SSH aktif) — salin berkas, bukan `git pull`:
 
@@ -302,13 +296,11 @@ pm2 restart rumahpoint-cloud rumahpoint-web
 ### Retrain
 
 ```bash
-# retrain (mis. setelah admin ubah data lewat web)
-. /opt/rumahpoint/.venv/bin/activate
-python database/seed.py
+# Latih di laptop dari data yang sudah diperbarui. Jangan jalankan seed ulang.
 python ml/train.py
 python ml/build_wilayah.py           # WAJIB: tulis cloud_ml/model/cakupan_wilayah.json
 python ml/build_profil_kota.py       # tulis profil median kota untuk fitur budget
-pm2 restart rumahpoint-cloud        # muat model baru
+# Setelah artefak dipasang di VPS, mulai ulang rumahpoint-cloud di sana.
 ```
 
 > **`build_wilayah.py` tidak boleh dilewat.** `cloud_ml/app.py` mengambil jumlah baris per wilayah
@@ -453,7 +445,7 @@ curl -s http://IP_PUBLIK:PORT_EKST_WEB/api/properti | head -c 200
   env: { JWT_SECRET: "...", SECRET_KEY: "...", ADMIN_PASSWORD: "...",
          RP_COOKIE_SECURE: "1" },
   ```
-  (`env_file` TIDAK didukung PM2 7.0.3 — gunakan `env:` inline; file config sudah `chmod 600`.) Jangan commit. Setelah deploy, jalankan `python database/auth.py ganti-sandi admin@rumahpoint.local` untuk mengganti sandi default yang ikut ter-commit di `properti.db`.
+  (`env_file` TIDAK didukung PM2 7.0.3 — gunakan `env:` inline; file config sudah `chmod 600`.) Jangan commit. Jika instalasi lama masih memakai sandi bawaan, jalankan `python database/auth.py ganti-sandi EMAIL_ADMIN` dengan alamat admin yang sesuai. Bootstrap tidak mengganti sandi yang sudah tersimpan.
 - Panel admin/login wajib lewat **HTTPS** (Cloudflare Tunnel §6), bukan HTTP port NAT.
 - **Rate-limit** login/register/refresh sudah diimplementasi di DB (`percobaan_auth`, migrasi 011), bukan limiter per-worker; respons 429 membawa `Retry-After`. IP asli dibaca dari `CF-Connecting-IP` (remote_addr di balik cloudflared selalu 127.0.0.1).
 - Backup DB harian + buang refresh token kedaluarsa. Tambahkan ke crontab:
