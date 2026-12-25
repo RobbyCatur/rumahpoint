@@ -2,6 +2,8 @@ ppt
 .agents
 .qoder
 web/.secret_key
+# Konfigurasi PM2 lokal dapat memuat nilai layanan.
+ecosystem.config.js
 # Secret sudah diisi: jangan pernah di-commit (template .env.example tetap boleh).
 .env
 .env.*
@@ -12,6 +14,10 @@ __pycache__/
 *.pyc
 database/*.bak
 database/*.bak-*
+# DB aktif berisi akun, sesi, dan riwayat. Bangun dari CSV pada instalasi baru.
+database/*.db
+database/*.sqlite
+database/*.sqlite3
 database/*.db-journal
 database/*.db-wal
 database/*.db-shm

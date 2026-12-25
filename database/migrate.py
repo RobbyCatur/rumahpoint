@@ -91,8 +91,8 @@ def _ada_tabel(con, nama):
 def checkpoint(db_path):
     """Kembalikan isi WAL ke berkas .db.
 
-    `properti.db` ikut di-commit sebagai satu berkas sedangkan `-wal` di gitignore,
-    jadi sesudah migrasi DB di disk tidak boleh bergantung pada berkas WAL.
+    Setelah migrasi, satukan perubahan ke berkas utama. Gunakan backup.py
+    untuk mengambil cadangan yang konsisten saat layanan masih menulis.
     """
     con = connect(db_path)
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
