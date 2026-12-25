@@ -38,14 +38,26 @@ Gunakan Python 3.12 seperti di [CI](.github/workflows/ci.yml). Buka dua terminal
 
 ### Backend web di terminal pertama
 
-Repositori sudah menyertakan `database/properti.db`. Jika ingin membuat admin lokal, tetapkan `ADMIN_EMAIL`, `ADMIN_USERNAME`, dan `ADMIN_PASSWORD` di terminal sesuai [contoh konfigurasi](.env.example). Perintah `bootstrap-admin` mempertahankan sandi akun yang sudah ada.
+SQLite menyimpan akun, sesi, riwayat, dan data properti di `database/properti.db`. Git hanya menyertakan CSV dan migrasi untuk membangun database. **Jika Anda sudah memiliki database, ikuti [langkah pembaruan](#memperbarui-instalasi-lama) sebelum menarik perubahan.**
 
 ```sh
 python -m pip install -r web/requirements.txt -r cloud_ml/requirements.txt pytest
-python database/migrate.py
+```
+
+**Instalasi baru.** Jalankan perintah ini satu kali untuk membuat skema dan mengisi 64.483 baris properti dari CSV. Menjalankan ulang perintah ini mengganti tabel properti, termasuk entri manual.
+
+```sh
+python database/seed.py
+```
+
+Untuk membuat admin, tetapkan `ADMIN_PASSWORD` dengan sandi unik minimal 8 karakter di terminal. Atur `ADMIN_EMAIL` dan `ADMIN_USERNAME` bila ingin memilih identitas lain. Pastikan alamat email tersebut milik pengelola. Jika alamat yang dipilih sudah dipakai pengguna, `bootstrap-admin` menaikkan perannya dan mempertahankan sandinya. Lihat [contoh konfigurasi](.env.example). Aplikasi membaca variabel lingkungan dari proses, jadi menyalin berkas saja belum mengatur nilainya.
+
+```sh
 python database/auth.py bootstrap-admin
 python database/migrate.py --verify
 ```
+
+Setelah admin dibuat, hapus `ADMIN_PASSWORD` dari lingkungan terminal. Perintah di atas tidak mengganti sandi admin yang sudah ada.
 
 Untuk menguji pendaftaran dan pemulihan sandi tanpa SMTP, jalankan server dalam mode konsol lokal. Kode verifikasi muncul di terminal ini.
 
@@ -67,8 +79,6 @@ python ml/build_profil_kota.py
 python ml/manifest.py
 python ml/manifest.py --cek
 ```
-
-> Jalankan `python database/seed.py` hanya jika ingin mengganti isi tabel `properti` dengan data CSV. Langkah ini menghapus entri manual dari panel admin. Akun dan riwayat tetap tersimpan.
 
 Jika sudah punya model, gunakan `price_regression.joblib`, `kategori_classifier.joblib`, `meta.json`, `cakupan_wilayah.json`, dan `profil_kota.json` dari satu proses pelatihan di `cloud_ml/model/`. Skrip `ml/build_wilayah.py` juga memperbarui [daftar wilayah Flutter](mobile/assets/data/wilayah.json) agar peringatan di aplikasi sesuai dengan API.
 
@@ -95,6 +105,20 @@ flutter run --dart-define=API_URL=http://127.0.0.1:8080 --dart-define=ML_URL=htt
 ```
 
 Jika port sudah terpakai, atur `PORT` di terminal layanan terkait. Sesuaikan juga URL Flutter dan port ADB.
+
+## Memperbarui instalasi lama
+
+**Sebelum menarik versi ini**, hentikan layanan yang menulis ke SQLite. Jika `git ls-files database/properti.db` masih menampilkan nama berkas, pembaruan Git dapat menghapus salinan lokal yang dilacak. Jalankan `python database/backup.py`, simpan salinan cadangan di luar repositori, lalu pastikan cadangan dapat dibuka dan jumlah akun serta riwayatnya sesuai. Pertahankan juga konfigurasi layanan di luar Git.
+
+Setelah pembaruan kode, pastikan database aktif masih tersedia. Jika berkas hilang, pulihkan salinan yang sudah diperiksa ke lokasi semula sebelum menjalankan layanan. Jika Git melaporkan konflik, pertahankan data aktif dan selesaikan konflik sebelum melanjutkan. Hindari `seed.py` pada instalasi yang sudah berisi data.
+
+```sh
+python database/migrate.py
+python database/auth.py bootstrap-admin
+python database/migrate.py --verify
+```
+
+Gunakan `ADMIN_EMAIL` milik admin yang sudah ada. Jika akun lama masih memakai sandi bawaan versi terdahulu, ganti melalui `python database/auth.py ganti-sandi EMAIL_ADMIN`. Perintah meminta sandi baru secara tersembunyi. Verifikasi data dan mulai ulang layanan setelah seluruh pemeriksaan lulus.
 
 ## Contoh permintaan ke Cloud ML
 
