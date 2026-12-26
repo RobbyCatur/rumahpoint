@@ -126,8 +126,20 @@ def _bersihkan_cookie(driver, server):
 
 
 def masuk_admin(driver, server):
-    """Login panel admin lewat formulir sungguhan (bukan menyuntik cookie)."""
+    """Login panel admin lewat formulir sungguhan (bukan menyuntik cookie).
+
+    Tunggu hingga halaman dashboard tampil sebelum kembali: tanpa penantian ini,
+    request berikutnya bisa menyusul POST login yang belum selesai dan cookie
+    sesi belum sempat tersimpan, sehingga halaman yang baru dimuat mengarahkan
+    lagi ke login.
+    """
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.support import expected_conditions as EC
+    from selenium.webdriver.support.ui import WebDriverWait
+
     driver.get(f"{server['url']}/admin/login")
     driver.find_element("id", "password").send_keys("sandi-e2e-uji")
     driver.find_element("css selector", "button[type='submit']").click()
+    WebDriverWait(driver, 15).until(EC.presence_of_element_located(
+        (By.CSS_SELECTOR, ".topbar-title")))
     return driver
